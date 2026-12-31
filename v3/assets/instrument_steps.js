@@ -18,6 +18,8 @@ import { RAW } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
+import { knobName } from './guitar_wiring.js';
+import { soundOf } from './instrument_sound.js';
 
 const { FaceParts } = window;
 
@@ -427,10 +429,12 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     seat = Math.min(seat, count - 1);
     const n = seat;
     const group = sim.groups.knobAt(n, own.seated[pre()]?.[n], (kind) => pickKnob(n, kind));
+    const { knobs: roles, eq } = soundOf(sim.parts(), pre());
+    const nameAt = (i) => (roles[i] ? knobName(roles, roles[i], { eq }) : `ノブ ${i + 1}`);
     if (count > 1) {
       group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
-        type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), 'aria-label': `ノブ ${i + 1}`, on: { click: () => pickSeat(i) },
-      }, String(i + 1), own.seated[pre()]?.[i] && el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'check' })))));
+        type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), on: { click: () => pickSeat(i) },
+      }, nameAt(i), own.seated[pre()]?.[i] && el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'check' })))));
     }
     return [group];
   }

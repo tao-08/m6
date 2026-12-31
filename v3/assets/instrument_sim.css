@@ -88,8 +88,9 @@
 .isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }
 .isim-card .isim-group__head { flex-wrap: wrap; gap: 8px; }
 .isim-card .isim-tabs .tab { min-height: 30px; padding: 4px 12px; }
-.isim-knob-seats { justify-self: center; }
-.isim-knob-seats .tab { min-width: 52px; justify-content: center; gap: 2px; }
+.isim-knob-seats { width: 100%; min-width: 0; box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+.isim-card .isim-knob-seats .tab { position: relative; justify-content: center; padding: 4px 8px; font-size: var(--fs-2xs); }
+.isim-knob-seats .tab .icon { position: absolute; top: -1px; right: -1px; font-size: var(--fs-2xs); } /* 付けた印は、幅を変えないように角に重ねる */
 .isim-card--toggle > .isim-toggles { justify-content: center; }
 .isim-card--toggle > .isim-toggles .isim-toggle { justify-content: center; min-width: 132px; min-height: 72px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .isim-card--toggle > .isim-toggles .isim-toggle:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
