@@ -1399,7 +1399,7 @@ function stringed(p, bass, detail = 1) {
           const full = high + rim - neckSlope * (joint - foot);
           // 胴の裏の面と重なってちらつかないように、胴の中はわずかに浅く、胴の外はわずかに深くする
           const skim = (y) => (lp ? 0 : lerp(-0.0003, 0.0002, smooth((y - joint) / 0.001)));
-          const ledge = body.curves.heelLedge; // 胴の裏と同じ高さの平らな面が、先の丸い形でネックの側へ伸びるヒール（PRS）
+          const ledge = body.curves.heelLedge; // 胴の裏より step だけ奥に引っ込んだ平らな面が、先の丸い形でネックの側へ伸びるヒール（PRS）
           const block = blockHeel && !ledge;
           // 塊のヒール [脇の角, 先, 先の平らさ]。ネックの裏から塊の先の縁へ、すくうように厚くなる。長さと丸みは裏の写真から
           const [side, peak, corner] = ({ 16: [0.03, 0.034, 0.92], 17: [0.03, 0.036, 0.88], 18: [0.031, 0.044, 0.82], 19: [0.031, 0.044, 0.82] })[p.gtShape] || [];
@@ -1421,8 +1421,8 @@ function stringed(p, bass, detail = 1) {
             addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark, neckShade], neckCuts);
           } else if (ledge) { // 平らな面は板から抜き、その先の縁からネックの裏へ、ひと続きにすくう
             const edge = 0.001; // 縁の面取り
-            const back = 0.0003 - rim; // 胴の裏の面と重なってちらつかないように、わずかに浅くする
-            const lift = (y) => neckSlope * (y - foot); // ネックの角度で倒れる分を先に戻して、胴の裏と同じ面にそろえる
+            const back = ledge.step - rim; // 胴の裏の面から step だけ奥に引っ込む
+            const lift = (y) => neckSlope * (y - foot); // ネックの角度で倒れる分を先に戻して、胴の裏と平行にそろえる
             const tipOf = (n, grow) => tongueTip({ ...ledge, joint, half: (y) => wide(y) / 2 }, n, grow);
             const half = tipOf(detail > 1 ? 14 : 6, -edge).map((v) => [v.x, v.y]);
             const face = outline([[-wide(low) / 2 + edge, low], [wide(low) / 2 - edge, low], ...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])], false);
