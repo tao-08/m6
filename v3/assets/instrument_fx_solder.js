@@ -6,10 +6,11 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { camera, clusters, cord, cues, during, group, lerp, mesh, paint, smooth, sounds, steel, turned } from './instrument_fx_bench.js';
 
-const JOINT = 1250; // 1か所
-const SPREAD = 620; // 次の1か所へ移るまで重ねる分を引いた残り
+const JOINT = 1000; // 1か所
+const SPREAD = 500; // 次の1か所へ移るまで重ねる分を引いた残り
 const [HOT, FEED, AWAY, DONE] = [0.2, 0.32, 0.62, 0.76]; // 1か所の中の割合: こてが着く、はんだを当てる、はんだを離す、こてを離す
 const SMOKE = 1500; // 煙の1つが消えるまで
+const TAIL = 600; // 最後のハンダのあと、こてと煙が消えるまで
 
 /** はんだごて。先が原点、軸は +z。比率は写真の、金属の筒・ローレットの輪・黒い柄（太さ : 長さは推測） */
 function iron(parent, MM) {
@@ -78,6 +79,8 @@ export default {
     picked.sort((a, b) => b.at.y - a.at.y);
 
     const tool = iron(fx.props, MM);
+    const skins = [];
+    tool.traverse(({ material }) => { if (material) { material.transparent = true; skins.push([material, material.opacity]); } });
     const toward = new THREE.Vector3(front ? 0.62 : -0.62, 0.42, out * 0.75).normalize(); // 画面の右上から
     tool.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), toward);
     const wire = cord(fx.props, steel('#d3d5da'), 18, 6);
@@ -93,7 +96,7 @@ export default {
     const step = (JOINT + SPREAD) / 1.6;
     const starts = picked.map((_, i) => 60 + step * i);
     const last = starts.at(-1) + JOINT;
-    const length = last + 900;
+    const length = last + TAIL;
     const puffs = picked.flatMap(({ at }, i) => Array.from({ length: 34 }, (_, n) => {
       const born = starts[i] + JOINT * lerp(HOT + 0.04, DONE + 0.1, n / 33);
       const strong = born < starts[i] + JOINT * FEED ? 0.45 : 1; // 温めている間は細い煙
@@ -129,8 +132,12 @@ export default {
         const from = n ? picked[n - 1].at : null;
         const high = k < HOT ? 1 - smooth(k / HOT) : smooth((k - DONE) / (1 - DONE));
         if (from && k < HOT) v.lerpVectors(from, at, smooth(k / HOT)); else v.copy(at);
-        const far = k < HOT ? (n ? 16 : 70) : n === picked.length - 1 ? 150 : 16;
+        const far = k < HOT ? (n ? 16 : 70) : n === picked.length - 1 ? 45 : 16;
         tool.position.copy(v).addScaledVector(toward, (high * far + 0.4) * MM);
+        // 最後は、こてを少し浮かせながら消す
+        const gone = smooth(during(t, starts.at(-1) + JOINT * DONE, 400));
+        for (const [material, full] of skins) material.opacity = full * (1 - gone);
+        tool.visible = gone < 1;
         // はんだ: こてと反対から伸びて、溶けた分だけ短くなる
         const near2 = smooth((k - HOT) / (FEED - HOT)) * (1 - smooth((k - AWAY) / 0.12));
         wire.mesh.visible = near2 > 0;
@@ -161,7 +168,7 @@ export default {
           const up = (age * 175 + age * age * 60) * unit;
           const curl = Math.sin(age * 7 + born / 260) * 15 * age + Math.sin(age * 13 + sway) * 5 * age;
           const r = (4 + age * 34) * size * unit;
-          pen.globalAlpha = strong * Math.min(1, age * 9) * (1 - age) ** 1.4;
+          pen.globalAlpha = strong * Math.min(1, age * 9) * (1 - age) ** 1.4 * (1 - smooth(during(t, length - 350, 350)));
           pen.drawImage(image, x + (curl + drift * age * 60) * unit - r, y - up - r * 1.5, r * 2, r * 3);
         }
         pen.globalAlpha = 1;
