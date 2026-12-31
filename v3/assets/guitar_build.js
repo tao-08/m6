@@ -854,12 +854,23 @@ function stringed(p, bass, detail = 1) {
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
+  /** ピックガードのネジの場所。頭（半径 r mm）が板の縁からはみ出すときは、収まる一番近い所へ寄せる。はみ出すと、板の高さへ持ち上げるときに頭がちぎれる */
+  const onGuard = (x, y, r) => {
+    const fits = (px, py, room) => Array.from({ length: 16 }, (_, i) => i * PI / 8).every((a) => overGuard(px * u + Math.cos(a) * room * MM, -py * u + Math.sin(a) * room * MM));
+    if (!guardArea.length || fits(x, y, r)) return [x, y];
+    for (let far = 0.5; far <= 12; far += 0.5) for (let i = 0; i < 24; i++) {
+      const [px, py] = [x + Math.cos(i * PI / 12) * far * MM / u, y + Math.sin(i * PI / 12) * far * MM / u];
+      if (fits(px, py, r + 0.8)) return [px, py];
+    }
+    return [x, y];
+  };
   const guardScrews = []; // 浮かせた板の上のネジ。板と一緒に持ち上げる
   const lowered = []; // ピックアップのネジの頂点 [始め, 終わり]。ピックアップと同じだけ下ろしてあるので、板の上の部品を下ろすときは飛ばす
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pscrew' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bscrew' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
+    if (raw === SCREW_Z.guard) [x, y] = onGuard(x, y, 2.7 * (c.screwScale || 1));
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
