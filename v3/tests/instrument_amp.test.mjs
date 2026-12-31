@@ -1,7 +1,9 @@
 /* 楽器の音のアンプ（回路の計算）。node v3/tests/instrument_amp.test.mjs */
 import assert from 'node:assert';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
-const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, jcPreamp, POINTS } = await import('../assets/instrument_amp.js');
+const { AMPS, TUBES, Circuit, triode, pentode, toneStack, boxed, svtMiddle, svtDriver, gainStage, createAmp, createProcessor, createVolume, jcPreamp, POINTS } = await import('../assets/instrument_amp.js');
 
 const RATE = 48000;
 const near = (a, b, rate, text) => assert.ok(Math.abs(a / b - 1) < rate, `${text}: ${a} と ${b}`);
@@ -164,6 +166,22 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
   const full = measure({ gain: 1, solid: 1, master: 1 }, 200, 0.3, 0.8);
   assert.ok(full.top > 52 && full.top < 68, `8Ω で 240W（山は 62V）: ${full.top}`);
   console.log('  ok   アンプ: HA3500 の EQ・コントゥアー・コンプ・出力が、公表の仕様と合う');
+}
+
+/* 計算の中心（C のファイル）を直したら、作り直して埋め込んである */
+{
+  const file = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url)), mark = createHash('sha256').update(file('instrument_amp.c')).digest('hex').slice(0, 16);
+  assert.ok(String(file('instrument_amp.js')).includes(`/*CORE ${mark}*/`), 'instrument_amp.c を直したら php v3/tests/build_amp.php を実行する');
+  console.log('  ok   アンプ: 計算の中心は、C のファイルと同じ版');
+}
+
+/* 聞く音量: 最大のつまみでも端末の上限を超えない。小さい音は、少し遅れるだけで変わらない */
+{
+  const loud = play('fender', { gain: 1, master: 1 }, 0.6), turn = createVolume(RATE), quiet = createVolume(RATE), late = Math.round(RATE * 0.004) - 1;
+  assert.ok(peak(loud) > 1.5 && peak(loud.map(turn)) < 0.82, '大きい音が上限を超える');
+  const small = loud.map((v) => v * 0.1), out = small.map(quiet);
+  for (let i = late; i < out.length; i += 7) assert.ok(Math.abs(out[i] - small[i - late]) < 1e-6, '小さい音まで変わる');
+  console.log('  ok   アンプ: つまみを最大にしても、端末の上限を超えて割れない');
 }
 
 /* つまみを回しても、波が途切れない（一度に動かすと、波の折れは 700 倍になった） */
