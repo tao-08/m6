@@ -23,23 +23,23 @@ import { knobNamesOf } from './instrument_sound.js';
 const { FaceParts } = window;
 
 /** 胴の木材。色は INSTRUMENT_COLORS、木目は GRAIN の番号 */
-const WOODS = [
+export const WOODS = [
   { name: 'アルダー', color: 19, grain: 14 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 18 },
   { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
   { name: 'アルダー・淡色', color: 47, grain: 14 }, { name: 'アルダー・板目', color: 19, grain: 15 }, { name: 'アルダー・濃色', color: 49, grain: 15 },
   { name: 'アッシュ・淡色', color: 46, grain: 16 }, { name: 'アッシュ・柾目', color: 25, grain: 17 }, { name: 'アッシュ・飴色', color: 48, grain: 16 },
   { name: 'メイプル・淡色', color: 46, grain: 18 }, { name: 'メイプル・板目', color: 18, grain: 19 }, { name: 'メイプル・飴色', color: 48, grain: 18 },
 ];
-const WOOD_ORDER = [0, 6, 7, 8, 1, 9, 10, 11, 2, 12, 13, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足す
+export const WOOD_ORDER = [0, 6, 7, 8, 1, 9, 10, 11, 2, 12, 13, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足す
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
-const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
+export const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
 const STEPS = [
   { id: 'body', name: 'ボディ', adds: ['body'] },
   { id: 'bind', name: 'バインディング', adds: ['bind'] },
-  { id: 'grain', name: '杢目', adds: [] },
+  { id: 'grain', name: '木目', adds: [] },
   { id: 'paint', name: '塗装', adds: [] },
   { id: 'figure', name: '柄', adds: [] },
   { id: 'age', name: '加工', adds: [] },
@@ -78,7 +78,9 @@ const STEPS = [
 const NECK_WORK = ['neck', 'board', 'inlay', 'fret'];
 const PAINTING = ['grain', 'paint', 'figure', 'age'];
 /** 木そのものの木目（なし・ナチュラル・板目）。塗る前に選ぶ。ほかの柄は塗った後に入れる */
-const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
+export const NATURAL = [0, ...FaceParts.WOOD_GRAINS];
+/** 「木目」の欄に出す番号。ナチュラル（2）と板目（3）は木材のカードで選ぶので出さない */
+export const GRAIN_CHOICES = NATURAL.filter((i) => i !== 2 && i !== 3);
 /** 選ぶ物がこの数までの欄は、楽器を大きく映す */
 const FEW = 10;
 const HARDWARE = ['wiring', 'cover', 'bridge', 'knob'];
@@ -478,7 +480,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         ...g.toggles(['FHole']),
       ];
       case 'bind': return g.bind();
-      case 'grain': return g.grain('杢目', (i) => NATURAL.includes(i));
+      case 'grain': return g.grain('木目', (i) => GRAIN_CHOICES.includes(i));
       case 'figure': { // ラインは柄の欄の上に置く（下だとスクロールしないと見えない）
         const [card, depth] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
           (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す

@@ -18,7 +18,7 @@ import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, SIZE } from './instrument_stickers.js';
-import { createSteps } from './instrument_steps.js';
+import { createSteps, WOODS, WOOD_ORDER, NECK_PAINTS, NATURAL, GRAIN_CHOICES } from './instrument_steps.js';
 import { sound } from './instrument_effects.js';
 import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
@@ -1468,13 +1468,12 @@ function grainGroup(pre, title, order, current, pick) {
 function bodyGroups(pre) {
   const { color: bindColor, type: bindType } = FaceParts.bindOf(parts[`${pre}Bind`]);
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
-  const grain = grainGroup(pre, '木目', GRAIN_ORDER);
   addPlaces(pre, binding, `${pre}Bind`);
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
   color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック')));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
-    grain: [grain, ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
+    grain: [...grainPair(pre), ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
     finish: [finishGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5], bodyFinishStandard({ ...parts, [`${pre}BodyFinish`]: 0 }, pre))],
     age: [optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER)],
     bind: [
@@ -1483,7 +1482,27 @@ function bodyGroups(pre) {
     ],
   };
 }
-const bodySections = (pre) => Object.values(bodyGroups(pre)).flat();
+const bodySections = (pre) => [bodyWoodGroup(pre), ...Object.values(bodyGroups(pre)).flat()];
+/** 編集画面の胴の木材。色と木目をまとめて選ぶ */
+function bodyWoodGroup(pre) {
+  const current = WOODS.findIndex((w) => w.color === parts[`${pre}Color`] && w.grain === parts[`${pre}Grain`] && !parts[`${pre}Metallic`]);
+  return stepGroups.woods('ボディの木材', WOODS, WOOD_ORDER, current, (i) => setParts({
+    [`${pre}Color`]: WOODS[i].color, [`${pre}Grain`]: WOODS[i].grain, [`${pre}GrainDepth`]: 1, [`${pre}GrainBody`]: 1, [`${pre}Metallic`]: 0,
+  }));
+}
+
+const plainGrain = { gt: 0, ba: 0 }; // 柄を「なし」にしたときに戻す木目
+/** 編集画面の「木目」と、その下の「柄」。どちらも同じ項目。ボディ・ヘッドの切り替えは、選んでいるほうに出す */
+function grainPair(pre) {
+  const key = `${pre}Grain`;
+  const figured = !NATURAL.includes(parts[key]);
+  if (!figured) plainGrain[pre] = parts[key];
+  const wood = grainGroup(pre, '木目', GRAIN_ORDER.filter((i) => GRAIN_CHOICES.includes(i)), figured ? null : parts[key]);
+  const figure = grainGroup(pre, '柄', GRAIN_ORDER.filter((i) => i === 0 || !NATURAL.includes(i)), figured ? parts[key] : 0,
+    (i) => setParts({ [key]: i || plainGrain[pre] }));
+  (figured ? wood : figure).querySelector('.isim-toggles')?.remove();
+  return [wood, figure];
+}
 
 /** バインディングの種類。値は色とまとめた番号 */
 function bindTypeGroup(pre, color) {
@@ -1510,11 +1529,11 @@ function woodDepthGroup(title, key, kind, color, cut) {
 }
 
 /** 木材のカード。hexes = 番号ごとの色、kindOf = 色と番号から樹種 */
-function boardThumbs(title, key, names, order, hexes, kindOf, cut, current, pick) {
+function boardThumbs(title, key, names, order, hexes, kindOf, cut, current, pick, standard = undefined) {
   const group = thumbGroup(title, key, names, (i) => {
     const [finish, color] = [`wood:${kindOf(hexes[i], i)}-1-0-0-0-0-${cut}`, new THREE.Color(hexes[i])];
     return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
-  }, order, current, pick);
+  }, order, current, pick, standard);
   group.classList.add('isim-grains');
   return group;
 }
@@ -1545,7 +1564,22 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ] };
 }
-const neckSections = (pre) => Object.values(neckGroups(pre)).flat();
+/** 編集画面のネックのタブ。指板とネックは木材の名前のカードで選び、ネックの塗りつぶしの色は別の欄 */
+function neckSections(pre) {
+  const { board, inlay, fret, neck, finish } = neckGroups(pre, (i) => NECK_PAINTS.includes(i));
+  const [paint, grain] = neck;
+  paint.querySelector('.isim-group__title').textContent = 'ネックの色';
+  return [...stepGroups.boardWoods(), ...board.slice(2), ...inlay, ...fret, neckWoodGroup(pre), grain, paint, ...finish];
+}
+/** ネックの木材。0 は形の標準の色で、メイプルと同じ形ではメイプルにまとめる */
+function neckWoodGroup(pre) {
+  const key = `${pre}Wood`;
+  const own = Items.neckColor({ ...parts, real: true, [key]: 0 }, pre === 'ba');
+  const maple = own === FaceParts.NECK_COLORS[1];
+  const as = (v) => (maple && v === 0 ? 1 : v);
+  return boardThumbs('ネックの木材', key, { ...NECK_WOOD_NAMES, 0: '標準' }, maple ? NECK_WOOD_ORDER : [0, ...NECK_WOOD_ORDER],
+    [own, ...FaceParts.NECK_COLORS.slice(1)], (hex) => NECK_KINDS[hex] || NECK_KIND, woodCuts(parts, instrument).neck, as(parts[key]), (i) => setParts({ [key]: i }), as(standardOf(key)));
+}
 
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
 function bridgeNames(shape) {
