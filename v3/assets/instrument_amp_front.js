@@ -82,7 +82,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
     shot = t >= 1 || !from ? to : { center: from.center.clone().lerp(to.center, t), spin: from.spin.clone().slerp(to.spin, t), far: from.far + (to.far - from.far) * t, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
     camera.position.set(0, 0, 1).applyQuaternion(shot.spin).multiplyScalar(shot.far).add(shot.center);
     camera.quaternion.copy(shot.spin);
-    camera.setViewOffset(w, h, w / 2 - shot.x, h / 2 - shot.y, w, h);
+    camera.setViewOffset(w, h, w / 2 - shot.x, h / 2 - shot.y, w, h); camera.updateMatrixWorld(); // 描く前に、画面の場所を立体の場所へ直すのに使う
     camera.updateMatrixWorld();
     paint();
     goal.moved?.();
@@ -220,9 +220,9 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
       const jack = amp?.jacks[id] ?? Object.values(amp?.jacks ?? {})[0];
       if (!cable || !jack || !w || (!id && !loose)) { if (cable?.object.visible) { cable.hide(); if (!turning) paint(); } return null; }
       let spot = jack.at, back = jack.axis;
-      if (loose) { // 差し込み口の面から少し浮いた面の上で動かす。下の箱がヘッドより出ているアンプでは、プラグの尾が箱に埋まらない所まで浮かせる
+      if (loose) { // 差し込み口の面から少し浮いた面の上で動かす。下の箱がヘッドより出ているアンプでは、プラグの先が箱に埋まらない所まで浮かせる
         back = jack.axis.clone().multiplyScalar(0.55).addScaledVector(jack.up, -0.83).normalize(); // 斜めに持つ。先が見えて、どこへ刺すか分かる
-        const float = jack.axis.z > 0.5 ? Math.max(0.03, (amp.size.z + 0.02 - jack.at.z - back.z * cable.GRIP) / jack.axis.z) : 0.03;
+        const float = jack.axis.z > 0.5 ? Math.max(0.03, (amp.size.z + 0.012 - jack.at.z + back.z * 0.033) / jack.axis.z) : 0.03;
         const box = canvas.getBoundingClientRect(), ray = new THREE.Raycaster(), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(jack.axis, jack.at.clone().addScaledVector(jack.axis, float));
         ray.setFromCamera(new THREE.Vector2((loose.x - box.left) / box.width * 2 - 1, 1 - (loose.y - box.top) / box.height * 2), camera);
         spot = ray.ray.intersectPlane(plane, new THREE.Vector3()) ?? jack.at;

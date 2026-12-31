@@ -180,7 +180,9 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     loose = { x: 0, y: 0, size: 1 };
     goTo('jacks');
     const area = ampArea();
-    loose = { x: area.x + area.w / 2, y: area.y + area.h * 0.74, size: wide() ? 2 : 1.4 };
+    const spots = front.jacks().map((id) => local(front.spotIn('jacks', area, id)[0])), x = area.x + area.w / 2, y = area.y + area.h * 0.8;
+    const over = wide() && spots.some((at) => Math.abs(at.x - x) < 60 && y - at.y < area.h * 0.5); // 低い画面では先が差し込み口に届くので、横へよける
+    loose = { x: over ? Math.max(...spots.map((at) => at.x)) + 110 : x, y, size: wide() ? 2 : 1.4 };
     link();
   }
   /** 刺す。手を離した所からジャックまで滑らせてから、音をつなぐ */
