@@ -14,6 +14,7 @@ import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage }
 import { binding, effectOf, effectsOn, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import spray from './instrument_fx_spray.js';
+import { SANDED } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
@@ -276,6 +277,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const last = { ...stateAt(id), view: viewOf(id, lastBehind(id)) };
     sim.home(last.view);
     sim.redraw();
+    sandedTone();
     sound.wake();
     if (ahead) {
       const view = last.view;
@@ -293,6 +295,18 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       stage(sim.object(), last);
       mover.turnTo(last.view);
     }
+  }
+  /** 研磨を通った胴は、塗るまで磨いた色のままにする。作り直していない 3D にも効くように、材質の色で掛ける */
+  function sandedTone() {
+    const source = sim.object()?.children[0];
+    if (!on || !source || !Array.isArray(source.material)) return;
+    const done = !own.painted[pre()] && stepIndex(current().id) >= stepIndex('grain');
+    source.material.forEach((skin, i) => {
+      if (!source.geometry.userData.finishes[i]?.startsWith('body')) return;
+      const base = skin.userData.base ||= skin.color.clone();
+      skin.color.copy(base);
+      if (done) skin.color.multiply({ r: SANDED[0], g: SANDED[1], b: SANDED[2] });
+    });
   }
   /** ネジの色を選べる工程で、そのネジが裏にあるもの */
   const screwsBehind = (id) => id === 'join' || id === 'peg' || id === 'cover' && !sim.groups.hasGuard();
@@ -586,6 +600,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const { carry: board } = obj.children[0].userData;
       if (board) own.board[pre()] = board.pickups ? 'pickups' : 'pots';
       stage(obj, stateAt(current().id));
+      sandedTone();
     },
     /** 胴の中に見える、塗っていない木の色と木目 */
     wood: () => ({ color: FaceParts.INSTRUMENT_COLORS[woodOf().color], grain: woodOf().grain }),

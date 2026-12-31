@@ -3,6 +3,8 @@
  * 膜は、胴と同じ形をもう1枚重ね、同じ材質のまま、塗れた・磨けた所だけを変えて見せる。胴の頂点と材質は書き換えない。
  * どこまで進んだかは、胴の正面から見たマス目（film.add で塗る）に持つ
  */
+import { slice } from './instrument_stage.js';
+
 const CELL = 4; // マス目の細かさ（mm）
 const PAD = 40; // 胴の外側にもマス目を持つ幅（mm）
 export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -45,12 +47,12 @@ function reliefOf({ MM }, { geometry, box }) {
 
 /**
  * 胴に膜を重ねる。胴が無ければ null。
- *   uniforms = 足す値、attributes = 足す頂点の色 { 名前: Float32Array(3つずつ) }
+ *   uniforms = 足す値、attributes = 足す頂点の色を作る関数 (胴の形) => { 名前: Float32Array(3つずつ) }
  *   color・top・rough = GLSL。color は木目を描く前の diffuseColor、top は描いた後、rough は roughnessFactor と、クリアの層を消す割合 filmDull を変える。
  *     使える値: film（マス目の4つの値）、at（胴の上の位置、mm）、fxNoise(vec2)
  * 返り値: relief 胴の高さ、add(層, x, y, 半径 [横, 縦], 量, { turn 傾き, soft 吹き付けのように外ほど薄く }) マス目に足す（引く）、fade・fill(層, k)、end()
  */
-export function filmOn(fx, { uniforms = {}, attributes = {}, color = '', top = '', rough = '', start = [0, 0, 0, 0] }) {
+export function filmOn(fx, { uniforms = {}, attributes = () => ({}), color = '', top = '', rough = '', start = [0, 0, 0, 0] }) {
   const { THREE, MM } = fx;
   const body = fx.part('body');
   const worn = fx.props.parent.children[0].material;
@@ -63,8 +65,17 @@ export function filmOn(fx, { uniforms = {}, attributes = {}, color = '', top = '
   const map = new THREE.DataTexture(bytes, wide, high);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  const names = Object.keys(attributes);
-  for (const name of names) body.geometry.setAttribute(name, new THREE.BufferAttribute(attributes[name], 3));
+  // ボルトのネックの差し込み口を切り取って見せている間は、膜も同じ形にする（instrument_stage.js）。元の胴の形で重ねると、口がふさがる
+  const source = fx.props.parent.children[0];
+  const pocket = source.userData.inside?.pocket?.body;
+  const cut = pocket && fx.props.parent.getObjectByName('making')?.children.some((o) => o.geometry?.index === pocket.index);
+  const shapes = cut ? [slice(source.geometry, (name) => name === 'body', pocket.userData.gone), pocket.clone()] : [body.geometry];
+  let names = [];
+  for (const shape of shapes) {
+    const extra = attributes(shape);
+    names = Object.keys(extra);
+    for (const name of names) shape.setAttribute(name, new THREE.BufferAttribute(extra[name], 3));
+  }
   const shared = {
     ...uniforms, filmMap: { value: map },
     filmArea: { value: new THREE.Vector4(left, low, 1 / (wide * cell), 1 / (high * cell)) },
@@ -103,12 +114,16 @@ material.clearcoat *= 1.0 - filmDull;
     };
     return made;
   });
-  const mesh = new THREE.Mesh(body.geometry, skins);
-  mesh.renderOrder = 0.5; // 胴の後、穴の前（instrument_making.js の ORDER）
-  mesh.raycast = () => {};
+  const mesh = new THREE.Group();
+  for (const shape of shapes) {
+    const skin = new THREE.Mesh(shape, skins);
+    skin.renderOrder = 0.5; // 胴の後、穴の前（instrument_making.js の ORDER）
+    skin.raycast = () => {};
+    mesh.add(skin);
+  }
   fx.props.add(mesh);
   return {
-    relief, mesh,
+    relief, mesh, skins: own,
     add(layer, x, y, [rx, ry], amount, { turn = 0, soft = false } = {}) {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const reach = Math.max(rx, ry) * (soft ? 2 : 1.5);
@@ -137,9 +152,11 @@ material.clearcoat *= 1.0 - filmDull;
     },
     end() {
       fx.props.remove(mesh);
-      // 頂点は元の胴のもの。先に外してから片付ける
-      for (const key of Object.keys(body.geometry.attributes)) if (!names.includes(key)) body.geometry.deleteAttribute(key);
-      body.geometry.dispose();
+      // 切り取った口の形のほかは、頂点が元の胴のもの。先に外してから片付ける
+      for (const shape of new Set([...shapes, body.geometry])) {
+        if (!cut || shape !== shapes[1]) for (const key of Object.keys(shape.attributes)) if (!names.includes(key)) shape.deleteAttribute(key);
+        shape.dispose();
+      }
       for (const skin of own) skin.dispose();
       map.dispose();
     },
