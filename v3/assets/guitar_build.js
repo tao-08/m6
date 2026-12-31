@@ -912,7 +912,7 @@ function stringed(p, bass, detail = 1) {
   const presets = []; // 横へ滑らせる切り替え（ジャズマスター・ジャガー）の、動く部分
   const preset = (at, look3) => { const { from, side, travel } = slideSwitch(b, at, look3); presets.push({ kind: 'preset', x: at[0], y: at[1], from, to: b.size(), side, travel: travel * MM }); };
   const rollers = []; // 上の角の回路の、縦に回すつまみ
-  const roller = (at, look3) => { const from = b.size(); rollerWheel(b, at, look3); rollers.push({ from, to: b.size() }); };
+  const roller = (at, look3) => { const { from } = rollerWheel(b, at, look3); rollers.push({ from, to: b.size(), r: look3.size[1] * MM / 2 }); }; // r = 溝の半分。指で触れる広さ
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
@@ -1963,11 +1963,11 @@ function stringed(p, bass, detail = 1) {
     for (let i = from; i < to; i++) { at.z = Math.max(at.z, position.getZ(i)); at.r = Math.max(at.r, Math.hypot(position.getX(i) - at.x, position.getY(i) - at.y)); }
     return at;
   });
-  m.userData.rollers = rollers.map(({ from, to }) => { // ネックに近い順。x・y・z = 見えている縁の中心、r = 見た目の半径
+  m.userData.rollers = rollers.map(({ from, to, r }) => { // ネックに近い順。x・y・z = 見えている縁の中心
     const box = new THREE.Box3(), v = new THREE.Vector3(), { position } = m.geometry.attributes;
     for (let i = from; i < to; i++) box.expandByPoint(v.fromBufferAttribute(position, i));
     const mid = box.getCenter(new THREE.Vector3());
-    return { x: mid.x, y: mid.y, z: box.max.z, r: (box.max.y - box.min.y) / 2, from, to };
+    return { x: mid.x, y: mid.y, z: box.max.z, r, from, to };
   }).sort((a, b) => b.y - a.y);
   m.userData.levers = levers3d.map(({ x, y, from, to, ...rest }) => { // low・high = 動く部分の下の端と上の端
     const { position } = m.geometry.attributes, at = { ...rest, x: x * scale, y: y * scale, low: Infinity, high: -Infinity, from, to };
