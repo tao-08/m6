@@ -5,6 +5,7 @@ import { circle } from './guitar_geometry.js';
 import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, guardFinish } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { domeScrew } from './guitar_screws.js';
+import { curveShape } from './guitar_shapes.js';
 
 /*
  * 寸法は mm。1961年と現行のストラトの裏の写真を、ブロックの幅 71mm を基準に測った
@@ -44,25 +45,37 @@ const outward = (ring) => ring.map((_, i) => {
 });
 
 /**
+ * 寸法はストラトの裏蓋が基準。専用の裏蓋がある形（パシフィカ）は、仕組みをその蓋の大きさに合わせて伸び縮みさせる。
+ * 返す fit(x, y) = ストラトの寸法で置いた点（胴の座標）を、この形の位置へ移す
+ */
+function fitOf(body, y0) {
+  const own = body.curves.lids?.find(({ spring }) => spring);
+  if (!own) return { y0, x0: 0, sx: 1, sy: 1 };
+  const box = new THREE.Box2().setFromPoints(curveShape(own.d, body.curves.scale).getPoints(10));
+  const sx = (box.max.x - box.min.x) / ((LID.right - LID.left) * MM), sy = (box.max.y - box.min.y) / ((LID.top - LID.bottom) * MM);
+  return { y0: box.min.y - LID.bottom * sy * MM, x0: box.min.x - LID.left * sx * MM, sx, sy };
+}
+/**
  * バネの穴。body.curves.bridge = 表のブリッジの板 [x, y, 幅, 高さ]
  * outline = 裏の面にあける穴の輪郭、frame = それを囲む四角（どちらも胴の座標）。面は frame の内と外に分けて張る。穴の丸い角の点から、細長い三角形が胴じゅうに伸びるのを防ぐ
  */
 export function springBay(body, detail) {
   if (!body.curves?.bridge) return null;
   const u = body.curves.scale / 1000;
-  const y0 = -body.curves.bridge[1] * u - 13 * MM; // ブロックの弦の穴の列。板のネックの側の縁から 13mm
+  const { y0, x0, sx, sy } = fitOf(body, -body.curves.bridge[1] * u - 13 * MM); // ブロックの弦の穴の列。板のネックの側の縁から 13mm
+  const fit = (x, y) => [x0 + x * sx, y0 + (y - y0) * sy];
   const [b, p] = [BAY, POCKET];
   const ring = rounded([[p.left, p.bottom, 7], [p.right, p.bottom, 7], [p.right, p.top, 6], [b.right, p.top, 1.2], [b.right, b.top, 7], [b.left, b.top, 7], [b.left, p.top, 1.2], [p.left, p.top, 2.5]], detail > 2 ? 6 : 3);
   const out = outward(ring);
-  const at = ([x, y]) => [x * MM, y0 + y * MM];
+  const at = ([x, y]) => fit(x * MM, y0 + y * MM);
   const frame = [[-36.5, -20.5], [44, -20.5], [44, 106.5], [-36.5, 106.5]].map(at);
-  return { y0, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
+  return { y0, x0, sx, sy, fit, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
 }
 
 /** ツメのアース線が、つまみの側の壁へ入る所。電装の線（guitar_inside.js）がここから先を引く。back = 裏の面の高さ */
 export function clawGround(body, back) {
   const bay = springBay(body, 1);
-  return bay && [(BAY.right + 1) * MM, bay.y0 + GROUND[0] * MM, back + GROUND[1] * MM];
+  return bay && [...bay.fit((BAY.right + 1) * MM, bay.y0 + GROUND[0] * MM), back + GROUND[1] * MM];
 }
 
 /** 裏蓋の色と質感。ピックガードと同じ素材にする（番号は gtGuardColor） */
@@ -81,7 +94,13 @@ function drawLid(b, y0, back, { color, finish }, metal, detail) {
 }
 
 /** 穴の中を描く。front = 透視で見るときだけ、胴の表の高さ（木の中に隠れる所まで描き、奥を暗くしない）。lid = 裏蓋（無ければ null）。height(x, y) = 裏の面の高さ、paint(x, y) = 裏の面の色、skin = 塗装の質感 */
-export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal, front = null }) {
+export function drawSprings(target, bay, { height: surface, paint: colour, skin, detail, lid: chosen, metal, front = null }) {
+  // 中はストラトの寸法のまま組み立てて、出来た部品を fit で移す
+  const { x0, sx, sy } = bay;
+  const own = sx !== 1 || sy !== 1;
+  const b = own ? { ...target, part: (name) => target.part(name), add: (g, ...rest) => target.add(g.translate(0, -bay.y0, 0).scale(sx, sy, 1).translate(x0, bay.y0, 0), ...rest) } : target;
+  const height = (x, y) => surface(...bay.fit(x, y)), paint = (x, y) => colour(...bay.fit(x, y));
+  const lid = own ? null : chosen; // 専用の蓋がある形は、選ぶ蓋を重ねない
   const fine = detail > 2;
   const back = height(0, bay.y0 + 50 * MM);
   const at = (x, y, deep) => V(x * MM, bay.y0 + y * MM, back + deep * MM);
