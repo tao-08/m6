@@ -300,6 +300,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     own.step[pre()] = id;
     const steps = route();
     const ahead = steps.findIndex((s) => s.id === id) === steps.findIndex((s) => s.id === from) + 1;
+    const whole = () => { if (id === 'done') stay = mover.after(() => { unstage(sim.object()); sim.render(); }); };
     const last = { ...stateAt(id), view: viewOf(id, lastBehind(id)) };
     sim.home(last.view);
     sim.redraw();
@@ -316,11 +317,13 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
       else attach();
+      whole();
       // ネックの塗装は、初めに入ったときに塗っておく
       if (id === 'varnish' && !own.varnished[pre()]) stay = mover.after(() => { own.varnished[pre()] = true; sim.setParts({ [`${pre()}NeckFinish`]: 0 }); });
     } else {
       stage(sim.object(), last);
       mover.turnTo(last.view);
+      whole();
     }
   }
   /** 塗る前の胴は、研磨の前は暗く、研磨のあとは明るくする。作り直していない 3D にも効くように、材質の色で掛ける */
@@ -423,12 +426,16 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'body': return [
         g.shape(), ...g.models(),
         g.woods('ボディの木材', WOODS, own.painted[p] ? null : woodAt(), pickWood),
-        ...g.toggles(['FHole', 'Line']),
+        ...g.toggles(['FHole']),
       ];
       case 'bind': return g.bind();
       case 'grain': return g.grain('杢目', (i) => NATURAL.includes(i));
-      case 'figure': return g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
-        (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
+      case 'figure': { // ラインは柄の欄の上に置く（下だとスクロールしないと見えない）
+        const [card] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
+          (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
+        for (const line of g.toggles(['Line'])) card.querySelector('.isim-group__title').after(line.querySelector('.isim-toggles'));
+        return [card];
+      }
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
         necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
@@ -692,7 +699,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     dress(obj) {
       const { carry: board } = obj.children[0].userData;
       if (board) own.board[pre()] = board.pickups ? 'pickups' : 'pots';
-      stage(obj, stateAt(current().id));
+      if (current().id === 'done') unstage(obj); // 完成した楽器は1つの形に戻す（弦を弾くと震える）
+      else stage(obj, stateAt(current().id));
       sandedTone();
     },
     /** 胴の中に見える、塗っていない木の色と木目 */

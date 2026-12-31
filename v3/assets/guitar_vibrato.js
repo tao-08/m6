@@ -1,7 +1,7 @@
 /* 楽器の3D: アームの付く弦留め（ビグスビー・マエストロ・ムスタング）。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box } from './face_shapes.js';
-import { roundPlate, finer, smoothExtrude } from './guitar_geometry.js';
+import { roundPlate, finer, smoothExtrude, smoothNormals } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
 import { bridgeTools, BRASS, slotScrew, domeScrew, fastener } from './guitar_screws.js';
@@ -34,6 +34,54 @@ export function mustangVibrato(b, c, { u, front, metal, detail, step, count, hw 
     t.barY(0.0024, 0.001, x, end + 0.0026, front + 0.0112, DARK, 10);
     t.barY(0.002, 0.0016, x, end + 0.003, front + 0.0112, BRASS, 10);
   });
+}
+/** ジャズマスター・ジャガーの弦留めの板にあける、弦を掛ける金具の穴 [左, 下, 右, 上]。half = 金具の幅の半分 */
+export const tailSlot = (end, half, u) => [-half - 1.6 * u, end - 4 * u, half + 1.6 * u, end + 5 * u];
+/**
+ * ジャズマスター・ジャガーの弦留めの、板の上の部品（オールパーツ SB-0211 とハロンの同型の写真）。
+ * 弦を掛ける金具は、板の穴から立つ壁の上を後ろへ丸く折った1枚の金属。壁の6つの穴に弦を通し、玉を壁の後ろで止める。
+ * top = 板の上の面、end = 壁のネック側の面、button・collar = 止めるボタンとアームの受けの [x, y]。返す値は、弦を通す穴の板からの高さ
+ */
+export function offsetTail(b, { top, end, half, u, metal, step, count, button, collar }) {
+  const t = bridgeTools(b, metal);
+  const [high, bend, thick, hole] = [0.0102, 0.0027, 0.0014, 0.0049];
+  const [x0, y0, x1, y1] = tailSlot(end, half, u);
+  b.add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, top - 0.0028), '#141417', { finish: 'matte' }); // 穴の奥
+  // 断面 [壁の面から後ろへ, 板からの高さ]。折り返しの先は中央ほど後ろへ張り出し、両端は丸い
+  const lines = Array.from({ length: 25 }, (_, i) => {
+    const q = Math.sin((i / 24 - 0.5) * PI); // 端ほど細かく
+    const deep = 9 * u + 4.5 * u * (1 - q * q) - 2.2 * u * Math.max(0, (Math.abs(q) - 0.96) / 0.04) ** 2;
+    const arc = (r) => Array.from({ length: 6 }, (_, k) => [bend - r * Math.cos(k / 5 * PI / 2), high - bend + r * Math.sin(k / 5 * PI / 2)]);
+    return [[0, -0.0026], ...arc(bend), [deep - 0.0005, high - 0.0004], [deep, high - 0.0009], [deep - 0.0004, high - thick - 0.0002], ...arc(bend - thick).reverse(), [thick, -0.0026]].map(([back, z]) => [q * half, end - back, top + z]);
+  });
+  const list = [];
+  const n = lines[0].length;
+  for (let i = 0; i < 24; i++) for (let k = 0; k + 1 < n; k++) {
+    const [p, q, r, s] = [lines[i][k], lines[i + 1][k], lines[i + 1][k + 1], lines[i][k + 1]];
+    list.push(...p, ...q, ...r, ...p, ...r, ...s);
+  }
+  for (const [line, turn] of [[lines[0], 1], [lines.at(-1), -1]]) for (let k = 0; k + 1 < n / 2; k++) { // 両端の切り口
+    const [p, q, r, s] = [line[k], line[k + 1], line[n - 2 - k], line[n - 1 - k]];
+    list.push(...(turn > 0 ? [...p, ...q, ...r, ...p, ...r, ...s] : [...p, ...r, ...q, ...p, ...s, ...r]));
+  }
+  const sheet = new THREE.BufferGeometry();
+  sheet.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  sheet.computeVertexNormals();
+  t.add(smoothNormals(sheet));
+  for (let i = 0; i < count; i++) {
+    const x = (i - (count - 1) / 2) * step;
+    b.add(new THREE.CircleGeometry(0.0015, 12).rotateX(-PI / 2).translate(x, end + 0.0001, top + hole), DARK);
+    t.barX(0.0019, 0.0032, x, end - thick - 0.0019, top + hole, BRASS, 10); // 弦の端の玉
+  }
+  const turned = ([x, y], line, hex = metal) => t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(PI / 2).translate(x, y, top), hex);
+  // 揺れを止めるボタンと、横へずらすための細い穴
+  t.stud(0.0024, button[0] + 0.0036, button[1] - 0.0046, top, top + 0.0002, DARK, 16);
+  turned(button, [[0.0044, 0], [0.0044, 0.0009], [0.0054, 0.0013], [0.0056, 0.0018], [0.0056, 0.0032], [0.0051, 0.0038], [0, 0.0039]]);
+  // アームの受け。板の丸い穴から立つ筒
+  t.stud(0.0068, ...collar, top, top + 0.0002, DARK, 28);
+  turned(collar, [[0.0058, 0], [0.0058, 0.001], [0.0052, 0.0016], [0.0043, 0.0018], [0.0043, 0.0122], [0.0039, 0.0126], [0.0031, 0.0126], [0.0031, 0.011]]);
+  t.dot(0.0031, ...collar, top + 0.0112, DARK);
+  return hole;
 }
 // アームの角の点 [受けから高い弦の側, ネックの側, 表の面からの高さ]（mm）。写真の形: ほぼ直角に立ち上がり、カクッと折れて伸び、途中でほぼ水平のまま低い弦の側へ15度折れて、先は弦と平行になる
 export const ARM_PATH = [[0, 0, 9], [0, 1.5, 27], [23.8, 90.4, 37], [23.8, 145, 40]];
