@@ -7,6 +7,8 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { missing, ORDER, slice, stage } from './instrument_stage.js';
+import { neckColor } from './guitar_neck.js';
+import { WOOD_HEX } from './guitar_paint.js';
 
 const clearSkin = (opacity) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity, depthWrite: false });
 const PLATE = clearSkin(0.22), WOOD = clearSkin(0.2);
@@ -36,12 +38,16 @@ export function xray(obj, pre, p) {
   const source = obj.children[0], roads = Object.values(source.userData.inside?.flow || {});
   if (!roads.length) return null;
   const buried = roads[0].userData.buried;
+  // 塗っていないネック（木の色のまま）は、胴と同じ透けた木にする
+  const bareNeck = WOOD_HEX.has(neckColor({ ...p, real: true }, pre === 'ba'));
   const clear = buried ? ['body', 'bind', 'guard', 'lid'] : ['guard'];
+  if (bareNeck) clear.push('neck', 'board'); // 指板も同じ木なので一緒に透かす（フレットは金属のまま）
   const { hide, cavity } = missing(p, pre);
   const gone = [...hide, ...clear, 'moat', 'shaft'];
   stage(obj, { show: source.geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity: buried ? cavity.filter((name) => name === 'head') : [...new Set([...cavity, 'route'])] });
   const group = obj.children.find((o) => o.name === 'making');
   if (buried) group.add(flat(slice(source.geometry, (name) => ['body', 'bind', 'lid'].includes(name)), WOOD, ORDER.glass));
+  if (bareNeck) group.add(flat(slice(source.geometry, (name) => ['neck', 'board'].includes(name)), WOOD, ORDER.glass));
   group.add(flat(slice(source.geometry, (name) => name === 'guard'), PLATE, ORDER.glass + 0.1));
   const lines = roads.map((geometry) => {
     const { role, back, used, long } = geometry.userData, material = glow();
