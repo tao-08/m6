@@ -376,7 +376,8 @@ function stringed(p, bass, detail = 1) {
   }
   if (sideBind) {
     const points = heel?.outline || bodyShape(body).getPoints(curve);
-    const strip = sideTrim(points, flare, sideHigh, sideLow, p.real ? 0.0004 : 0.0008);
+    const strip = sideTrim(points, flare, lip < thick ? rim + 0.00012 : sideHigh, sideLow, // 角が小さい胴は、帯を表の縁にくっつける
+       p.real ? 0.0004 : 0.0008);
     b.add(heel ? besideNeck(strip, points, heelHalf, heel.side) : strip, ...bindTone(0));
   }
   if (lowBind) { // 裏だけのフチ。側面にも見せる
