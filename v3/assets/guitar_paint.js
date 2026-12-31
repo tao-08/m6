@@ -11,7 +11,7 @@ export const DARK = '#2c2a30';
 export const MAPLE = '#d9ae72';
 export const ROSE = '#4f332a';
 export const OIL = '#ff3df2'; // オイルスリック。角度で変わる色は材質（instrument_oil.js）が付け、この色は目印。暗くしても、ほかの部品の色と重ならない色にする
-export const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee', '#eceae8', '#b9994f', OIL]; // null = 金具の色
+export const PICKGUARDS = ['#f4f2ee', '#2b2b30', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#8a4b2a', '#e9b8a0', '#5c140c', '#f4f3f0', null, '#5c140c', '#d9dade', '#5a1a3c', '#e3eaee', '#eceae8', '#b9994f', OIL, '#d2ab4c', METAL]; // null = 金具の色。22・23 = 金具と同じ質感の金・銀
 export const TORTOISE = 12; // べっ甲。まだら模様を頂点の色で描き、縁に細い白を入れる
 export const TORTOISE_PLAIN = 15; // 縁の白が無いべっ甲
 export const MARBLES = { 16: ['#4c4c55', '#f2f2f5'], 17: ['#260a1c', '#8e2f58'] }; // マーブル。流れた絵の具のような模様の [濃い色, 淡い色]
@@ -19,6 +19,11 @@ export const CLEAR_GUARD = 18; // 透明アクリル
 export const PEARL = 13;    // ホワイトパール。淡いかけらの模様を頂点の色で描く
 export const GOLD_PLATE = PICKGUARDS[20];
 export const GOLD_GUARD = 20;   // ゴールド。金色の1色の板
+export const METAL_GUARDS = [14, 22, 23]; // 金具の質感で描く板（金具の色、金、銀）
+/** 模様の無い1色の板か */
+export const plainGuard = (index) => index < 16 || index === GOLD_GUARD || METAL_GUARDS.includes(index);
+/** 板の質感。pearl = ホワイトパールも材質で描く */
+export const guardFinish = (index, pearl) => (METAL_GUARDS.includes(index) ? 'metal' : !plainGuard(index) || (pearl && index === PEARL) ? `guard:${index}` : 'guard');
 export const AURORA = 19;   // オーロラパール。白い細かい粒が淡い虹色に光る
 /** べっ甲の色。ゆがませた細かい3層ノイズで、深い赤〜ワインレッド基調にわずかな琥珀の筋が混ざる質感を作る */
 export function tortoise(x, y) {
