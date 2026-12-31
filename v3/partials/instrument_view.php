@@ -11,14 +11,37 @@
             <button type="button" class="icon-btn is-active" data-look="light" aria-pressed="true" aria-label="照明" title="照明"><?= icon('lightbulb') ?></button>
         </div>
     </div>
-    <div class="igal-view__play" data-view-board hidden></div>
     <?php if ($editable): ?>
     <?php require __DIR__ . '/instrument_memo.php'; ?>
     <?php else: ?>
     <p class="igal-view__memo muted small" data-view-memo></p>
     <?php endif; ?>
-    <div class="form-actions"><button type="button" class="btn btn--sm" data-view-play aria-pressed="false" hidden><?= icon('music_note') ?> 演奏する</button><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
+    <div class="form-actions"><button type="button" class="btn btn--sm" data-view-play hidden><?= icon('music_note') ?> 演奏する</button><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
 <?= sheet_close() ?>
-<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_turn', 'instrument_strings', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_flat', 'instrument_amp_whole', 'instrument_amp_front', 'amp_panel', 'instrument_amp_twin', 'instrument_amp_ac30', 'instrument_amp_jc', 'instrument_amp_svt', 'instrument_amp_bassman', 'instrument_amp_orange', 'instrument_amp_hartke', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_voice', 'instrument_amp']) ?></script>
+<?php if (instrument_sound_open()): ?>
+<dialog class="room" id="igal-room" tabindex="-1" autofocus data-see="home" aria-label="演奏する">
+    <div class="room__stage" data-room-stage>
+        <button type="button" class="icon-btn room__btn room__btn--back" data-room-back aria-label="閉じる"><?= icon('close') ?></button>
+        <div class="room__tools">
+            <a class="icon-btn room__btn room__edit" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?> aria-label="編集" title="編集"><?= icon('edit') ?></a>
+            <button type="button" class="icon-btn room__btn" data-room-xray aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
+            <button type="button" class="icon-btn room__btn" data-room-jack aria-label="ジャックを替える" title="ジャックを替える" hidden><?= icon('cable') ?></button>
+        </div>
+    </div>
+    <div data-room-body></div>
+    <div class="room__bar" data-room-bar>
+        <div class="tabs" role="group" aria-label="操作するもの">
+            <button type="button" class="tab room__whole" data-room-go="guitar">ギター</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="board">指板</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="pick">ピック</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
+            <button type="button" class="tab" data-room-go="amp">アンプ</button>
+        </div>
+        <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
+    </div>
+    <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
+</dialog>
+<?php endif; ?>
+<script type="importmap"><?= instrument_import_map(['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_room', 'instrument_cable', 'instrument_pick', 'instrument_neck', 'instrument_turn', 'instrument_strings', 'instrument_circuit', 'instrument_amp_view', 'instrument_amp_flat', 'instrument_amp_whole', 'instrument_amp_front', 'amp_panel', 'instrument_amp_twin', 'instrument_amp_ac30', 'instrument_amp_jc', 'instrument_amp_svt', 'instrument_amp_bassman', 'instrument_amp_orange', 'instrument_amp_hartke', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_voice', 'instrument_amp']) ?></script>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>

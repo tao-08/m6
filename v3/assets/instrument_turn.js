@@ -14,8 +14,8 @@ const PULL = 160; // 小さいつまみを、端から端まで回すのに動�
 const STEP = 24; // 切り替えを1段動かす長さ（px）。大きく見えていれば、実際の間隔
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 
-/** object = 今の楽器（buildInstrument の形。無ければ null）、lefty = 左利きか、draw = 描き直す */
-export function createTurner({ stage, canvas, camera, object, lefty, player, draw }) {
+/** active = つまみを回せるときか（省くと、いつでも）、object = 今の楽器（buildInstrument の形。無ければ null）、lefty = 左利きか、draw = 描き直す */
+export function createTurner({ stage, canvas, camera, object, lefty, player, draw, active = () => true }) {
   const label = document.createElement('div');
   label.className = 'isim-turn';
   label.hidden = true;
@@ -98,7 +98,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   /** 画面の点に最も近いつまみ { n, cx, cy, r } か切り替え { lever, cx, cy, r, way 動かす向き, step 1段の px }。裏を向いているときは無し */
   function find(e) {
     const mesh = meshNow(), list = player.knobs();
-    if (!mesh?.userData.knobs) return null;
+    if (!mesh?.userData.knobs || !active()) return null;
     mesh.updateWorldMatrix(true, false);
     const box = canvas.getBoundingClientRect(), at = new THREE.Vector3();
     if (mesh.worldToLocal(at.copy(camera.position)).z <= 0) return null;

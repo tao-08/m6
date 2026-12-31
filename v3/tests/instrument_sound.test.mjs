@@ -93,7 +93,7 @@ console.log('  ok   音: 強さ・弾く位置・ピックアップ・トーン�
 const [thin, thick] = [0.46, 1.5].map((mm) => note(strat, { tool: { kind: 'celluloid', mm } }));
 assert.ok(loud(thick) > 1.3 * loud(thin), '厚さで大きさが変わらない');
 assert.ok(treble(thin) > 1.1 * treble(thick), '薄いピックが明るくない');
-assert.ok(pickOf({ kind: 'ultem' }, 'gt').push(1) > pickOf({ kind: 'nylon' }, 'gt').push(1), '素材で変わらない');
+['nylon', 'celluloid', 'tortex', 'ultem'].reduce((soft, kind) => { assert.ok(pickOf({ kind }, 'gt').push(1) > pickOf({ kind: soft }, 'gt').push(1), `素材で変わらない: ${kind}`); return kind; });
 for (const pre of ['gt', 'ba']) for (const kind of ['finger', ...Object.keys(PICK_KINDS)]) for (const mm of [0.4, 2]) for (const force of [0.4, 2]) {
   const w = swing(pre === 'gt' ? strat : bass, { string: 0, force, tool: { kind, mm } });
   assert.ok(w.gone > 0 && w.line.every(Number.isFinite), `${pre} ${kind} ${mm}: 弦から外れない`);
