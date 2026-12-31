@@ -639,6 +639,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         const painting = current().id === 'paint' || current().id === 'varnish' && names.includes('Wood') && NECK_PAINTS.includes(next[`${pre()}Wood`]);
         const entry = effectOf(names, pre(), next, painting) || { effect: spray, plain: true };
         sound.wake();
+        if (entry.effect.faces) { mover.skip(); sim.look(viewOf(current().id), 1); } // 杢の動きは胴の面が見えないと出せないので、回していても正面に戻す
         mover.play([entry], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, color: painting ? colorOf(names) : null, home: viewOf(current().id, sim.behind()) });
       }
       else change();

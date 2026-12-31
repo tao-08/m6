@@ -9,10 +9,10 @@ import { sheet } from './instrument_effects.js';
 import { MM } from './guitar_rules.js';
 import { clamp, dissolve, facing, mix, noises, pixels, smooth, trace } from './instrument_fx_tools.js';
 
-const LAND = 520; // かぶさるまで
-const [PRESS, PRESSED] = [560, 1350]; // 温めて吸い付ける
-const [PEEL, PEELED] = [1430, 2350]; // はがす
-const LENGTH = 2480;
+const LAND = 320; // かぶさるまで
+const [PRESS, PRESSED] = [340, 800]; // 温めて吸い付ける
+const [PEEL, PEELED] = [850, 1390]; // はがす
+const LENGTH = 1480;
 const EDGE = 26; // フィルムが胴からはみ出す幅（mm）
 const ROLL = 34; // はがしたフィルムの丸まりの半径（mm）
 const ROWS = 72;
@@ -46,6 +46,7 @@ function printOf(fx, after, mask, box, face, [fw, fh]) {
 
 export default {
   id: 'foto',
+  faces: true, // 胴の表を正面から見て流す（instrument_steps.js）
   play(fx) {
     const { over: ctx, before, w, h } = fx;
     const body = fx.part('body');
