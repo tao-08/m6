@@ -184,6 +184,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (!set?.mask) continue;
     group.add(own(set.mask, mark, ORDER.mark), own(set.mask, clear, ORDER.clear), own(set.walls, bare, ORDER.inside));
     if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
+    if (name === 'route' && pocket?.open) group.add(own(pocket.open, bare, ORDER.inside)); // ピックアップの穴の中から、つながった差し込み口が見える
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
   const movers = apart.flatMap((name) => piecesOf(source.geometry, name).flatMap((geometry) => {

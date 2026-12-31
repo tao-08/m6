@@ -52,7 +52,7 @@ export const PAINT_LIFT = 0.0004; // 胴の表に塗った線や絵を、ちら�
  * あけた穴と、その奥の空洞。outlines = 同じ空洞につながる穴、height(x, y) = 胴の表の高さ、floor = 裏板の内側の高さ、wood = 中の木の色、
  * middle = 中央の木の半分の幅（0 = 中央に木の無い形）、fine = 網目の細かさ
  */
-export function holePocket(b, outlines, height, { poly, floor, wood, middle, fine, bridge, feet, label, grain }) {
+export function holePocket(b, outlines, height, { poly, floor, wood, middle, fine, bridge, feet, box, label, grain }) {
   for (const outline of outlines) woodWall(b, outline, (x, y) => height(x, y) + PAINT_LIFT, (x, y) => height(x, y) - 0.004, () => new THREE.Color(wood), grain); // 板の断面。縁の線の高さから
   let room = inset(poly, 0.01); // 空洞の広さ。中央に木の無い形は、胴の全体が1つにつながる
   if (middle) { // ほかの形は、穴ごとに、中央の木から胴の縁まで
@@ -62,7 +62,7 @@ export function holePocket(b, outlines, height, { poly, floor, wood, middle, fin
     const [low, high] = [Math.min(...ys) - 0.035, Math.max(...ys) + 0.035];
     room = within([[near, (low + high) / 2], [near, low], [0.4, low], [0.4, high], [near, high]].map(([x, y]) => [x * side, y]), room);
   }
-  if (room) hollowRoom(b, { outlines, room, surf: height, level: floor, wood, fine, bridge: middle ? null : bridge, feet, label, grain });
+  if (room) hollowRoom(b, { outlines, room, surf: height, level: floor, wood, fine, bridge: middle || box ? null : bridge, feet, box, label, grain });
 }
 /**
  * アーチトップの高さ。x = 0 を頂点に、その高さの胴の幅いっぱいへなめらかに下げ、縁でなじませる。

@@ -106,6 +106,22 @@ test('接着するネックの穴とピックアップの穴の間に、薄い�
   assert.equal(glueFoot(33 * MM, 0), 33 * MM); // 離れている形は、そのまま
 });
 
+test('つながった穴の中に、厚さの無い板が立たない。アコースティックの胴の中央に木が無い', async () => {
+  const { buildInstrument } = await import('../assets/instrument_build.js');
+  const make = (i) => {
+    const own = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS.gt[i]).map(([k, v]) => [`gt${k}`, v]));
+    return buildInstrument('gt', { ...FaceParts.normalize({ ...own, gtShape: i }), real: true, screws: true, making: true }, 3).children[0].userData.inside;
+  };
+  const spots = (g) => Array.from({ length: g.attributes.position.count }, (_, i) => [0, 1, 2].map((k) => g.attributes.position.array[i * 3 + k]));
+  for (const i of [2, 5, 6, 22]) { // 差し込み口のいちばん奥の壁は、ピックアップの穴の底までの低い段
+    const list = spots(make(i).pocket.open), foot = Math.min(...list.map((q) => q[1])), end = list.filter((q) => q[1] < foot + 0.0005).map((q) => q[2]);
+    const tall = Math.max(...end) - Math.min(...end);
+    assert.ok(tall > 0.001 && tall < 0.014, `gt${i} ${tall}`);
+  }
+  const list = spots(make(10).hollow.frame), [low, high] = [Math.min(...list.map((q) => q[2])), Math.max(...list.map((q) => q[2]))];
+  assert.equal(list.filter(([x, y, z]) => Math.abs(x) < 0.09 && Math.abs(y) < 0.14 && z > low + (high - low) * 0.4).length, 0);
+});
+
 test('線は、まっすぐ張ったときより長く、両端は動かず、底より下へ垂れない', async () => {
   const { slacken } = await import('../assets/guitar_inside.js');
   const along = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);

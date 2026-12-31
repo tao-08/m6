@@ -12,7 +12,7 @@ import { MM } from './guitar_rules.js';
 import { roundRect, within } from './guitar_inside.js';
 
 const LIP = 4 * MM; // 壁がこれより薄くなる所は、壁を残さない
-const CORNER = 5 * MM; // 奥の角の丸み
+export const CORNER = 5 * MM; // 奥の角の丸み
 const DEEP = 18 * MM; // 壁の色が、底の暗さから明るくなるまでの高さ
 
 /** 接着するネックの穴の奥の端。lip = フロントのピックアップの穴の、ネック側の縁。間の木が 10mm より薄くなる形は、壁を残さずピックアップの穴とつなぐ（小さいピックアップに替えたレスポールでは 3mm だけ残っていた） */
@@ -22,7 +22,7 @@ export const glueFoot = (foot, lip) => (foot > lip - 14 * MM && foot - lip < 10 
  * 切り取る形。cuts = 上から見た凸の形の一覧。1つの形は、内側が正になる線 { nx, ny, c, wall 切り口に壁を張るか, top 壁を張る一番上の y } の集まり。
  * ring = 上から見た輪郭（胴の外まで伸ばしてある）、floor = 底の輪郭
  */
-export function pocketPlan({ half, foot, end, level, outer, bolted }, wood, bolts) {
+export function pocketPlan({ half, foot, end, level, outer, bolted }, wood, bolts, bed) {
   const high = end + 0.03;
   const corner = roundRect(0, (foot + high) / 2, half * 2, high - foot, CORNER, 0, 6).slice(14); // 左下と右下の角
   /** 片側の壁が無くなる高さ。胴の端から下へたどり、胴が横へ広がる所で止める */
@@ -51,14 +51,14 @@ export function pocketPlan({ half, foot, end, level, outer, bolted }, wood, bolt
     const [nx, ny] = [-(y - py) / long, (x - px) / long];
     return { nx, ny, c: -(nx * px + ny * py), wall: true, top };
   }));
-  return { cuts, ring, floor: within(ring, outer) || ring, level, wood, bolts, half, foot };
+  return { cuts, ring, floor: within(ring, outer) || ring, level, wood, bolts, half, foot, bed };
 }
 
 /**
  * 胴の面から、切り取る形の中で底より高い所を除く。owned(面の番号の先頭) = 胴の面か。
  * 返り値 { body: 切り口に沿って割った胴の面（userData.gone = 元の面のうち、出さないものの番号）, open: 底と壁 }
  */
-export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bolts, half, foot }) {
+export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bolts, half, foot, bed }) {
   const names = Object.keys(geometry.attributes);
   const size = names.map((name) => geometry.attributes[name].itemSize);
   const at = names.indexOf('position');
@@ -124,7 +124,11 @@ export function cutPocket(geometry, owned, { cuts, ring, floor, level, wood, bol
   topFace(open, floor, 0.006, () => level, (x, y) => tone(0.4 + 0.3 * Math.min(1, toEdge(ring, x, y) / 0.012)), 'matte');
   if (walls.length) {
     const [spot, normal, colors] = [[], [], []];
-    for (const [{ nx, ny, top = Infinity }, ...ends] of walls) {
+    const cut = (list) => (!bed ? list : list.flatMap(([plane, v, w]) => { // ピックアップの穴の中に入る所の壁は、その底の高さまで
+      const parts = (v[1] - bed.edge) * (w[1] - bed.edge) < 0 ? (() => { const t = (bed.edge - v[1]) / (w[1] - v[1]), m = v.map((n, k) => n + (w[k] - n) * t); return [[v, m], [m, w]]; })() : [[v, w]];
+      return parts.map((ends) => [plane, ...((ends[0][1] + ends[1][1]) / 2 < bed.edge ? ends.map((q) => [q[0], q[1], Math.min(q[2], bed.level)]) : ends)]);
+    }));
+    for (const [{ nx, ny, top = Infinity }, ...ends] of cut(walls)) {
       if (ends.every((q) => q[1] >= top)) continue;
       const [v, w] = ends.map((q, i) => { // top をまたぐ辺は、そこで切る
         const other = ends[1 - i];
