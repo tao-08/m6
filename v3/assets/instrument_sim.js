@@ -1134,8 +1134,8 @@ function neckPaint(pre, necksOf, bare) {
   const none = parts[key] === bare && parts[`${pre}NeckFinish`] === 3;
   const [group] = neckGroups(pre, necksOf, (i) => setParts({ [key]: i, ...(parts[`${pre}NeckFinish`] === 3 ? { [`${pre}NeckFinish`]: 0 } : {}) })).neck;
   if (none) for (const swatch of group.querySelectorAll('[aria-pressed="true"]')) swatch.setAttribute('aria-pressed', 'false');
-  const button = el('button', { type: 'button', class: 'isim-swatch', 'aria-label': 'ネック: 塗装なし', title: '塗装なし', 'aria-pressed': String(none), on: { click: () => setParts({ [key]: bare, [`${pre}NeckFinish`]: 3 }) } },
-    el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.NECK_COLORS[bare] || '#d9ae72'}` }));
+  const button = el('button', { type: 'button', class: 'isim-swatch isim-swatch--bare', 'aria-label': 'ネック: 塗装なし', 'aria-pressed': String(none), on: { click: () => setParts({ [key]: bare, [`${pre}NeckFinish`]: 3 }) } },
+    el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.NECK_COLORS[bare] || '#d9ae72'}` }), '塗装なし');
   const rule = group.querySelector('.isim-swatches__rule');
   if (rule) rule.after(button); else group.querySelector('.isim-swatches').prepend(button);
   return group;
@@ -1782,8 +1782,8 @@ const stepGroups = {
     const { finish } = bodyGroups(pre);
     const key = `${pre}Color`;
     const color = swatchGroup('色', key, instrumentColorSwatches(colorList(key), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(key).length), (v) => (painted ? v : null), undefined, paint);
-    const none = el('button', { type: 'button', class: 'isim-swatch', 'aria-label': '色: 塗装なし', title: '塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
-      el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }));
+    const none = el('button', { type: 'button', class: 'isim-swatch isim-swatch--bare', 'aria-label': '色: 塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
+      el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }), '塗装なし');
     color.querySelector('.isim-swatches').prepend(none);
     color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック')));
     const neck = necks && neckGroups(pre, necks);

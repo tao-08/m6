@@ -45,7 +45,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
   let amp = null, kind = '', mode = null, whole = false, values = {}, hold = null, apart = 0, [w, h] = [0, 0];
   const view = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }, held = new Map();
   const right = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3();
-  const usable = () => [...Object.entries(amp.knobs), ...Object.entries(amp.sliders).map(([id, slider]) => [id, { ...slider, axis: amp.panel.normal, slides: true }])].filter(([id, knob]) => knob && nameOf(kind, id));
+  const usable = () => [...Object.entries(amp.knobs), ...Object.entries(amp.sliders).map(([id, slider]) => [id, { ...slider, axis: amp.panel.normal, slides: true }]), ...Object.entries(amp.toggles)].filter(([id, knob]) => knob && nameOf(kind, id));
   /** つまみの真ん中。スライダーは、今の値の高さ */
   const middle = (id, knob, out) => { out.copy(knob.at).addScaledVector(knob.axis, 0.008); return knob.slides ? out.addScaledVector(knob.up, knob.reach * (2 * (values[id] ?? 0.5) - 1)) : out; };
 
@@ -163,6 +163,12 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
     if (e.button || hold) return;
     canvas.setPointerCapture(e.pointerId);
     const found = !held.size && find(e);
+    if (found?.knob.toggle) { // スイッチは押すたびに入と切が替わる
+      const value = values[found.name] ? 0 : 1;
+      values = { ...values, [found.name]: value };
+      found.knob.turn(value); draw(); turn(found.name, value);
+      return;
+    }
     if (found) { hold = { ...found, long: found.r / SLIM * found.knob.reach * 2, id: e.pointerId, x: e.clientX, y: e.clientY, value: values[found.name] ?? 0 }; tell(); return; }
     held.set(e.pointerId, [e.clientX, e.clientY]); apart = 0;
   });
@@ -271,7 +277,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
       node.classList.toggle('is-whole', whole);
       if (fresh) rest();
       set(nextValues);
-      return usable().map(([id]) => id).filter((id) => !EXTRA.includes(id));
+      return usable().filter(([id, knob]) => !knob.toggle && !EXTRA.includes(id)).map(([id]) => id);
     },
   };
 }
