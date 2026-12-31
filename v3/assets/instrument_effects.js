@@ -41,7 +41,6 @@
  *  頂点や材質は使い回しなので、geometry や material を書き換えない。自分で作ったものは props に入れれば片付く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import { MM } from './guitar_rules.js';
 import aged from './instrument_fx_aged.js';
 import bind from './instrument_fx_bind.js';
@@ -92,7 +91,7 @@ export function effectOf(names, pre, to, painting) {
   if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
   if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
     : { effect: Math.random() < 0.5 ? foto : brush };
-  if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
+  if (painting && names.includes('Color')) return { effect: burst };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;
 }
