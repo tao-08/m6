@@ -577,6 +577,19 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
     float band = (vWood.x * 0.8 + vWood.y * 0.6) + 0.07 - look.x * 0.14 - look.y * 0.1;
     diffuseColor.rgb += diffuseColor.rgb * 0.5 * exp(-band * band / 0.006);
   }
+#elif METALLIC == 3
+  {
+    // メタリック薄。粉は細かく、寄ったときだけ淡いざらつきに見える。平らな面は沈み、縁の丸みが広くにじんで光る
+    float facing = clamp(dot(face, look), 0.0, 1.0);
+    vec2 grit = (vWood.xy + vWood.z * 0.7) * 3000.0;
+    float seed = gHash(floor(grit)), near = 1.0 - smoothstep(0.7, 2.2, max(fwidth(grit.x), fwidth(grit.y)));
+    float slope = (1.0 - facing - 0.32) / 0.24;
+    float sheen = 1.3 * exp(-slope * slope) * (0.8 + 0.4 * face.y); // 上の照明に向いた縁ほど明るい
+    float spread = (vWood.y - vWood.x * 0.5 - 0.1 - look.y * 0.3 - look.x * 0.2) / 0.2;
+    sheen += 0.45 * max(exp(-spread * spread), 0.6 * smoothstep(0.3, 0.5, vWood.y)) * facing; // 平らな面の、大きくなだらかな明暗。見る向きで動く。ヘッドは一様に明るい
+    diffuseColor.rgb *= (0.7 + sheen) * (1.0 + (seed - 0.5) * 0.2 * near);
+    diffuseColor.rgb += diffuseColor.rgb * step(0.93, seed) * (0.5 + 0.5 * sin(seed * 90.0 + (look.x + look.y * 1.3) * 30.0)) * 0.35 * near;
+  }
 #elif METALLIC > 0
   {
     // 正面から見える所は明るく、回り込む所は深く沈む。細かい金属の粒は、引いた絵では消える
