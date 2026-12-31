@@ -822,11 +822,11 @@ function stringed(p, bass, detail = 1) {
       for (let i = 0; i < 6; i++) b.add(circle(0.0028, x + (i - 2.5) * wide * 0.1125, y, front + 0.0165, 6), DARK);
       for (const [dx, dy] of detail > 1 ? [[-0.22, 0.5], [0.22, 0.5], [-0.22, -0.5], [0.22, -0.5]] : []) b.add(circle(7.5 * u, x + dx * wide, y + dy * (tall + 5 * u), front + (guard ? 0.0126 : 0.004), 12), '#e3dabb');
     }
-    if (kind === 'oval') { // 両端の丸い黒い台に、1列の巻き線と弦ごとの磁石（51年型のプレベ）
+    if (kind === 'oval') { // 両端の丸い黒い台に、ひと回り小さい本体と弦ごとの磁石。ネジは本体の外の台に留まる（51年型のプレベ。復刻2本の正面写真で測った）
       dig(wide, tall, tall / 2 - 0.0002, 0.0008);
       const pill = (w, h, z, deep, hex) => b.add(roundPlate(w, h, h / 2 - 0.0002, deep, x, y, front + z), hex);
       pill(wide, tall, 0.007, 0.006, '#2b2a2f');
-      put(wide * 0.62, tall * 0.62, '#151418', 0.0125);
+      pill(88 * u, 23.5 * u, 0.012, 0.0045, '#151418');
       for (const px of stringsAt(y)) {
         poleHole(b, px, y, front + 0.01655, 0.0034);
         b.add(circle(0.0031, px, y, front + 0.0167, detail > 1 ? 12 : 6), metal);

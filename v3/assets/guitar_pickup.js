@@ -201,17 +201,18 @@ export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[k
   }
   for (const s of [-1, 1]) screw(x + s * (w / 2 - 0.005), y, s); // ソープバー。両端のネジで留める
 }
-/** TRBX の形のまま。両端に耳のある黒い台に、小さい磁石が2列 */
+/** TRBX の形のまま。両端に耳のある黒い台に、小さい磁石が2列。寸法は TRBX504・505 の正面写真で測った（弦の間隔との比） */
 export function drawTrbxPickup(b, p, x, y, w, h, { front, metal, detail, xs, moats }) {
   moats?.push({ x, y, w, h, r: h * 0.18, gap: 0.001 });
   b.add(roundPlate(w, h, h * 0.18, 0.01, x, y, front + 0.008), '#18171b');
-  // 磁石の頭は弦ごとに2つ、2列。黒い本体に沈まないよう、パーツの色によらず明るい銀にする（写真）
+  // 磁石は弦をはさむ2つで1組、2列。組どうしの間は、組の中より広い。黒い本体に沈まないよう、パーツの色によらず明るい銀にする（写真）
   for (const dy of [0.21, -0.21]) for (const sx of xs) for (const s of [-1, 1]) {
-    const px = sx + s * (xs.length === 5 ? 0.0046 : w * 0.04);
-    poleHole(b, px, y + dy * h, front + 0.0183, 0.0034);
-    b.add(circle(0.0031, px, y + dy * h, front + 0.0185, b.near ? 12 : detail > 1 ? 14 : 6), '#c9cdd2');
+    const px = sx + s * 0.0035; // 弦から 3.7mm
+    poleHole(b, px, y + dy * h, front + 0.0183, 0.0028);
+    b.add(circle(0.0025, px, y + dy * h, front + 0.0185, b.near ? 12 : detail > 1 ? 14 : 6), '#c9cdd2');
   }
-  if (p.screws && detail > 1) for (const s of [-1, 1]) mountScrew(b, () => slotScrew(b, x + s * (w / 2 - 0.005), y, front + 0.0188, 0.0022, fastener(b, metal), s, 10));
+  // 留めるネジは、低い弦の側に2つ、高い弦の側に1つ
+  if (p.screws && detail > 1) for (const [s, dy] of [[-1, 0.31], [-1, -0.31], [1, 0]]) mountScrew(b, () => slotScrew(b, x + s * (w / 2 - 0.005), y + dy * h, front + 0.0188, 0.0022, fastener(b, metal), s + dy, 10));
 }
 /** 選び直した位置の、形のままのピックアップと新しいピックアップの四角（絵の単位） */
 export function replacedPickups(p, c) {
