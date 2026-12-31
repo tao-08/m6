@@ -35,15 +35,15 @@
     <div data-room-body></div>
     <div class="room__bar" data-room-bar>
         <div class="tabs" role="group" aria-label="操作するもの">
+            <button type="button" class="tab" data-room-go="inst">楽器</button>
             <button type="button" class="tab room__whole" data-room-go="guitar">ギター</button>
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="board">指板</button>
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="pick">ピック</button>
-            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">コントロール</button>
             <button type="button" class="tab" data-room-go="amp">アンプ</button>
             <button type="button" class="tab" data-room-go="pedal">エフェクター</button>
-            <button type="button" class="tab room__edittab" data-room-go="edit">カスタム</button>
+            <button type="button" class="tab" data-room-go="edit">カスタム</button>
         </div>
-        <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
     </div>
     <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
 </dialog>
