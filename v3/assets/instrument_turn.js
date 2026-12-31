@@ -14,6 +14,26 @@ const PULL = 160; // 小さいつまみを、端から端まで回すのに動�
 const STEP = 24; // 切り替えを1段動かす長さ（px）。大きく見えていれば、実際の間隔
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 
+/** つまみを回している間の吹き出し。同じ物の全部のつまみを並べ、回しているものを目立たせる。rows = [{ name, value, held }] */
+export function listTip(tip, rows) {
+  tip.classList.add('isim-turn--list');
+  tip.classList.toggle('is-wide', rows.length > 6);
+  tip.replaceChildren(...rows.map(({ name, value, held }) => {
+    const [row, key, now] = ['span', 'span', 'span'].map((tag) => document.createElement(tag));
+    row.className = held ? 'is-held' : '';
+    key.textContent = name; now.textContent = value;
+    row.append(key, now);
+    return row;
+  }));
+  tip.hidden = false;
+}
+/** 吹き出しを、つまみの上に出す。(x, y) = 置きたい下の端（box の中の px）。はみ出すなら、中へ寄せる */
+export function placeTip(tip, box, x, y) {
+  const half = tip.offsetWidth / 2 + 6;
+  tip.style.left = `${Math.min(box.width - half, Math.max(half, x))}px`;
+  tip.style.top = `${Math.max(tip.offsetHeight + 6, y)}px`;
+}
+
 /** active = つまみを回せるときか（省くと、いつでも）、object = 今の楽器（buildInstrument の形。無ければ null）、lefty = 左利きか、draw = 描き直す */
 export function createTurner({ stage, canvas, camera, object, lefty, player, draw, active = () => true }) {
   const label = document.createElement('div');
@@ -133,11 +153,13 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   }
   function tell() {
     const box = stage.getBoundingClientRect();
-    if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : names[now]; } else { const knob = player.knobs()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
-    label.hidden = false;
-    const half = label.offsetWidth / 2 + 6;
-    label.style.left = `${Math.min(box.width - half, Math.max(half, hold.cx - box.left))}px`;
-    label.style.top = `${Math.max(34, hold.cy - box.top - hold.r - 14)}px`;
+    if (hold.lever) {
+      const { names, now, on } = player.switches();
+      label.classList.remove('isim-turn--list', 'is-wide');
+      label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : names[now];
+      label.hidden = false;
+    } else listTip(label, player.knobs().flatMap((knob, n) => (knob.label ? [{ name: knob.label, value: Math.round(knob.value * 10), held: n === hold.n }] : [])));
+    placeTip(label, box, hold.cx - box.left, hold.cy - box.top - hold.r - 14);
   }
   // つかめたときは、回転や移動の処理へ渡さない
   stage.addEventListener('pointerdown', (e) => {

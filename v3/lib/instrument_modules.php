@@ -27,6 +27,7 @@ function instrument_sound_attrs(): string
 {
     return instrument_sound_open()
         ? ' data-voice="' . asset_url('assets/instrument_voice.js') . '" data-amps="' . asset_url('assets/instrument_amp.js') . '"'
+            . ' data-pedals="' . asset_url('assets/instrument_pedal.js') . '"'
         : '';
 }
 
