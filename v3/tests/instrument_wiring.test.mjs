@@ -176,3 +176,17 @@ test('裸のネックに上の面があり、ナットを付けるまで指板�
   const base = { gtShape: 0, gtColor: 3 };
   for (const more of [{ gtWood: 2 }, { gtWood: 10 }, { gtNeck: 8 }, { gtHead: 4 }]) assert.deepEqual(woodCuts({ ...base, ...more }, 'gt'), woodCuts(base, 'gt'));
 });
+
+test('ピックガードのネジは縁からはみ出さず、頭がちぎれない', async () => {
+  const { buildInstrument } = await import('../assets/instrument_build.js');
+  for (const [i, guard] of [[1, 1], [1, 4], [7, 2], [8, 2]]) {
+    const own = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS.gt[i]).map(([k, v]) => ['gt' + k, v]));
+    const { geometry: g } = buildInstrument('gt', { ...FaceParts.normalize({ ...own, gtShape: i, gtGuard: guard }), real: true, screws: true, making: true }, 3).children[0];
+    const { names, owner } = g.userData.parts, z = g.attributes.position, tall = [];
+    for (let k = 0; k < g.index.count; k += 3) {
+      const v = [0, 1, 2].map((n) => g.index.array[k + n]);
+      if (names[owner[v[0]]] === 'screw') tall.push(Math.max(...v.map((n) => z.getZ(n))) - Math.min(...v.map((n) => z.getZ(n))));
+    }
+    assert.ok(tall.length && Math.max(...tall) < 0.0035, `gt${i} ${guard} ${Math.max(...tall)}`);
+  }
+});

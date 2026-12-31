@@ -134,7 +134,7 @@ function stringed(p, bass, detail = 1) {
   const bindFinish = skins && BIND_FINISHES[bindPick];
   const bindTone = (line) => (line ? [bindLineColor(bindPick), { finish: 'body' }] : [bindColor, { finish: bindFinish || 'body' }]);
   const bindGap = bindGapColor(bindPick);
-  const scoop = p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011, root: 0.037 })
+  const scoop = p.farBody ? null : p.real && body.curves?.scoops && !bind ? scoops(poly, body.curves.scoops, body.curves.scale / 1000, body.curves.scoopSize || { width: 0.021, depth: 0.011, root: 0.037 })
     : plump && body.curves.facets ? facets(poly, body.curves.facets, body.curves.scale / 1000, body.curves.facetSize || { depth: 0.0145, wide: 0.034 }) : null;
   const drop = scoop ? scoop.drop : contour && !bind ? (x, y) => FOREARM_DEPTH * carve.forearm(x, y) : null; // 肘の削りで表が下がる深さ（フチのある胴は平らなまま）
   // レスポール（リアル）: サンバーストとゴールドトップは、裏・側面・ネックがマホガニー
@@ -164,7 +164,9 @@ function stringed(p, bass, detail = 1) {
   // バインディングは明るい色で輪郭の折れが目立つので、付けたときも細かく割る
   const coarse = detail > 2 && !bass && ([...THICK_BOTTOM, PRS].includes(p.gtShape) || (bind && body.innerLine)) ? (bind && body.innerLine ? 14 : 24) : detail > 2 && (chosenBind || body.curves?.heelTip) ? 16 : detail > 1 ? (p.real ? 10 : 14) : 5;
   // 大きく映すリアルの胴は、曲がりに合わせて割る。裏の輪郭が別にある胴は、表と点の数をそろえるので今までどおり
-  const curve = detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
+  // farBody = 胴が写らない見本（ナット・ペグ）。胴は輪郭も面も粗くして速くする
+  const curve = p.farBody ? 5 : detail > 2 && p.real && body.curves && !body.curves.bodyBack ? SMOOTH : coarse;
+  b.far = Boolean(p.farBody);
   // 胴の横の差し込み口。jackSide = 穴をあけて丸いカップ、jackPlate = 表に付ける四角い板
   const onSide = (spot) => (detail > 2 && spot ? sideJack(poly, [spot[0] * body.curves.scale / 1000, -spot[1] * body.curves.scale / 1000], flare) : null);
   const side = onSide(body.curves?.jackSide);
@@ -447,6 +449,7 @@ function stringed(p, bass, detail = 1) {
   const draped = arched > 0 && !bass && p.gtShape === PRS; // ピックガードをドームに沿わせる形
   b.part('guard');
   const guardFrom = b.size();
+  b.sticky(true); // 金属の板、板の絵や線にもステッカーを貼れるようにする
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
     const plain = skins && body.curves?.art && [TORTOISE, TORTOISE_PLAIN].includes(guardIdx);
@@ -497,6 +500,7 @@ function stringed(p, bass, detail = 1) {
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
     if (body.curves?.art) guardArt(b, body.curves.art, body.curves.scale / 1000, front + 0.0123, detail, skins);
+    b.sticky(false);
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
@@ -507,6 +511,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
   }
+  b.sticky(false);
   const lifted = p.real && detail > 1; // 2枚目を柱とネジで浮かせる
   if (guard && body.curves?.guardTier && !lifted) { // 上に浮かせて重ねる2枚目
     const { edge, colour } = { edge: body.curves.guardTier, colour: p[`${pre}GuardColor`] === CLEAR_GUARD ? color : guardPaint };
@@ -854,12 +859,23 @@ function stringed(p, bass, detail = 1) {
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
+  /** ピックガードのネジの場所。頭（半径 r mm）が板の縁からはみ出すときは、収まる一番近い所へ寄せる。はみ出すと、板の高さへ持ち上げるときに頭がちぎれる */
+  const onGuard = (x, y, r) => {
+    const fits = (px, py, room) => Array.from({ length: 16 }, (_, i) => i * PI / 8).every((a) => overGuard(px * u + Math.cos(a) * room * MM, -py * u + Math.sin(a) * room * MM));
+    if (!guardArea.length || fits(x, y, r)) return [x, y];
+    for (let far = 0.5; far <= 12; far += 0.5) for (let i = 0; i < 24; i++) {
+      const [px, py] = [x + Math.cos(i * PI / 12) * far * MM / u, y + Math.sin(i * PI / 12) * far * MM / u];
+      if (fits(px, py, r + 0.8)) return [px, py];
+    }
+    return [x, y];
+  };
   const guardScrews = []; // 浮かせた板の上のネジ。板と一緒に持ち上げる
   const lowered = []; // ピックアップのネジの頂点 [始め, 終わり]。ピックアップと同じだけ下ろしてあるので、板の上の部品を下ろすときは飛ばす
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pscrew' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bscrew' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
     if (hw && raw === SCREW_Z.bridgePlate) raw = 0.0093; // 寄って見るときの薄い板に合わせる
+    if (raw === SCREW_Z.guard) [x, y] = onGuard(x, y, 2.7 * (c.screwScale || 1));
     const z = raw === SCREW_Z.onBody ? plainHeight(x * u, -y * u) - front + raw : p.real && (raw === SCREW_Z.pickup || raw === SCREW_Z.ring) ? raw - GUARD_DROP : raw; // ピックアップのネジは上で下ろした分だけ下げる
     const sink = p.real && raw === SCREW_Z.guard ? 0.0011 : raw === SCREW_Z.tail ? tailDrop : 0; // 薄い板の上で浮かないように
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
@@ -1529,7 +1545,7 @@ function stringed(p, bass, detail = 1) {
     if (p.real) b.crown(boardFrom, front + 0.015, width * BOARD_ROUND);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.0002, V(dx, (top + foot) / 2, front + 0.015)), '#6f6158');
     b.part('fret');
-    for (let i = 1; fret && i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0014, detail).translate(0, y, front + 0.015), fret, fretLook); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), fret, fretLook); }
+    for (let i = 1; fret && i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - (boardEdge && body.curves.nibs ? BOARD_BIND * 2 : 0.0014), detail).translate(0, y, front + 0.015), fret, fretLook); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), fret, fretLook); }
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
     b.part('board');
@@ -1572,6 +1588,7 @@ function stringed(p, bass, detail = 1) {
     back: (x, y) => (y > top - HEAD_BLEND ? headPiece.back(x, y - top) : front + 0.015 - BOARD_DEEP - shaft(y) * depthAt(x * 2 / neckAt(y))),
   });
   if (p.real) b.weld(neckFrom);
+  b.far = false; // ヘッドは写る
   // ヘッドと糸巻き
   const headFrom = b.size();
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];

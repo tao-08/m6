@@ -337,21 +337,61 @@ const THUMB_WAIT = 250;
 const holdThumbs = () => { thumbHold = Math.max(thumbHold, performance.now() + 1000); };
 
 /*
- * シェイプの見本は端末に残す。どれか1つでもファイルが変わると 読み込む URL が変わるので、名前ごと新しくして古い絵は捨てる
- * （使えない端末では毎回描く）
+ * シェイプと選択肢の見本は端末に残し、サーバーにも送ってほかの人が使う（lib/instrument_shot.php）。
+ * 版は絵を描くファイルの中身から作る。変わったら名前ごと新しくして古い絵は捨てる（音だけの更新では変わらない）
  */
 const THUMB_STORE = 'isim-thumbs-';
+const thumbVersion = document.getElementById('isim').dataset.thumbs;
 const thumbStore = (async () => {
   if (!window.caches) return null;
-  let sum = 5381;
-  for (const c of import.meta.url + document.querySelector('script[src*="face_parts.js"]').src + document.querySelector('script[type="importmap"]').textContent) sum = (sum * 33 ^ c.charCodeAt(0)) >>> 0;
-  const name = THUMB_STORE + sum;
+  const name = THUMB_STORE + thumbVersion;
   for (const old of await caches.keys()) if (old.startsWith(THUMB_STORE) && old !== name) caches.delete(old);
   return caches.open(name);
 })().catch(() => null);
 const thumbKey = (id) => `./isim-thumb?${encodeURIComponent(id)}`;
-const keptThumb = async (id) => { try { return await (await (await thumbStore)?.match(thumbKey(id)))?.text(); } catch { return ''; } };
-const keepThumb = async (id, url) => { try { await (await thumbStore)?.put(thumbKey(id), new Response(url)); } catch { /* 容量が足りなければ残さない */ } };
+const storeThumb = async (id, url) => { try { await (await thumbStore)?.put(thumbKey(id), new Response(url)); } catch { /* 容量が足りなければ残さない */ } };
+
+/** サーバーに残っている見本の名前。crypto.subtle が無い（https でない）ときは、サーバーを使わない */
+const sharedNames = (async () => new Set(window.crypto?.subtle
+  ? await (await fetch(`instrument_thumb?v=${thumbVersion}`)).json() : []))().catch(() => new Set());
+const sharedName = async (id) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))).slice(0, 16),
+  (n) => n.toString(16).padStart(2, '0')).join('');
+
+/** 端末かサーバーに残してある見本。無ければ空 */
+async function keptThumb(id) {
+  try {
+    const kept = await (await (await thumbStore)?.match(thumbKey(id)))?.text();
+    if (kept) return kept;
+    const names = await sharedNames;
+    const name = names.size && await sharedName(id);
+    if (!name || !names.has(name)) return '';
+    const res = await fetch(`instrument_thumb?v=${thumbVersion}&k=${name}`);
+    if (!res.ok || res.headers.get('Content-Type') !== 'image/png') return '';
+    const blob = await res.blob();
+    const url = await new Promise((done, fail) => Object.assign(new FileReader(), { onload() { done(this.result); }, onerror: fail }).readAsDataURL(blob));
+    storeThumb(id, url);
+    return url;
+  } catch { return ''; }
+}
+
+// 描いた見本は1枚ずつ送る。失敗しても、次に開いた人が描く
+let sending = Promise.resolve();
+function shareThumb(id, url) {
+  if (!window.crypto?.subtle || renderer?.getContext().isContextLost()) return; // 描けていない絵は送らない
+  sending = sending.then(async () => {
+    const names = await sharedNames;
+    const name = await sharedName(id);
+    if (names.has(name)) return;
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    const body = new FormData();
+    body.append('v', thumbVersion);
+    body.append('key', name);
+    body.append('image', new Blob([bytes], { type: 'image/png' }), 'thumb.png');
+    const res = await fetch('api_instrument_thumb.php', { method: 'POST', headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '' }, body });
+    if (res.ok) names.add(name);
+  }).catch(() => {});
+}
+const keepThumb = (id, url) => { storeThumb(id, url); shareThumb(id, url); };
 
 /** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする。keep = 端末に残し、次に開いたときは描かない */
 function thumbImg(id, draw, keep = false) {
@@ -483,8 +523,9 @@ function optionThumb(key, val, focus, looks = null) {
 /** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
 async function closeup(kind, p, [spot, width, at = 0, turn = 0], metals = null) {
   if (!renderer) return null;
+  // frontOnly = 胴の裏を粗くする。farBody = 胴を丸ごと粗くする。ペグは裏から写すが、ナットと同じく写るのはヘッドだけ
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const make = (more) => buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2, ...more }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const make = (more) => buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 || spot === 'peg', farBody: spot === 'nut' || spot === 'peg', ...more }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   let obj = make(metals ? { metalSlots: SLOT_METALS } : null);
   if (metals && slotsBroken()) { // 色で形や質感が変わる部品があるときは、今の色だけを作り直す
     Items.disposeItem(obj);
@@ -572,9 +613,10 @@ function warm(scene, camera) {
 let redraw = 0;
 /** 本体と同じ canvas に size 四方で描いた画像。照明は本体と同じで、ステッカーは写さない */
 function shoot(scene, camera, size, gloss = true) {
-  const { front, back } = stickers.uniforms;
-  const placed = [front.value, back.value];
+  const { front, back, sideCount } = stickers.uniforms;
+  const placed = [front.value, back.value, sideCount.value];
   front.value = back.value = noSticker;
+  sideCount.value = 0;
   lit(scene, gloss);
   const prev = new THREE.Vector2();
   renderer.getSize(prev);
@@ -585,7 +627,7 @@ function shoot(scene, camera, size, gloss = true) {
   const url = renderer.domElement.toDataURL('image/png');
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prev.x, prev.y, false);
-  [front.value, back.value] = placed;
+  [front.value, back.value, sideCount.value] = placed;
   realLook.set(mainScene, looks); // 材質は本体と共通なので戻す
   redraw ||= requestAnimationFrame(() => { redraw = 0; render(); }); // canvas を借りたので、次に画面へ出る前に本体を描き直す
   return url;
@@ -1013,7 +1055,14 @@ function touch() {
   const [hit] = raycaster.intersectObject(currentObj, true);
   if (!hit) return null;
   const { x, y, z } = hit.object.worldToLocal(hit.point.clone());
-  return { x, y, back: z < 0 };
+  // 胴の横を指したら、側面の点。向き angle は面の外向き
+  if (hit.object === currentObj.children[0] && hit.face) {
+    const out = hit.face.normal.clone();
+    if (out.dot(hit.object.worldToLocal(raycaster.ray.origin.clone()).sub(new THREE.Vector3(x, y, z))) < 0) out.negate();
+    if (Math.abs(out.z) <= 0.35) return { x, y, z, back: false, side: true, angle: Math.atan2(out.y, out.x) * 180 / Math.PI };
+    return { x, y, back: out.z < 0, side: false }; // 丸めた縁は、面の向きで表と裏を決める（絵の映し方と同じ）
+  }
+  return { x, y, back: z < 0, side: false };
 }
 function touchAt(e) {
   const box = renderer.domElement.getBoundingClientRect();
@@ -1025,13 +1074,26 @@ function stick(image) {
   const back = Math.cos(orbit.yaw) < 0;
   const mesh = currentObj.children[0];
   mesh.updateWorldMatrix(true, false);
+  // 横から見ているときは、側面に貼る
+  if (Math.abs(Math.cos(orbit.yaw)) < 0.35) {
+    const from = Math.sign(Math.sin(orbit.yaw)) * Math.sign(mesh.getWorldScale(new THREE.Vector3()).x);
+    for (const y of [-0.13, -0.09, -0.17, -0.05, 0]) {
+      raycaster.set(mesh.localToWorld(new THREE.Vector3(from, y, -0.012)), mesh.localToWorld(new THREE.Vector3(0, y, -0.012)).sub(mesh.localToWorld(new THREE.Vector3(from, y, -0.012))).normalize());
+      const at = touch();
+      if (!at?.side) continue;
+      stickers.add(image, at);
+      renderPanel();
+      return;
+    }
+  }
   const spots = [[-0.08, -0.13], [-0.1, -0.09], [0, -0.17], [0, -0.1], [0, 0]];
   const [x, y] = spots.find(([sx, sy]) => {
     const from = mesh.localToWorld(new THREE.Vector3(sx, sy, back ? -1 : 1));
     raycaster.set(from, mesh.localToWorld(new THREE.Vector3(sx, sy, 0)).sub(from).normalize());
-    return touch()?.back === back;
+    const at = touch();
+    return at && !at.side && at.back === back;
   }) || spots.at(-1);
-  stickers.add(image, { x, y, back });
+  stickers.add(image, { x, y, back, side: false });
   renderPanel();
 }
 
@@ -2090,7 +2152,10 @@ stageEl.addEventListener('pointermove', (e) => {
     pan(dx / 2, dy / 2); // 動いたのは片方の指なので、2本の中点の移動はその半分
   } else if (dragged) {
     const at = touchAt(e);
-    if (at) stickers.change({ x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back }, false);
+    // 表・裏の中で動かす間は、つかんだ所のずれを保つ。側面は指の所に置く
+    const flat = at && !at.side && !dragged.sticker.side;
+    if (at) stickers.change(flat ? { x: at.x + dragged.dx, y: at.y + dragged.dy, back: at.back } : at, false);
+    if (at && !flat) dragged.dx = dragged.dy = 0;
     return;
   } else if (prev.pan) {
     pan(dx, dy);
