@@ -68,9 +68,9 @@ export const MAHOGANY = '#85381a';
 export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 11: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd', 23: '#f4ecd6', 24: '#efe3bf' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
-export const NECK_KIND = 14; // メイプル
-const ROSE_KIND = 15, PAU_KIND = 16, EBONY_KIND = 17, ROAST_KIND = 18, WALNUT_KIND = 19;
-export const MAHOGANY_KIND = 20;
+export const NECK_KIND = 24; // メイプル。胴の木目（gtGrain）の番号より後ろ
+const ROSE_KIND = 25, PAU_KIND = 26, EBONY_KIND = 27, ROAST_KIND = 28, WALNUT_KIND = 29;
+export const MAHOGANY_KIND = 30;
 /** 指板の色（gtNeck・baNeck の番号）ごとの樹種 */
 export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND];
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
@@ -139,6 +139,8 @@ export const GRAIN_MESH = [
   [0.015, [0.018, 0.008], [0.0085, 0.018], [0.0085, 0.014], [0.0095, 0.0095], [0.0085, 0.0085], [0.014, 0.0075], [0.012, 0.0075], [0.01, 0.0085], [0.012, 0.0075], [0.012, 0.005], [0.012, 0.005], [0.007, 0.007]],
   [0.0075, [0.01, 0.0034], [0.0036, 0.0075], [0.0038, 0.0065], [0.005, 0.005], [0.0038, 0.0038], [0.007, 0.0034], [0.006, 0.0036], [0.005, 0.004], [0.006, 0.0036], [0.006, 0.0032], [0.006, 0.0032], [0.0035, 0.0035]],
 ];
+/** 頂点の色で描くときの木目の番号。樹種ごとの木目（14〜）は、近い柾目か板目で描く */
+export const sketchGrain = (grain) => (grain > 13 ? ([15, 16, 19].includes(grain) ? 3 : 2) : grain);
 export const HEAD_BIND = 0.0018; // ヘッドのフチの幅
 export const NECK_BODY = 11; // gtWood・baWood の番号
 export const HEAD_JOIN = 0.06; // ネックスルーとセットネックで、ヘッドの裏へつなぐ長さ
