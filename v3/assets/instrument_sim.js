@@ -384,12 +384,12 @@ function nextThumbs(wait = 0) {
 
 async function drawThumbs() {
   const start = performance.now();
-  if (start < thumbHold) {
-    thumbTimer = setTimeout(drawThumbs, thumbHold - start);
+  if (start < thumbHold || steps?.moving) { // 工房で部品が動いている間は、描くと動きが止まる
+    thumbTimer = setTimeout(drawThumbs, Math.max(100, thumbHold - start));
     return;
   }
   let drew = false; // このまとまりで1枚でも描いたか
-  while (thumbJobs.length && performance.now() - start < 30) {
+  while (thumbJobs.length && performance.now() - start < 30 && !steps?.moving) {
     const seen = thumbJobs.findIndex(inSight);
     if (drew && seen < 0) break; // 残りは見えていないので、手の空いた時間に回す
     const [{ id, draw, img, keep }] = thumbJobs.splice(Math.max(0, seen), 1);

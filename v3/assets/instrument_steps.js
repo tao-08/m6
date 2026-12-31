@@ -747,6 +747,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     get on() { return on; },
     get last() { return on && current().id === 'done'; },
     get stickable() { return on && ['finish', 'done'].includes(current().id); },
+    /** 部品や加工が動いているか。見本を描くと動きが止まる */
+    get moving() { return on && mover.busy(); },
     card, start, renderNav, toggle, enter, tap,
     skip: () => mover.skip(),
     shapeParts,
