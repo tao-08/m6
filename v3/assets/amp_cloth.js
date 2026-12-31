@@ -73,9 +73,9 @@ function weave({ size: [w, h], dots: [nx, ny], warp, weft, over, back = '#050505
     const p = y * nx + x, shade = 1 - dark * (1 - (tall[p] - bottom) / (top - bottom)) ** 1.6;
     for (let k = 0; k < 3; k++) color[p * 4 + k] *= shade;
     const dx = (tall[y * nx + (x + 1) % nx] - tall[y * nx + (x + nx - 1) % nx]) * sx, dy = (tall[(y + 1) % ny * nx + x] - tall[(y + ny - 1) % ny * nx + x]) * sy, n = 127.5 / sqrt(dx * dx + dy * dy + 1);
-    slope[p * 4] = 127.5 - dx * n; slope[p * 4 + 1] = 127.5 - dy * n; slope[p * 4 + 2] = 127.5 + n; slope[p * 4 + 3] = 255;
+    slope[p * 4] = 127.5 - dx * n; slope[p * 4 + 1] = 127.5 - dy * n; slope[p * 4 + 2] = 127.5 + n; slope[p * 4 + 3] = 255 * (tall[p] - bottom) / (top - bottom); // 残りの1つに高さ
   }
-  return { size: [w, h], dots: [nx, ny], color, shine, slope };
+  return { size: [w, h], dots: [nx, ny], color, shine, slope, deep: top - bottom };
 }
 /** 同じ間隔で並べる。pick(番号) が糸 */
 const row = (count, span, pick) => Array.from({ length: count }, (_, i) => ({ ...pick(i), at: (i + 0.5) * span / count }));
@@ -193,10 +193,57 @@ function skin(data, { size: [w, h], dots: [nx, ny] }, color = false) {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
+/** 布が箱の縁からどれだけ奥にあるか（mm）。縁の影の広さになる */
+const LIP = { fender: 9, marshall: 12, dsl: 12, vox: 9, jc: 13, svt: 9, orange: 39, bassman: 12 };
+/** 斜めから見たときの立体感。近くでは、視線が当たる糸を高さの絵から探し、手前の糸で奥を隠す。
+ *  面の属性 frame は、縁までの距離（左・右・下・上、mm） */
+function relief(material, { size, deep }, lip) {
+  const grad = (chunk) => THREE.ShaderChunk[chunk].replace(/texture2D\( (\w+), v\w+Uv \)/g, 'textureGrad( $1, clothUv, clothX, clothY )');
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { clothSize: { value: new THREE.Vector3(...size, deep) }, clothLip: { value: lip } });
+    shader.vertexShader = 'attribute vec4 frame;\nvarying vec4 vFrame;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvFrame = frame;');
+    shader.fragmentShader = 'uniform vec3 clothSize;\nuniform float clothLip;\nvarying vec4 vFrame;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec2 clothUv = vMapUv, clothX = dFdx( vMapUv ), clothY = dFdy( vMapUv );
+        float clothShade = 1.0;
+        {
+          float dot1 = max( length( clothX * clothSize.xy ), length( clothY * clothSize.xy ) ); // 1画素が何 mm か
+          float near = 1.0 - smoothstep( 0.3, 0.8, dot1 );
+          if ( near > 0.0 ) {
+            vec3 px = dFdx( - vViewPosition ), py = dFdy( - vViewPosition ), n = normalize( cross( px, py ) ), a = cross( py, n ), b = cross( n, px );
+            float area = dot( px, a );
+            vec3 gu = ( a * clothX.x + b * clothY.x ) / area, gv = ( a * clothX.y + b * clothY.y ) / area, eye = normalize( vViewPosition );
+            float mm = 1.0 / ( length( gu ) * clothSize.x ), lod = max( 0.0, log2( dot1 * float( textureSize( normalMap, 0 ).x ) / clothSize.x ) - 1.0 );
+            vec2 go = - vec2( dot( gu, eye ), dot( gv, eye ) ) * clothSize.z * mm * near / max( dot( n, eye ), 0.3 ) / 8.0;
+            float level = 1.0, tall = textureLod( normalMap, clothUv, lod ).a, last = tall;
+            for ( int i = 0; i < 8; i ++ ) {
+              if ( tall >= level ) break;
+              last = tall; level -= 0.125; clothUv += go;
+              tall = textureLod( normalMap, clothUv, lod ).a;
+            }
+            float over = tall - level, under = level + 0.125 - last;
+            if ( level < 1.0 ) clothUv -= go * clamp( over / max( over + under, 0.001 ), 0.0, 1.0 );
+            // 左上の明かりを、隣の糸がさえぎる
+            float here = textureLod( normalMap, clothUv, lod ).a, dark = 0.0;
+            for ( int i = 1; i < 4; i ++ ) dark = max( dark, textureLod( normalMap, clothUv + vec2( - 0.45, 0.9 ) * float( i ) * 0.4 / clothSize.xy * clothSize.z, lod ).a - here - float( i ) * 0.2 );
+            clothShade = 1.0 - near * 0.75 * smoothstep( 0.0, 0.35, dark );
+          }
+          // 箱の縁は、近いほど光をさえぎる。明かりが上なので、上の縁がいちばん濃い
+          vec4 lip = clothLip * vec4( 1.3, 1.3, 0.8, 2.2 ), lit = 0.5 + 0.5 * vFrame / sqrt( vFrame * vFrame + lip * lip );
+          clothShade *= mix( 1.0, lit.x, 0.9 ) * mix( 1.0, lit.y, 0.9 ) * mix( 1.0, lit.z, 0.5 ) * mix( 1.0, lit.w * lit.w, 0.95 );
+        }
+        ${grad('map_fragment')}`)
+      .replace('#include <normal_fragment_maps>', grad('normal_fragment_maps'))
+      .replace('#include <roughnessmap_fragment>', grad('roughnessmap_fragment'))
+      .replace('#include <metalnessmap_fragment>', grad('metalnessmap_fragment'))
+      .replace('#include <opaque_fragment>', 'outgoingLight *= clothShade;\n#include <opaque_fragment>');
+  };
+  return material;
+}
 /** 布の材質。kind = アンプの名前 */
 export function clothMaterial(kind) {
   const art = (made[kind] ||= WEAVE[kind]()), shade = (made.shade ||= mottle()), shine = skin(art.shine, art);
-  return new THREE.MeshStandardMaterial({ map: skin(art.color, art, true), normalMap: skin(art.slope, art), roughnessMap: shine, metalnessMap: shine, roughness: 1, metalness: 1, aoMap: skin(shade.data, shade), aoMapIntensity: PALE[kind] ?? 1 });
+  return relief(new THREE.MeshStandardMaterial({ map: skin(art.color, art, true), normalMap: skin(art.slope, art), roughnessMap: shine, metalnessMap: shine, roughness: 1, metalness: 1, aoMap: skin(shade.data, shade), aoMapIntensity: PALE[kind] ?? 1 }), art, LIP[kind]);
 }
 /** 鉄の網の材質 */
 export function meshMaterial() {
