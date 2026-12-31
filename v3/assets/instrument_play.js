@@ -325,9 +325,12 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     if (!room) return [el('section', { class: 'isim-group isim-play' }, board, chords, electric && circuit.node, tabs, mode, hands, dials, amp)];
     room.pick(tool(), mm);
     const panel = (name, ...list) => el('section', { class: 'room__panel', 'data-panel': name }, ...list);
+    // スマホは1つずつ、PC はすべて見せる（instrument_gallery.css）
+    const part = (id, ...list) => el('div', { class: 'room__part', 'data-part': id }, ...list);
+    const guitar = panel('guitar', part('board', el('div', { class: 'room__board' }, board)), part('pick', hands, el('div', { class: 'isim-dials' }, ...[...dials.children].slice(0, 3))), electric && part('knobs', tabs, mode, dials, circuit.node));
     return [
       el('div', { class: 'room__dock' }, chords || el('button', { type: 'button', class: 'isim-variant', text: '開放弦を弾く', on: { click: demo } })),
-      panel('guitar', board, tabs, mode, hands, dials, electric && circuit.node),
+      guitar,
       amp && panel('amp', amp),
     ].filter(Boolean);
   }

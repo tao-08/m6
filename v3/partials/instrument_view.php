@@ -29,9 +29,15 @@
         </div>
     </div>
     <div data-room-body></div>
-    <div class="room__keys">
-        <button type="button" data-room-go="guitar">楽器の操作</button>
-        <button type="button" data-room-go="amp">アンプの操作</button>
+    <div class="room__bar" data-room-bar>
+        <div class="tabs" role="group" aria-label="操作するもの">
+            <button type="button" class="tab room__whole" data-room-go="guitar">ギター</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="board">指板</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="pick">ピック</button>
+            <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
+            <button type="button" class="tab" data-room-go="amp">アンプ</button>
+        </div>
+        <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
     </div>
     <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
 </dialog>
