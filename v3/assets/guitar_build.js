@@ -833,7 +833,7 @@ function stringed(p, bass, detail = 1) {
     if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
       const small = raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
-      domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * MM, darker(raw === SCREW_Z.tail ? tailMetal : metal, 0.08), x * 1.7 + y * 0.9, detail);
+      domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * (c.screwScale || 1) * MM, darker(raw === SCREW_Z.tail ? tailMetal : metal, 0.08), x * 1.7 + y * 0.9, detail);
       continue;
     }
     b.add(circle(3.1 * u, x * u, -y * u, front + z - sink + follow, 8), darker(metal, 0.22));
