@@ -191,7 +191,8 @@ export function buildBody(b) {
 }
 
 /* ----- ピックアップ -----
- * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、level = 出力の強さ、wire = 巻き線の太さ（mm。無ければ 0.063）。
+ * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、press = 最後のフレットを押さえたときの弦から磁石（mm、[低い弦, 高い弦]。開放弦や手前のフレットでは、その分だけ離れる）、level = 出力の強さ、wire = 巻き線の太さ（mm。無ければ 0.063）。
+ * press はフェンダーのベースの説明書の調整値（プレベ・ジャズベの昔の型 8/64・6/64 インチ。ソープバーは現行の型の 7/64・5/64 を当てた推定）、open は開放弦のままの距離で、スティングレイの Music Man の工場の値（6/32 インチ）
  * h は、ストラトの単巻きが Zollner と Fender の公表値、PAF 型が Mojotone の示す 3.2〜4.6、P90 と丸耳の単巻きが利用者の実測の報告（6.45、4.54）、プレベ型が Gavet の公表値。ほか（guess: true）は、大きさと直流抵抗からの推定
  */
 export const PICKUPS = {
@@ -206,10 +207,10 @@ export const PICKUPS = {
   tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 0.6, guess: true },
   higain: { h: 5, r: 10, c: 140, coils: [0], wide: 9, gap: 3, level: 1.25, guess: true },
   toaster: { h: 2.3, r: 7.2, c: 120, coils: [0], wide: 10, gap: 3.6, level: 0.85, guess: true },
-  split: { h: 3.36, r: 6.5, c: 30, coils: [0], wide: 11, gap: 3.6, level: 1.1 },
-  jazz: { h: 3.4, r: 7.4, c: 150, coils: [0], wide: 9, gap: 3.6, level: 0.85, guess: true },
-  mm: { h: 1.9, r: 2.9, c: 160, coils: [-9.5, 9.5], wide: 11, gap: 3.6, level: 0.6, guess: true },
-  soap: { h: 4, r: 8, c: 120, coils: [-8, 8], wide: 9, gap: 3.8, level: 0.7, guess: true },
+  split: { h: 3.36, r: 6.5, c: 30, coils: [0], wide: 11, press: [3.2, 2.4], level: 1.1 },
+  jazz: { h: 3.4, r: 7.4, c: 150, coils: [0], wide: 9, press: [3.2, 2.4], level: 0.85, guess: true },
+  mm: { h: 1.9, r: 2.9, c: 160, coils: [-9.5, 9.5], wide: 11, open: 4.8, level: 0.6, guess: true },
+  soap: { h: 4, r: 8, c: 120, coils: [-8, 8], wide: 9, press: [2.8, 2], level: 0.7, guess: true },
 };
 
 /* ----- 1音 ----- */
@@ -242,8 +243,9 @@ export function partialsOf(sound, string, fret, rate = 44100) {
 /* ----- 弦を1コマずつ動かす -----
  * push = 弦がピック・指から外れる力（N）、angle = そのうち板と垂直な向きの割合、speed = 手の速さ（m/s）、
  * hold = ピック・指の硬さ（N/m）、tip = 外れるまでに滑る長さ（m）、soft = 弦に当たる幅（m）。どれも推定
+ * ベースの push は、G弦を駒から 9cm で弾き、13.5cm で板と垂直に測った揺れ（指で約 -0.9〜+0.35mm、ピックで幅 0.5mm ほど）に合わせた。Mustonen ほか、ISMA 2014 の図5・図6
  */
-const PICK = { push: { gt: 2.16, ba: 5 }, angle: 0.5, speed: 0.6, tip: 0.0001, soft: 0.0025 };
+const PICK = { push: { gt: 2.16, ba: 3 }, angle: 0.5, speed: 0.6, tip: 0.0001, soft: 0.0025 };
 // ピックの素材の硬さ（Pa）。ウルテムは製造元の公表値。トーテックスは Delrin 500 の曲げの公表値（ISO 178）。ナイロンは水分を含んだときの、セルロイドは似た樹脂からの推定
 export const PICK_KINDS = { nylon: 1.6e9, celluloid: 2.2e9, tortex: 3e9, ultem: 3.5e9 };
 export const PICK_MM = 0.73; // 標準の厚さ
@@ -258,19 +260,31 @@ export function pickOf({ kind = 'celluloid', mm = PICK_MM }, pre) {
   const push = PICK.push[pre], most = hold * BLADE.slip;
   return { ...PICK, springy: true, hold, push: (force) => 1 / (1 / (push * force) + 1 / most), tip: PICK.tip * mm / PICK_MM };
 }
-const FINGER = { push: 7, angle: 0.4, speed: 0.8, hold: 2500, tip: 0.00015, soft: 0.009 };
+const FINGER = { push: 5.6, angle: 0.4, speed: 0.8, hold: 2500, tip: 0.00015, soft: 0.009 };
 /** 弾く物。tool = { kind: 'finger' か PICK_KINDS の名前, mm: 厚さ }。無ければ、ベースは指、ほかは標準のピック */
-const handOf = (sound, tool) => ((tool?.kind ?? (sound.bass ? 'finger' : '')) === 'finger' ? { ...FINGER, push: (force) => (sound.bass ? FINGER.push : FINGER.push * 0.3) * force } : pickOf(tool || {}, sound.pre));
+const handOf = (sound, tool) => ((tool?.kind ?? (sound.bass ? 'finger' : '')) === 'finger' ? { ...FINGER, push: (force) => (sound.bass ? FINGER.push : 2.1) * force } : pickOf(tool || {}, sound.pre));
 const FRET = { hard: 4e5, longest: 0.3 }; // 弦がフレットを押したときの硬さ（N/m）と、当たるかどうかを調べる最長の時間（秒）
 // 弦高（m）。nut = 1フレットの上のすき間、mid = 12フレットの上のすき間 [低い弦, 高い弦]、bow = ネックの反り。一般的な調整の値
 const ACTION = { gt: { nut: 0.0004, mid: [0.002, 0.0016], bow: 0.0002 }, ba: { nut: 0.0005, mid: [0.0026, 0.002], bow: 0.0003 }, ac: { nut: 0.0005, mid: [0.0025, 0.002], bow: 0.0002 } };
 
+/** 弦の下の面の、フレットの面からの高さを決める値。xOf = フレットの駒からの距離、saddle = 駒の所の高さ、slope = 開放弦の傾き */
+function heightOf(sound, string) {
+  const { nut, mid } = ACTION[sound.acoustic ? 'ac' : sound.pre], S = sound.scale, xOf = (n) => S * 2 ** (-n / 12);
+  const slope = (mid[0] + (mid[1] - mid[0]) * string / Math.max(1, sound.count - 1) - nut) / (xOf(1) - xOf(12));
+  return { xOf, slope, saddle: nut + slope * xOf(1) };
+}
+const LOW_PRESS = [2.8, 2]; // 調整値の資料が無いベース（リッケンバッカー）のすき間（mm）。フェンダーの現行の型の値を当てた推定
+/** 弦から磁石までの距離（m）。x = 駒からの距離。最後のフレットを押さえて測った値に、今の弦が浮いている分を足す */
+export function gapOf(sound, { gap, open, press = sound.bass ? LOW_PRESS : null }, x, string, fret) {
+  if (open || !press) return (open || gap) / 1000;
+  const { xOf, slope, saddle } = heightOf(sound, string);
+  const rise = fret ? saddle * (1 - x / xOf(fret)) : saddle - slope * x;
+  return (press[0] + (press[1] - press[0]) * string / Math.max(1, sound.count - 1)) / 1000 + rise - saddle * (1 - x / xOf(sound.frets));
+}
+
 /** 押さえた所より胴側のフレットの、駒からの距離 x と、止まっている弦とのすき間 room（m） */
 export function fretsUnder(sound, string, fret) {
-  const { nut, mid, bow } = ACTION[sound.acoustic ? 'ac' : sound.pre], S = sound.scale;
-  const middle = mid[0] + (mid[1] - mid[0]) * string / Math.max(1, sound.count - 1);
-  const xOf = (n) => S * 2 ** (-n / 12);
-  const slope = (middle - nut) / (xOf(1) - xOf(12)), saddle = nut + slope * xOf(1); // 駒の所の、フレットの面からの高さ
+  const { nut, bow } = ACTION[sound.acoustic ? 'ac' : sound.pre], S = sound.scale, { xOf, slope, saddle } = heightOf(sound, string);
   const dip = (x) => { const t = Math.min(1, (S - x) / (S * 0.65)); return bow * 4 * t * (1 - t); };
   const from = fret ? xOf(fret) : S, start = fret ? -dip(from) : nut - slope * (S - xOf(1));
   const out = [];
@@ -482,9 +496,9 @@ export function meshOf(sound, kinds, { tone, volume, eq, parallel }, load = AMP,
   add('r', end, EARTH, load, 'amp');
   return { parts, end };
 }
-/** ジャガーの低音カット。ピックアップとボリュームの間に、コンデンサが直列に入る。net = netOf の戻り値 */
-export const cutMesh = ({ h, r, coil, cable, tone, cap, top, low, amp }) => ({ end: 3, parts: [
-  { kind: 'coil', a: 0, b: -1, h, value: r, source: 0 }, { kind: 'c', a: 0, b: -1, value: coil }, { kind: 'c', a: 0, b: 1, value: CUT },
+/** 音量とトーンが1つずつの形に、コンデンサを足す。cut = ピックアップと音量の間に直列（ジャガーの低音カット）、bleed = 音量の入口と真ん中の間（絞ったときに高い音を逃がす。PRS）。net = netOf の戻り値 */
+export const cutMesh = ({ h, r, coil, cable, tone, cap, top, low, amp }, { cut = null, bleed = null }) => ({ end: 3, parts: [
+  { kind: 'coil', a: 0, b: -1, h, value: r, source: 0 }, { kind: 'c', a: 0, b: -1, value: coil }, cut ? { kind: 'c', a: 0, b: 1, value: cut } : { kind: 'r', a: 0, b: 1, value: 10 }, ...(bleed ? [{ kind: 'c', a: 1, b: 3, value: bleed }] : []),
   { kind: 'r', a: 1, b: 2, value: tone, place: 'tone' }, { kind: 'c', a: 2, b: -1, value: cap },
   { kind: 'r', a: 1, b: 3, value: Math.max(2000, top) }, { kind: 'r', a: 3, b: -1, value: Math.max(200, low), place: 'volume' },
   { kind: 'c', a: 3, b: -1, value: cable, place: 'cable' }, { kind: 'r', a: 3, b: -1, value: amp, place: 'amp' },
@@ -622,8 +636,16 @@ const LEVELS = { gt: 0.2, ba: 0.09, ac: 0.009 }; // 楽器の種類ごとの、�
 export const pluck = (sound, note, rate) => sing(sound, note, rate).wave;
 /** ジャズマスターとジャガーの、上の角の回路。フロントだけが、専用の音量（1MΩ）とトーン（50kΩ、どちらも B カーブ）を通る */
 const rhythmOf = (sound) => ({ ...sound, pot: 1e6, loud: 'B', tonePot: { value: 50e3, curve: 'B' }, cap: 22e-9 });
-/** ハムバッカーのコイルを1つだけ使う。2つのコイルは直列なので、巻きの抵抗とインダクタンスは半分になる。残すのは、もう1つのピックアップに近い側（推定） */
-const splitOf = (k, last) => ({ ...k, coils: [k.coils[last ? 1 : 0]], h: k.h / 2, r: k.r / 2, share: 0.5 });
+/**
+ * ハムバッカーのコイルを1つだけ使う。2つのコイルは直列なので、巻きの抵抗とインダクタンスは半分になる。keep = 残すコイル（0 駒側、1 ネック側）
+ * leak = もう1つのコイルの両端につなぐ抵抗（Ω）。短絡しないので、低い音はそのコイルからも少し出る。残りの回路から見ると、高い音ではほぼこの抵抗だけが直列に入る。コイルどうしの結合は入れていない
+ */
+function splitOf(k, { keep, leak }) {
+  const r = k.r / 2, h = k.h / 2, one = { ...k, coils: [k.coils[keep]], h, r, share: 0.5 };
+  if (!leak) return one;
+  const all = r * 1000 + leak;
+  return { ...one, coils: [k.coils[keep], k.coils[1 - keep]], r: r + leak / 1000, weak: { gain: leak / all, turn: all / h } };
+}
 /** 波形と、回路の所ごとの電流（アコースティックは null）。set = 切り替えの位置（sound.switches の id ごと）、flip = 2つ目のピックアップを逆相にするか */
 export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, turns = null, on = true, set = {}, flip = false, load = AMP, seconds = 5, fading = 0.25 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
@@ -647,8 +669,8 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
     const rhythm = Boolean(set.rhythm);
     const chosen = (rhythm ? [0] : picks || sound.choices[sound.start]).filter((i) => sound.pickups[i]), used = chosen.map((i) => sound.pickups[i]), apart = chosen.indexOf(thin);
     if (!used.length || set.standby) return { wave: out, flow };
-    const kinds = used.map((u, i) => { const k = rewind(u.kind, sound.wind); return set[`split${chosen[i]}`] ? splitOf(k, chosen[i] > 0) : k; });
-    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx) => ({ x: (spotOf(u, s.x) + dx) / 1000, k: kinds[i], share: kinds[i].share ?? 1 / kinds[i].coils.length, own: i })));
+    const kinds = used.map((u, i) => { const k = rewind(u.kind, sound.wind); return sound.split && k.coils.length > 1 && (set[`split${chosen[i]}`] || (sound.split.joined && chosen.length > 1)) ? splitOf(k, sound.split) : k; });
+    const coils = used.flatMap((u, i) => kinds[i].coils.map((dx, n) => ({ x: (spotOf(u, s.x) + dx) / 1000, weak: n ? kinds[i].weak : null, k: kinds[i], share: kinds[i].share ?? 1 / kinds[i].coils.length, own: i })));
     const { box } = sound.wood;
     const rows = ring(move, [...coils.map(({ x, k }) => (q) => { const half = q.k * k.wide / 2000; return Math.sin(q.k * x) * Math.sin(half) / half; }), ...(box ? [(q) => (q.side ? 0 : s.tension * q.k)] : [])], size, rate);
     if (box) shake(rows, rows.pop(), box, coils.map(({ x }) => x), move.L, rate);
@@ -658,15 +680,16 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
     wave = new Float64Array(size);
     const other = apart < 0 ? null : new Float64Array(size); // コンデンサ越しのピックアップも混ぜない
     rows.forEach((row, j) => { // 磁石の筒の端から離れるほど、磁束は弱い。近づくほど急に強くなるので波形がゆがむ。変わる速さが電圧になる
-      const { k, share, own } = coils[j], into = waves ? waves[own] : own === apart ? other : wave, gap = k.gap / 1000, r2 = MAGNET * MAGNET;
+      const { x, k, share, own, weak } = coils[j], into = waves ? waves[own] : own === apart ? other : wave, gap = gapOf(sound, k, x, string, fret ?? 0), r2 = MAGNET * MAGNET;
       const slope = (flip && own === 1 ? -1 : 1) * r2 / (gap * gap + r2) ** 1.5, gain = k.level * share * s.pull * rate / (other || waves ? 1 : used.length) / slope;
       const flux = (z) => 1 - z / Math.sqrt(z * z + r2);
-      let before = flux(gap);
-      for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); into[i] += (now - before) * gain; before = now; }
+      const ease = weak ? 1 - Math.exp(-weak.turn / rate) : 1; // 抵抗越しのコイルは、高い音ほど出ない
+      let before = flux(gap), kept = 0;
+      for (let i = 0; i < size; i++) { const now = flux(Math.max(0.0003, gap + row[i])); const made = (now - before) * gain; before = now; if (weak) into[i] += kept += (made * weak.gain - kept) * ease; else into[i] += made; }
     });
     const net = netOf(rhythm ? rhythmOf(sound) : sound, kinds, { tone, volume, eq, thin: other ? apart : null, load });
     const held = sound.held || set.held ? chosen.indexOf(1) : -1;
-    const solved = waves ? solve(meshOf(sound, kinds, hands, load, { filter: FILTERS[set.filter ?? 1], held: held < 0 ? null : held }), waves, rate) : set.cut && !rhythm ? solve(cutMesh(net), [wave], rate) : circuit(wave, rate, net, other);
+    const solved = waves ? solve(meshOf(sound, kinds, hands, load, { filter: FILTERS[set.filter ?? 1], held: held < 0 ? null : held }), waves, rate) : (set.cut && !rhythm) || sound.bleed ? solve(cutMesh(net, { cut: set.cut ? CUT : null, bleed: sound.bleed }), [wave], rate) : circuit(wave, rate, net, other);
     wave = net.after === 1 ? solved.out : solved.out.map((x) => x * net.after);
     flow = solved.flow;
     if (eq?.on) { // 増幅の先は電流が桁違いに大きい。つまみの抵抗の比でそろえ、トーンの電流の所に入れる

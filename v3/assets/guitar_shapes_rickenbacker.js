@@ -34,7 +34,7 @@ export const RICK_330 = { curves: { // リッケンバッカー 330。中空の�
     rickTail: 165.5, // R の形の弦留めの上の端
     tailEnd: 155.5,
     knobs: [[88, 75.5, 11.5], [131, 75.5, 11.5], [88, 118.5, 11.5], [131, 117.5, 11.5], [109, 140.5, 9]],
-    knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
+    knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6, small: { 4: 0.78 } }, // aim = 10 のとき、線が弦と反対の側を指す（330・360・4003 の写真）
     knobColor: '#1b1a1e',
     knobShape: 'fluted',
     knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
@@ -65,7 +65,7 @@ export const RICK_360 = { curves: { // リッケンバッカー 360。表の縁�
     rickTail: 156, // R の形の弦留めの上の端
     tailEnd: 146,
     knobs: [[89, 56, 11.5], [132, 56, 11.5], [89, 102, 11.5], [134, 102, 11.5], [112, 126, 9]],
-    knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
+    knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6, small: { 4: 0.78 } },
     knobColor: '#1b1a1e',
     knobShape: 'fluted',
     knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
@@ -95,7 +95,7 @@ export const RICK_620 = { curves: { // リッケンバッカー 620。薄い一�
     rickTail: 126.4, // R の形の弦留めの上の端
     tailEnd: 116.4,
     knobs: [[88, 52.4, 11.5], [128, 48.4, 11.5], [85, 94.4, 11.5], [129, 94.4, 11.5], [108, 117.4, 9]],
-    knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 }, disc: '#d0d0cc', text: [['BASS', 'VOLUME'], ['BASS', 'TONE'], ['TREBLE', 'VOLUME'], ['TREBLE', 'TONE']] },
+    knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6, small: { 4: 0.78 }, disc: '#d0d0cc', text: [['BASS', 'VOLUME'], ['BASS', 'TONE'], ['TREBLE', 'VOLUME'], ['TREBLE', 'TONE']] },
     knobColor: '#1b1a1e',
     knobShape: 'fluted',
     knobLook: { top: 'metal', size: 0.5, line: '#f4f2ee' },
@@ -124,7 +124,7 @@ export const RICK_660 = { curves: { // リッケンバッカー 660。トース�
     trapeze: { d: 'M -30 122.4 L 26 108.4 L 26.5 138 L 24 181.4 L 7.5 181.4 L 7.5 141 L -10.5 141 L -10.5 181.4 L -27 181.4 L -30.5 146 Z', legs: [-18.8, 15.8], from: [122.4, 108.4] }, // 斜めの縁に弦の玉を掛け、2本の足で胴の端に留まる板
     tailEnd: 120.4,
     knobs: [[85, 47.4, 11.5], [126, 45.4, 11.5], [82, 89.4, 11.5], [126, 89.4, 11.5], [105, 112.4, 9]],
-    knobKind: { kind: 'fluted', skirt: 11.6, small: { 4: 0.78 } },
+    knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6, small: { 4: 0.78 } },
     knobColor: '#1b1a1e',
     knobShape: 'fluted',
     knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
@@ -148,7 +148,7 @@ export const RICK_4003 = { curves: { // 4003
   guardLarge: 'M -53 -101.5 C -44 -100.5 -36 -98.8 -28 -97.8 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 77.3 9 C 77.2 4 75 1.3 70 1.3 L -52 0.5 C -57.5 0.5 -60 -3 -59.3 -8 C -57.5 -22 -55.8 -36 -55.8 -50 C -55.8 -64 -58 -76 -61 -89 C -62.5 -96 -60 -101.5 -53 -101.5 Z',
   pickups: [[-36, -72, 73, 29, 0, 'bassGain'], [-74, 21, 148, 70, 0, 'bassTray']],
   knobLook: { top: '#1b1a1e', size: 0.5, line: '#f4f2ee' },
-  knobKind: { kind: 'fluted', skirt: 11.6 },
+  knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6 },
   marks: { ...RICK_MARKS, color: '#e9ebea' },
   screws: { guardLarge: [[-54, -92.5], [-52, -8], [-41, -58], [42, -57], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
 }, ...RICK_BODY, binding: ['#ffffff', 0.976] };
@@ -161,7 +161,7 @@ export const RICK_4001 = { curves: { // 4001
   guardLarge: 'M -53 -98 L 28 -97.8 L 76 -96.5 C 86 -96.5 92 -90 92 -80 L 92 -46 C 92.4 -33 97 -22 102 -11.5 C 110 5 123 25 135 43 C 147 60 157 78 161.3 98 C 164.5 114 162 134 155 155 C 149.5 169.5 138 182 122 190.3 C 112 195 97 195.2 88.5 187 C 81 180 78 171 78 160 L 74.2 40 L 73.8 28.2 L -61 27.8 C -67 27.8 -69.5 24 -68 18 C -63.5 1 -57 -20 -57 -45 C -57 -62 -60 -74 -62.5 -84 C -64.5 -93 -61 -98 -53 -98 Z',
   pickups: [[-36.5, -80.5, 73, 29, 0, 'bassToaster'], [-73, 30, 146, 78, 0, 'bassTray']],
   knobLook: { top: 'metal', size: 0.5 },
-  knobKind: { kind: 'fluted', skirt: 11.6, disc: '#d0d0cc', text: [['BASS', 'TONE'], ['BASS', 'VOLUME'], ['TREBLE', 'TONE'], ['TREBLE', 'VOLUME']] },
+  knobKind: { kind: 'fluted', aim: Math.PI, skirt: 11.6, disc: '#d0d0cc', text: [['BASS', 'TONE'], ['BASS', 'VOLUME'], ['TREBLE', 'TONE'], ['TREBLE', 'VOLUME']] },
   marks: { ...RICK_MARKS, color: '#ece2c6' },
   screws: { guardLarge: [[-54, -88], [-59, 19], [-42, -67], [42, -68], [77.5, -84], [84, 72], [158, 116], [84, 141], [111, 188], [108, 14.5]] },
 }, ...RICK_BODY };

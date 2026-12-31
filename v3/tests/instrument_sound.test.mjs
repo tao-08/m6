@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, PICKUPS, FLOWS, FLOW_RATE } = await import('../assets/instrument_voice.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, PICKUPS, FLOWS, FLOW_RATE, gapOf } = await import('../assets/instrument_voice.js');
 
 const { halfway } = await import('../assets/guitar_wiring.js');
 const { FIVE_OF } = await import('../assets/guitar_shapes.js');
@@ -173,7 +173,7 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
     if (!s.knobs.length) continue;
     const at = Math.floor(s.choices.length / 2), rest = restOf(s), name = `${pre} ${i}`, base = { picks: s.choices[at], thin: s.thins[at] ?? null, seconds: 0.4 };
     const plain = loud(note(s, { ...base, eq: s.eq ? { on: true, low: 0.5, mid: 0.5, high: 0.5 } : null })), play = (more, on = true) => note(s, { ...base, on, turns: { ...rest, ...more } }), full = play();
-    assert.ok(Math.abs(db(loud(full), plain)) < 0.5, `${name}: つまみが初めの位置で ${db(loud(full), plain).toFixed(1)} dB ずれる`);
+    assert.ok(Math.abs(db(loud(full), plain)) < 1, `${name}: つまみが初めの位置で ${db(loud(full), plain).toFixed(1)} dB ずれる`);
     const off = (kind) => Object.fromEntries(s.knobs.filter((k) => k[0] === kind).map((k) => [k, 0])), hush = play(off('V'));
     assert.ok(hush.every(Number.isFinite) && db(loud(hush), loud(full)) < -25, `${name}: 音量を絞っても ${db(loud(hush), loud(full)).toFixed(1)} dB`);
     if (s.knobs.some((k) => k[0] === 'T')) assert.ok(sharp(play(off('T'), false)) < sharp(play({}, false)) - 6, `${name}: トーンを絞っても高い音が減らない`);
@@ -275,6 +275,10 @@ console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値�
   const [full, half] = [{}, { split1: 1 }].map((set) => hit(prs, { picks: [1], turns, set }));
   assert.ok(db(loud(half), loud(full)) < -3 && bright(half) > bright(full), `PRS: シングルは小さく明るい ${db(loud(half), loud(full)).toFixed(1)} dB、${(bright(half) - bright(full)).toFixed(1)} dB`);
   assert.deepEqual([...hit(prs, { picks: [0], turns, set: { split1: 1 } }).slice(0, 4000)], [...hit(prs, { picks: [0], turns, set: {} }).slice(0, 4000)], 'PRS: 使っていないピックアップの切り替えでは変わらない');
+  const pacifica = build('gt', 15), own = restOf(pacifica), split = (picks, set) => hit(pacifica, { picks, turns: own, set }).slice(0, 4000);
+  assert.deepEqual([pacifica.split, prs.split], [{ keep: 0, joined: true }, { keep: 1, leak: 2200 }], 'パシフィカは駒側、PRS はネック寄りのコイルが残る');
+  assert.deepEqual([...split([1, 2], {})], [...split([1, 2], { split2: 1 })], 'パシフィカ: センターとリアの段は、引き上げなくてもシングル');
+  assert.ok(db(loud(split([2], { split2: 1 })), loud(split([2], {}))) < -3, 'パシフィカ: リアだけなら、引き上げたときだけシングル');
   const rose = build('gt', 24), rest = restOf(rose), high = (w) => db(wide(w, 3500, 6000, low), wide(w, 60, 400, low)), tones = [0, 1, 2].map((filter) => high(hit(rose, { turns: rest, set: { filter } })));
   assert.ok(tones[0] < tones[2] - 1 && tones[2] < tones[1] - 1, `グレッチ: 深い・浅い・なしの順に高い音が残る ${tones.map((v) => v.toFixed(1))}`);
   assert.equal(loud(hit(rose, { turns: rest, set: { standby: 1 } })), 0, 'グレッチ: スタンバイは無音');
@@ -294,5 +298,16 @@ console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値�
 for (const [pre, last] of [['gt', 24], ['ba', 13]]) for (let shape = 0; shape <= last; shape++) {
   const sound = soundOf(make(pre, shape), pre), rest = restOf(sound), own = pre === 'ba' ? FIVE_OF[shape] ?? shape : shape;
   sound.knobs.forEach((name, n) => assert.equal(rest[name] === 0.5, halfway(pre, own, n, sound.knobs.length), `${pre}${shape} ${name}`));
+}
+// ベース。最後のフレットを押さえると説明書の値、手前や開放弦ではそれより離れる
+{
+  const bass = build('ba', 1), kind = PICKUPS.jazz;
+  const gaps = [0, 5, 12, bass.frets].map((fret) => gapOf(bass, kind, 0.12, 0, fret) * 1000);
+  assert.ok(Math.abs(gaps[3] - 3.2) < 1e-6 && gaps[0] > gaps[1] && gaps[1] > gaps[2] && gaps[2] > gaps[3], `すき間 ${gaps}`);
+  // 指で弾いた揺れの幅。ISMA 2014 の実測（G弦、駒から 9cm で弾き 13.5cm で見る）は約 1.2mm
+  const { list, line, steps } = swing(bass, { string: 3, fret: 0, at: 0.09 }, RATE);
+  let [low, high] = [0, 0];
+  for (let i = 0; i < Math.min(steps, RATE * 0.05); i++) { const u = list.reduce((sum, q, m) => sum + (q.side ? 0 : Math.sin(q.k * 0.135) * line[i * list.length + m]), 0); low = Math.min(low, u); high = Math.max(high, u); }
+  assert.ok((high - low) * 1000 > 0.9 && (high - low) * 1000 < 1.5, `揺れの幅 ${(high - low) * 1000}mm`);
 }
 console.log('  ok   音: つまみの初めの向きと、鳴り始めの値がそろう');

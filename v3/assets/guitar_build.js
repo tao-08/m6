@@ -17,7 +17,7 @@ import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, hea
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
 import { neckHoles } from './guitar_neck_holes.js';
 import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } from './guitar_jack.js';
-import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob, FULL } from './guitar_knob.js';
+import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob, FULL, LINED } from './guitar_knob.js';
 import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
@@ -604,12 +604,12 @@ function stringed(p, bass, detail = 1) {
     const under = overPlate(x, y) ? metal : overGuard(x, y) && p[`${pre}GuardColor`] !== CLEAR_GUARD ? guardPaint : color;
     if (p.real && chosenKnob(b, own, pre, c, { n, x, y, z: front + 0.013, metal, detail, under, full })) { lower(); continue; } // 形か色を選んだノブ
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
-      if (detail > 2 && c?.knobKind) { // 印字まで描く。向きは1つずつ少し変える
-        const { kind: look3, text, small, ...rest } = c.knobKind;
-        const spot = { x, y, z: front + 0.013, lefty: p.lefty, turn: [0.12, -0.2, 0.3, -0.06, 0.2][n % 5] };
-        if (look3 === 'fluted') flutedKnob(b, { ...spot, ...rest, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+      if (detail > 2 && c?.knobKind) { // 印字まで描く。実物の向きは差し方で1本ずつ違うが、0の位置がわかるようにそろえる
+        const { kind: look3, text, small, aim = LINED, ...rest } = c.knobKind;
+        const spot = { x, y, z: front + 0.013, lefty: p.lefty };
+        if (look3 === 'fluted') flutedKnob(b, { ...spot, turn: aim, ...rest, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
         else if (look3 === 'rimmed') rimmedKnob(b, { ...spot, metal });
-        else printedKnob(b, look3, { ...spot, turn: spot.turn + full, hex: c.knobColor, ...rest, text: text?.[n] });
+        else printedKnob(b, look3, { ...spot, turn: full, hex: c.knobColor, ...rest, text: text?.[n] });
         lower();
         continue;
       }
@@ -631,7 +631,7 @@ function stringed(p, bass, detail = 1) {
       const hex = (look ? c.knobColor : c?.knobColor) || metal;
       const plain = hex === metal ? 'knurled' : !bass && p.gtShape === 0 ? 'skirt' : 'hat';
       const cap = look ? (look.top === 'metal' ? darker(metal, 0.18) : look.top) : c?.knobTop ? metal : DARK;
-      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, paint: metal === METALS[1] ? 'gold' : 'black', turn: [0.12, -0.2][n % 2] + full, lefty: p.lefty }); // 金の金具には金のノブ
+      if (c?.knobClear) clearKnob(b, { x, y, z: front + 0.013, paint: metal === METALS[1] ? 'gold' : 'black', turn: full, lefty: p.lefty }); // 金の金具には金のノブ
       else realKnob(b, { kind: plain, x, y, z: front + 0.013, r: look ? r : 0.016, size: look?.size ?? 0.5, color: hex, cap, line: look?.line });
       lower();
       continue;
@@ -872,13 +872,15 @@ function stringed(p, bass, detail = 1) {
   const screwsTo = b.size();
   const presets = []; // 横へ滑らせる切り替え（ジャズマスター・ジャガー）の、動く部分
   const preset = (at, look3) => { const { from, side, travel } = slideSwitch(b, at, look3); presets.push({ kind: 'preset', x: at[0], y: at[1], from, to: b.size(), side, travel: travel * MM }); };
+  const rollers = []; // 上の角の回路の、縦に回すつまみ
+  const roller = (at, look3) => { const from = b.size(); rollerWheel(b, at, look3); rollers.push({ from, to: b.size() }); };
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
     b.part('switch'); // 切り替えとつまみは、電装の仲間
     if (p.real && detail > 1) { // 実物の形
       c.slides.forEach(([x, y, w, h], i) => preset([(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], side: i === 1 || i === 2 ? -1 : 1, k: MM, rim: darker(metal, 0.3), detail })); // 初めは、左上がリード、フロントとリアが入り、低音カットは切
-      for (const [x, y, w, h] of c.rollers) rollerWheel(b, [(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], k: MM, rim: darker(metal, 0.3), color: '#6b6d74', finish: 'metal', detail });
+      for (const [x, y, w, h] of c.rollers) roller([(x + w / 2) * u, -(y + h / 2) * u, high], { size: [w * u / MM, h * u / MM], k: MM, rim: darker(metal, 0.3), color: '#6b6d74', finish: 'metal', detail });
     } else if (detail > 1) {
       for (const sw of c.slides) { // 横に動かす切り替え。溝と、片側に寄せたつまみ
         const [x, y, w, h] = sw;
@@ -903,7 +905,7 @@ function stringed(p, bass, detail = 1) {
     const [x, y, w, h] = sw; // 横長はプリセットの切り替え、縦長は回すつまみ
     const mark = p[`${pre}GuardColor`];
     const at = [(x + w / 2) * u, -(y + h / 2) * u, front + ([TORTOISE, TORTOISE_PLAIN, PEARL, AURORA].includes(mark) || MARBLES[mark] ? 0.0114 : 0.0105)];
-    (w > h ? preset : (...more) => rollerWheel(b, ...more))(at, { size: [w * u / MM, h * u / MM], k: MM, rim: '#d8d4c8', color: '#1d1d21', detail });
+    (w > h ? preset : roller)(at, { size: [w * u / MM, h * u / MM], k: MM, rim: '#d8d4c8', color: '#1d1d21', detail });
   }
   b.part('jack');
   if (c?.jackNotch && detail > 2) { // 切り欠きの奥の壁の真ん中に付ける
@@ -1838,6 +1840,12 @@ function stringed(p, bass, detail = 1) {
     for (let i = from; i < to; i++) { at.z = Math.max(at.z, position.getZ(i)); at.r = Math.max(at.r, Math.hypot(position.getX(i) - at.x, position.getY(i) - at.y)); }
     return at;
   });
+  m.userData.rollers = rollers.map(({ from, to }) => { // ネックに近い順。x・y・z = 見えている縁の中心、r = 見た目の半径
+    const box = new THREE.Box3(), v = new THREE.Vector3(), { position } = m.geometry.attributes;
+    for (let i = from; i < to; i++) box.expandByPoint(v.fromBufferAttribute(position, i));
+    const mid = box.getCenter(new THREE.Vector3());
+    return { x: mid.x, y: mid.y, z: box.max.z, r: (box.max.y - box.min.y) / 2, from, to };
+  }).sort((a, b) => b.y - a.y);
   m.userData.levers = levers3d.map(({ x, y, from, to, ...rest }) => { // low・high = 動く部分の下の端と上の端
     const { position } = m.geometry.attributes, at = { ...rest, x: x * scale, y: y * scale, low: Infinity, high: -Infinity, from, to };
     for (let i = from; i < to; i++) { at.low = Math.min(at.low, position.getZ(i)); at.high = Math.max(at.high, position.getZ(i)); }
@@ -1890,7 +1898,7 @@ function stringed(p, bass, detail = 1) {
       };
     }
   }
-  m.userData = { inside, solid, carry, choices, jack: m.userData.jack, knobs: m.userData.knobs, levers: m.userData.levers, arm: m.userData.arm, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  m.userData = { inside, solid, carry, choices, jack: m.userData.jack, knobs: m.userData.knobs, rollers: m.userData.rollers, levers: m.userData.levers, arm: m.userData.arm, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /**

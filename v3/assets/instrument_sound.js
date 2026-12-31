@@ -116,11 +116,17 @@ const LOW_POTS = [0, 1, 14, 15]; // gtShape。250kΩ のつまみ。ほかは 50
 const JAZZMASTER = 3, PRS = 9, MUSTANG = 14, PACIFICA = 15, TONE_SWITCH = [23, 24], RICK_4003 = 12, RICK_4001 = 13;
 /**
  * ピックアップの切り替えのほかに付いている切り替え。{ id, label, names 位置の名前, rest 初めの位置, at: [3D の種類（userData.levers の kind。pull = 引き上げるつまみ）, 何番目か], ends 3D での位置 }
- *   PRS: 小さい切り替え2つ。下がハムバッカー、上がシングル（PRS の Custom 24-08 の仕様表。どちらがどのピックアップかは書かれておらず、ネックに近いほうをフロントとした）
+ *   PRS: 小さい切り替え2つ。下がハムバッカー、上がシングル。音量に近いほうがフロント、トーンに近いほうがリア（PRS の Custom 24-08 の配線図 2024 年版。https://support.prsguitars.com の Custom 24-08 Wiring Diagram）
  *   グレッチ: トーンの切り替え（外側が深い、真ん中は素通し、内側が浅い）と、音を止めるスタンバイ（真ん中）。取扱説明書。コンデンサ 0.012µF と 0.0039µF は Premier Guitar の記事
- *   ジャズマスター・ジャガー: 上の角の回路。フロントだけになり、つまみも別（1MΩ と 50kΩ、0.022µF）。上（低い弦の側）がリズム（フェンダーの記事）。ジャガーの低音を削る切り替えは 0.003µF
- *   パシフィカ: トーンを引き上げると、リアがシングル（ヤマハの仕様表）。4003: リアのトーンを引き上げると、リアに 0.0047µF が直列に入る。4001 はいつも入っている（部品の持ち主の報告と回路図の注記）
+ *   ジャズマスター・ジャガー: 上の角の回路。フロントだけになり、つまみも別（1MΩ と 50kΩ、0.022µF）。上（低い弦の側）がリズムで、ローラーは切り替えに近いほうが音量（フェンダーの記事 Demystifying the Jazzmaster Controls）。ジャガーの低音を削る切り替えは 0.003µF
+ *   パシフィカ: トーンを引き上げると、リアがシングル（ヤマハの仕様表）。4003: リアのトーンを引き上げると、リアに 0.0047µF が直列に入る（リッケンバッカーの説明書と、回路図 19557）。4001 はいつも入っている（同じ説明書）
  */
+/**
+ * シングルにしたときの、残るコイル（splitOf の keep と leak）。joined = 切り替えなくても、ほかのピックアップと一緒に使う段ではシングルになる
+ *   パシフィカ: 駒側（ネジの側）。4段目はつまみを押したままでもシングル（ヤマハの FAQ 000025545 の、PAC112V・212・612 の図）
+ *   PRS: 線の色のつながりから、ネジのないコイルが残り、ネジの側に 2.2kΩ が並ぶ。ネジのない側は、フロントもリアもネック寄り（同じ配線図。どちらの色がどのコイルかは、利用者の報告と一般的な色分け）
+ */
+const splitting = (shape) => (shape === PACIFICA ? { keep: 0, joined: true } : shape === PRS ? { keep: 1, leak: 2200 } : null);
 function switchesOf(p, bass, shape, pickups) {
   if (bass) return shape === RICK_4003 && pickups.length > 1 ? [{ id: 'held', label: 'リアの低音カット', names: ['リアの低音カット オフ', 'リアの低音カット オン'], rest: 0, at: ['pull', 2], ends: [0, 1] }] : [];
   const coil = (i, at, name = ['フロント', 'センター', 'リア'][pickups[i].slot]) => ({ id: `split${i}`, label: `${name}のコイル`, names: [`${name} ハムバッカー`, `${name} シングル`], rest: 0, at, ends: [1, -1] });
@@ -194,7 +200,7 @@ export function soundOf(parts, pre) {
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : !bass && shape === JAZZMASTER ? 1e6 : 500e3; // ジャズマスターとジャガーは 1MΩ
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices: always ? [pickups.map((_, i) => i)] : choices, thins, flip: !bass && shape === MUSTANG && choices.length > 3 ? 2 : null, start: always ? 0 : bass ? Math.floor(choices.length / 2) : choices.length - (ownSlides && pickups.length === 2 ? 2 : 1), frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, switches: acoustic || !pickups.length ? [] : switchesOf(p, bass, shape, pickups), held: bass && shape === RICK_4001 && pickups.length > 1, cap: bass ? 47e-9 : shape === JAZZMASTER ? 33e-9 : 22e-9, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
+    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, switches: acoustic || !pickups.length ? [] : switchesOf(p, bass, shape, pickups), held: bass && shape === RICK_4001 && pickups.length > 1, cap: bass ? 47e-9 : shape === JAZZMASTER || shape === PRS ? 33e-9 : 22e-9, split: bass ? null : splitting(shape), bleed: !bass && shape === PRS && pickups.length ? 180e-12 : null, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings: Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) })),
   };
