@@ -30,7 +30,7 @@ import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_sw
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
-import { mustangVibrato, bigsbyShaft, bigsbySidePlate, SIDE_PLATE, bigsbyCap, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
+import { mustangVibrato, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
 import { NUT_LOCK, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
@@ -104,7 +104,7 @@ function stringed(p, bass, detail = 1) {
   const chosenBind = p[`${pre}BindBody`] ? bindPick : 0;
   const bind = body.roundTop ? 0 : chosenBind; // 胴のフチ
   const lowBind = body.roundTop ? chosenBind : 0; // 表の縁が丸い形は、フチが裏だけに付く
-  const bindLines = p.real && detail > 1 ? BIND_LINES[bindType] : null; // フチの内側の線や柄（リアル）
+  const bindLines = p.real && detail > 1 ? BIND_LINES[bindType] || body.plies || null : null; // フチの内側の線や柄（リアル）
   const plump = p.real && detail > 2 && !bind ? body.softEdge : null; // 表裏の縁を大きく丸める形
   const thick = sculpted ? 0.009 : plump?.[1] || crisp?.[1] || body.chamfer?.[1] || (body.thickness > 0.07 ? 0.008 : 0.0065);
   const depth = sculpted ? SCULPTED_THICKNESS - BACK_LAYER - thick * 2 : body.depth || (body.thickness || THICKNESS) - thick * 2;
@@ -289,7 +289,7 @@ function stringed(p, bass, detail = 1) {
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
   const ownTop = bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open; // 表を別の網目で張る
-  if (ownTop) topFace(b, faceEdge, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : misty && detail > 1 ? 0.0045 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !misty && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !dome && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])]);
+  if (ownTop) topFace(b, faceEdge, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : misty && detail > 1 ? 0.0045 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !misty && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !dome && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])], dome ? 0.006 : 0);
   if (ownTop && (!bind || p.making)) skirt(b, faceEdge, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
   b.part('bind');
   if (bind) {
@@ -317,6 +317,10 @@ function stringed(p, bass, detail = 1) {
     if (bindLines) strips(bindLines.front, rim + lift);
     else put(band(ring, inner, rim + lift), ...bindTone(0));
     put(bevelTrim(points, flare, thick, trimSteps, rim, lift, tall, square), ...bindTone(0));
+    if (body.plies && p.real) { // カッタウェイの付け根の端。側面を縦に横切って、表と裏のフチをつなぐ帯（写真は高い弦の側だけ）
+      const [x, y] = points.reduce((far, v) => (v.y > far[1] - 1e-5 && v.x > 0 ? [v.x, v.y] : far), [0, -1]);
+      if (x) put(box(0.006, 0.0046, rim * 2, V(x + flare - 0.003 + 0.0012, y + flare - 0.0023 + 0.0012, 0)), ...bindTone(0));
+    }
     if (body.innerLine && crisp && !bindLines) { // 表のフチの内側の細い黒い線。胴の丸みに沿わせる
       const line = band(ring, inner + 0.0014, rim);
       const at = line.attributes.position;
@@ -964,6 +968,7 @@ function stringed(p, bass, detail = 1) {
     });
   }
   const switchesTo = b.size();
+  let twist = false; // ビグスビーの棒に巻く。弦の端の、より合わせた所を描く
   let drawTail = null; // グレッチの弦留めは、胴の盛り上がりが決まった後で、面に載せて描く
   /** グレッチのビグスビー。弦を留める高さと、駒から先の弦の道 [[y, z, true], …] を返す（z は front からの高さ） */
   function bigsbyTail() {
@@ -971,7 +976,7 @@ function stringed(p, bass, detail = 1) {
     const on = (x, y) => height(x, y) - front; // その場所の胴の表
     // 面に沿わせて曲げる板。底が front の所に作る
     const rest = (geo, hex) => {
-      const made = finer(geo, 0.012);
+      const made = finer(geo, 0.02);
       const at = made.attributes.position;
       for (let i = 0; i < at.count; i++) at.setZ(i, at.getZ(i) + on(at.getX(i), at.getY(i)));
       b.add(made, hex, { finish: 'metal' });
@@ -980,14 +985,13 @@ function stringed(p, bass, detail = 1) {
     const [left, right] = g.boss.map(([x]) => x * u + Math.sign(x) * 0.0028); // 端の弦に触れないよう、少し外へ
     const base = Math.min(on(left, end), on(right, end)); // 軸受けの下の面
     const shaft = base + 0.012; // 弦を留める軸
-    const under = Math.max(shaft - 0.0063, on(spacing * (count - 1) / 2, end) + 0.0008); // 弦は軸の下をくぐる（実物の張り方）。駒との高さの差で、駒の上で弦が折れる
     drawTail = () => {
       // ピックガードと重なる所が見分けられるように、弦留めは少し明るくする
       const bright = FaceParts.mix(tailMetal, '#ffffff', 0.3);
       const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
-      const plate = curveShape(g.plate, c.scale);
-      plate.holes.push(curveShape(g.cut, c.scale));
-      rest(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 1 }).translate(0, 0, front + 0.0008), bright);
+      const plate = softened(curveShape(g.plate, c.scale), 0.003);
+      plate.holes.push(softened(curveShape(g.cut, c.scale), 0.0024));
+      rest(smoothNormals(new THREE.ExtrudeGeometry(plate, { depth: 0.0035, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: detail > 2 ? 2 : 1, curveSegments: detail > 2 ? 3 : 2 }).translate(0, 0, front + 0.0008), true), bright);
       const [[x0, y0], [x1]] = g.hinge.map(([x, y]) => [x * u, -y * u]);
       const hinge = front + on(0, y0) + 0.0045;
       const pin = (from, to, r, hex) => add(rod(V(from, y0, hinge), V(to, y0, hinge), r, detail > 2 ? 16 : 8), hex);
@@ -997,15 +1001,13 @@ function stringed(p, bass, detail = 1) {
       pin(x0 - 0.0055, x1 + 0.0055, 0.0026, darker(tailMetal, 0.35));
       const pivot = [g.pivot[0] * u + 0.0045, -g.pivot[1] * u + 0.002];
       const spread = spacing * (count - 1);
-      const armZ = front + base + 0.034;
-      bigsbyShaft(b, { left, right, y: end, z: front + shaft, r: 0.0104, wide: 0.0112, bar: 0.0058, pivot, front: front + base - 0.006, armZ, pins: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), bright, metal: tailMetal, detail });
-      const loop = curveShape(g.arm, c.scale).getPoints(1).slice(0, -1).map((v) => V(v.x + 0.0045, v.y + 0.002, 0));
-      const smoothed = new THREE.CatmullRomCurve3(loop, true).getPoints(detail > 2 ? Math.max(60, loop.length * 4) : 24).slice(0, -1);
-      add(new THREE.ExtrudeGeometry(new THREE.Shape(smoothed.map((v) => new THREE.Vector2(v.x, v.y))), { depth: 0.003, bevelEnabled: detail > 1, bevelSize: 0.0008, bevelThickness: 0.0012, bevelSegments: 2 }).translate(0, 0, armZ + 0.0015));
-      if (g.grip) b.add(smoothNormals(new THREE.ExtrudeGeometry(curveShape(g.grip, c.scale), { depth: 0.0034, bevelEnabled: true, bevelSize: 0.0016, bevelThickness: 0.0018, bevelSegments: detail > 2 ? 4 : 1, curveSegments: detail > 2 ? 8 : 3 }).translate(0.0045, 0.002, armZ + 0.0013)), '#17171a', { finish: 'plastic' }); // アームの先のゴム
-      bigsbyCap(add, pivot, armZ + 0.0008, tailMetal);
+      const at = { left, right, y: end, z: front + shaft, wide: 0.0118, pivot, cup: front + shaft - 0.002, bright, metal: tailMetal, detail };
+      bigsbyFrame(b, { ...at, r: 0.0109, front: front + base - 0.006, foot: front + base - 0.002 });
+      const spot = (x, y) => [x * u + 0.0045 - pivot[0], -y * u + 0.002 - pivot[1]];
+      bigsbyRocker(b, { ...at, armZ: front + base + 0.034, strings: Array.from({ length: 6 }, (_, i) => (i / 5 - 0.5) * spread), path: g.arm.map(([x, y, half]) => [...spot(x, y), half * u]), grip: g.grip });
     };
-    return { end, tail: [[end + 0.001, under, true], [end - 0.0048, shaft - 0.0046, true], [end - 0.0068, shaft, true], [end - 0.0045, shaft + 0.0048, true]] }; // 下から後ろへ回して、上のピンに掛ける
+    twist = true;
+    return { end, tail: bigsbyWrap(end, shaft + 0.0006) }; // 棒の上を通って後ろへ回り、下をくぐって玉へ戻る（写真の張り方）
   }
   /** 別のテールピース。グレッチの固定は、アームなし（0）で G の形を抜いた板。胴の面が決まった後で描き、弦の道もそこで足す */
   const tailKind = bass ? 0 : c?.bigsby ? (p.gtArm >= TAIL.TRAPEZE || !p.gtArm ? p.gtArm || -1 : 0) : p.gtArm >= TAIL.TRAPEZE && !c?.rickBridge ? p.gtArm : 0;
@@ -1083,7 +1085,8 @@ function stringed(p, bass, detail = 1) {
     else if (!bass && p.gtArm === 1) {
       const [shaft, press] = bigsby(b, { long: !FENDER_SHAPES.includes(p.gtShape), bridge, low, front, metal: tailMetal, detail, step: spacing });
       end = shaft;
-      reach([press, 0.0154], [shaft + 0.001, BIGSBY_SHAFT_Z + 0.0072], [shaft - 0.0048, BIGSBY_SHAFT_Z + 0.0045], [shaft - 0.0072, BIGSBY_SHAFT_Z]); // 手前の軸の下をくぐり、奥の軸に巻く
+      twist = true;
+      reach([press, 0.0154], ...bigsbyWrap(shaft, BIGSBY_SHAFT_Z + 0.0006).map(([y, z]) => [y, z])); // 手前の軸の下をくぐり、奥の軸に巻く
     } else if (p.gtArm === 10) { // 弦は駒から段の溝までまっすぐ下り、段の後ろに掛かる
       end = maestro(b, { bridge, low, front, metal: tailMetal, detail, step: spacing, arm: lp ? 0.0545 : undefined }); // レスポールは、つまみに当たらないよう少し内側
       reach([end + 0.0028, 0.0174], [end - 0.0022, 0.0152], [end - 0.0042, 0.012]);
@@ -1667,6 +1670,7 @@ function stringed(p, bass, detail = 1) {
     }
     b.add(g, skinOf(i).hex, { finish: skinOf(i).finish });
     strandTail(b, side * spacing, tail, front, wide, wide, true, skinOf(i));
+    if (twist) bigsbyTwist(b, side * spacing, tail.at(-8), tail.at(-2), front, wide, skinOf(i));
   });
   if (bass && strung && real) {
     const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面

@@ -74,7 +74,7 @@ export function fastener(b, hex) {
 }
 /** すり割りのネジの頭（ポールピースと枠のネジ） */
 export function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
-  b.add(circle(r, x, y, z, seg), hex);
+  b.add(circle(r, x, y, z, b.near ? Math.max(seg, 18) : seg), hex); // 寄って見ると、辺の少ない円は角が見える
   b.add(new THREE.PlaneGeometry(r * 1.5, r * 0.24).rotateZ(turn).translate(x, y, z + 0.0004), darker(hex, 0.25), { finish: 'metal' }); // 溝は控えめに
 }
 /** 丸く盛り上がった頭に、プラスの溝のあるネジ。z = 頭の縁の高さ。面は胴の中へ隠れる裏を作らない */
