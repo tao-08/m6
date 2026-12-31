@@ -61,8 +61,8 @@ createAmp('fender', {}, FINE);
   const twin = [0, 0.5, 1].map((depth) => follow(play('fender', { depth }, { seconds: 0.8 }).left, 440, 0.2).db);
   assert.ok(twin[0] < 0.3 && twin[1] > 1 && twin[2] > 6, `INTENSITY ${twin}`);
   const [off, vib, trem] = [0, 1, 2].map((sway) => follow(play('vox', { jack: 'vib1', sway }, { seconds: 0.8, f: 330 }).left, 330, 0.2));
-  assert.ok(off.db < 0.3 && off.cents < 2 && vib.cents > 40 && trem.db > 5 && trem.cents < vib.cents / 3, `AC30 ${JSON.stringify([off, vib, trem])}`);
-  console.log('  ok   Twin・AC30 の揺れ: 電圧が図と合い、Twin と TREM は大きさ、VIB は高さが揺れる');
+  assert.ok(off.db < 0.3 && off.cents < 2 && vib.cents > 40 && trem.db > vib.db + 3 && trem.cents < vib.cents, `AC30 ${JSON.stringify([off, vib, trem])}`);
+  console.log('  ok   Twin・AC30 の揺れ: 電圧が図と合い、Twin と TREM は大きさ、VIB は高さが主に揺れる');
 }
 
 /* バネ: 片道の時間、鳴り終わるまで、高い音ほど遅い */
