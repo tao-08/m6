@@ -43,7 +43,7 @@ export const NASHVILLE = { curves: { // グレッチのナッシュビル（G612
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     real: { string: 758, frets: 22, neck: [52, 68], spread: 65 },
   },
-  thickness: 0.072, edge: [0.0005, 0.0006], arch: true, binding: ['#f1e3bd', 0.965], backBinding: true, innerLine: true,
+  thickness: 0.0575, /* 65mm。ファルコンより薄く（ユーザーの指示）。公式は VINTAGE SELECT の 6120 が 2.75 インチ、PLAYERS EDITION が 2.5 インチ */ edge: [0.0005, 0.0006], arch: true, binding: ['#f1e3bd', 0.965], backBinding: true, innerLine: true,
   // 表のフチは外から白・黒・白・黒（実物の写真で測った比。白1.9・黒0.5・白1.4・黒0.5mm）。裏も同じ（付け根の裏の写真）
   plies: { outer: 0.0023, front: [[0.00045, 1], [0.00125, 0], [0.00045, 1]], back: [[0.00045, 1], [0.00125, 0], [0.00045, 1]], side: 0.11, end: 0.12 }, // side・end = 側面に見える幅と、付け根の端の帯の幅（胴の厚みに対する割合。斜めの写真3か所の平均）
   neck: 0.19, length: 0.32, trapeze: true };
@@ -87,7 +87,7 @@ export const WHITE_FALCON = { curves: { // ホワイトファルコン（G6136T-
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     real: { string: 648, frets: 22, neck: [43, 56], spread: 53 },
   },
-  thickness: 0.077, edge: [0.0005, 0.0006], arch: true, binding: ['#f4ecd6', 0.965], backBinding: true, innerLine: true, neck: 0.19, length: 0.32, trapeze: true };
+  thickness: 0.0618, /* 公式の 2.75 インチ（70mm） */ edge: [0.0005, 0.0006], arch: true, binding: ['#f4ecd6', 0.965], backBinding: true, innerLine: true, neck: 0.19, length: 0.32, trapeze: true };
 
 export const TENNESSEE_ROSE = { curves: { // テネシーローズ（チバユウスケモデル G6119T-62TB-YC）。座標は 1 = 1mm。輪郭と部品の位置は公式の正面写真から起こした
     scale: 0.885,
@@ -126,4 +126,4 @@ export const TENNESSEE_ROSE = { curves: { // テネシーローズ（チバユ�
     marks: { shape: 'thumb', at: [1, 3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
     real: { string: 625, frets: 22, neck: [43, 56], spread: 53 },
   },
-  thickness: 0.056, edge: [0.0005, 0.0006], arch: true, binding: ['#efe3bf', 0.965], backBinding: true, innerLine: false, neck: 0.19, length: 0.32, trapeze: true };
+  thickness: 0.045, /* チバユウスケモデルの仕様表の 2 インチ（51mm） */ edge: [0.0005, 0.0006], arch: true, binding: ['#efe3bf', 0.965], backBinding: true, innerLine: false, neck: 0.19, length: 0.32, trapeze: true };

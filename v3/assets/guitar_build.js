@@ -1287,8 +1287,8 @@ function stringed(p, bass, detail = 1) {
       return 0;
     }, moatFrom);
     b.shift(pickupFrom, (y, z) => Math.max(0, z - front) * (1 - Math.max(0.3, squash)), moatFrom);
-    // ネックが倒れる平らな胴は、駒に近いほど弦が離れるので、ピックアップと枠を弦に沿って高くする（実物も、駒の側の枠が高い）
-    if (neckSlope && !arched) b.shift(pickupFrom, (y, z) => -Math.max(0, Math.min(1, (z - front) / 0.012)) * neckSlope * Math.max(0, pivot - y), moatFrom);
+    // ネックが倒れる平らな胴とグレッチは、駒に近いほど弦が離れるので、ピックアップと枠を弦に沿って高くする（実物も、駒の側の枠が高い）
+    if (neckSlope && (!arched || GRETSCHES.includes(p.gtShape))) b.shift(pickupFrom, (y, z) => -Math.max(0, Math.min(1, (z - front) / 0.012)) * neckSlope * Math.max(0, pivot - y), moatFrom);
     // ベースは、写真で測った高さ（BASS_PICKUP_HIGH）まで、カバーの上を持ち上げる。弦には近づけすぎない。耳と台は板の上に残す
     if (bass && p.real) {
       const pressed = (y) => saddleLow + (FRET_TOP - sink - saddleLow) * (y - bridge) / (pivot - bridge);
@@ -1460,7 +1460,13 @@ function stringed(p, bass, detail = 1) {
         }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
+        const heelFrom = b.size();
         if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), seam: body.curves.neckSeam && neckDark && { cuts: neckCuts, dark: neckDark }, detail });
+        // ネックの角度で下がる分を先に戻して、ふたを胴の裏とそろえる。指板に近い所ほど動かさない
+        if (body.curves.heelCap && neckSlope) b.shift(heelFrom, (y, z) => {
+          const under = high - shaft(y);
+          return -neckSlope * Math.max(0, y - pivot) * Math.max(0, Math.min(1, (under - z) / (under + rim)));
+        });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
         if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, neckShade ? 5 : 1, () => 0, true), [neckWood, neckFinish, neckDark, neckShade], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
         else addWood(b, roundNeck(wide, join, top, high, shaft, round, 6, flat, 'end'), [neckWood, neckFinish, neckDark], neckCuts);
