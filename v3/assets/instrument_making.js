@@ -18,6 +18,11 @@ function toolsOf(obj) {
   const pieces = (name) => {
     if (split.has(name)) return split.get(name);
     const making = group();
+    if (making?.userData.bench) { // 板だけの場面は、部品ごとに別の形になっている
+      const found = making.children.filter((o) => o.userData.part === name).map((mesh) => { mesh.userData.seen = true; return { mesh }; });
+      split.set(name, found);
+      return found;
+    }
     const rest = making?.children.find((o) => !o.userData.own && o.renderOrder === ORDER.parts && !o.userData.piece);
     if (!rest) return [];
     split.set(name, []);

@@ -9,7 +9,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { createAmpPanel } from './amp_panel.js';
 
 export const UNIT = 29.24; // 1 が何 mm か（instrument_amp_3d.js の MM の逆数）
-const DIALS = { 'ゲイン': 'gain', '低音': 'bass', '中音': 'mid', '高音': 'treble', 'F.A.C.': 'fac' };
+const DIALS = { 'ゲイン': 'gain', '低音': 'bass', '中音': 'mid', '高音': 'treble', 'F.A.C.': 'fac', TUBE: 'gain', SOLID: 'solid', 'コンプ': 'comp' };
 /*
  * 向き。シャーシの中から見た x・y・z が、それぞれ外側のどちらへ向くか
  *   up   真空管が上、開いた側が下（ヘッド）        down  真空管がぶら下がり、開いた側が上（Twin・JC）
@@ -19,7 +19,7 @@ const WAY = { up: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], down: [[1, 0, 0], [0, -1,
 const pairs = (x, ys, z, r, tilt = 0) => ys.flatMap((y) => [-x, x].map((at) => ({ at: [at, y, z], r, tilt })));
 /**
  * zones = シャーシごとの [向き, 範囲（写真の px）, 置き方]。置き方が無ければ、つまみを合わせる。{ fold: y } = 前のシャーシとその線で折れてつながる、{ at: [x, y, z], from: [px, py] } = その点をそこへ置く。
- * speakers = スピーカー [位置, 半径, 傾き]、plug = 箱の裏の差し込み口（ヘッドと箱が分かれているとき）、lie = 真空管が裏の壁から出る
+ * speakers = スピーカー [位置, 半径, 傾き]、plug = 箱の裏の差し込み口（ヘッドと箱が分かれているとき）、lie = 真空管が裏の壁から出る、thin = そのアンプだけの濃さ
  */
 const STACK = { zones: [['up']], speakers: [...pairs(168, [252], 322, 148), ...pairs(168, [616], 282, 148, Math.atan(90 / 405))], plug: [0, 470, -18] };
 const PLACE = {
@@ -29,22 +29,23 @@ const PLACE = {
   vox: { zones: [['rise', [150, 410, 1792, 838]], ['flat', [150, 0, 1792, 410], { fold: 410 }]], speakers: pairs(158, [217], 232, 146) },
   jc: { zones: [['down']], speakers: pairs(172, [296], 214, 146) },
   svt: { zones: [['down', [-1080, 1290, 1230, 1920]], ['up', [-820, 40, 1915, 1240], { at: [0, 1218 + 66, 84], from: [547, 40] }]], speakers: pairs(148, [168, 452, 736, 1020], 372, 122), plug: [0, 640, -14] },
+  hartke: { zones: [['down']], speakers: pairs(130, [179, 445], 335, 122), plug: [-150, 416, -14], thin: { panel: 0.2, black: 0.12 } },
   bassman: { zones: [['rise']], speakers: pairs(128, [156, 402], 236, 122), lie: true },
 };
 /** 全体の3Dがあるアンプか */
 export const hasWhole = (kind) => Object.hasOwn(PLACE, kind);
 
 // 外側の材質 → 残す濃さ。ここに無い物（縁・金具・ノブ）はそのまま
-const THIN = { tolex: 0.2, cloth: 0.1, matte: 0.1, panel: 0.4, grey: 0.12, trim: 0.25, hole: 0, cone: 0, dome: 0, black: 0.35, brown: 0.35 };
+const THIN = { tolex: 0.2, cloth: 0.1, matte: 0.1, panel: 0.4, grey: 0.12, trim: 0.25, hole: 0, cone: 0, dome: 0, black: 0.35, brown: 0.35, paint: 0.14 };
 
 /** createInside に渡す物。zone(x, z) = 中身のその場所の入れ物、point = 中の点 → 外の点 */
 export function createWhole(kind, space) {
-  const { zones, speakers, plug, lie = false } = PLACE[kind], outside = createAmpPanel(kind), root = new THREE.Group(), k = 1000 / UNIT;
+  const { zones, speakers, plug, lie = false, thin: more } = PLACE[kind], outside = createAmpPanel(kind), root = new THREE.Group(), k = 1000 / UNIT;
   outside.object.scale.setScalar(k); root.add(outside.object);
   outside.object.traverse((o) => {
     if (!o.isMesh) return;
-    let own = o; while (own && !own.name.startsWith('knob:')) own = own.parent;
-    const thin = own ? undefined : THIN[o.material.name];
+    let own = o; while (own && !/^(knob|slider):/.test(own.name)) own = own.parent;
+    const thin = own ? undefined : more?.[o.material.name] ?? THIN[o.material.name];
     if (thin === undefined) return;
     if (!thin) { o.visible = false; return; }
     // ノブと同じ材質を使うことがあるので、分けて薄くする
@@ -74,7 +75,7 @@ export function createWhole(kind, space) {
     point: (p) => p.applyMatrix4(find(p.x, p.z).group.matrix),
     speakers: speakers.map(({ at, r, tilt }) => ({ at: new THREE.Vector3(...at).divideScalar(UNIT), r: r / UNIT, tilt })),
     centre: new THREE.Vector3(0, size.y / 2, size.z / 2), head: new THREE.Vector3(0, top.y, size.z / 2),
-    turn(knobs) { for (const [id, v] of Object.entries(knobs)) outside.knobs[id]?.turn(v); },
+    turn(knobs) { for (const [id, v] of Object.entries(knobs)) (outside.knobs[id] || outside.sliders[id])?.turn(v); },
     setMode: outside.setMode,
   };
 }

@@ -42,7 +42,7 @@ const STEPS = [
   { id: 'nut', name: 'ナット', adds: ['nut'] },
   { id: 'peg', name: 'ペグ', adds: ['peg'] },
   { id: 'join', name: 'ネック取り付け', adds: ['bolt'] },
-  { id: 'wiring', name: '電装', adds: ['pickup', 'pot', 'switch', 'jack', 'shaft', 'stem', 'coil', 'wire'] },
+  { id: 'wiring', name: '電装', adds: ['pickup', 'pscrew', 'pot', 'switch', 'jack', 'shaft', 'stem', 'coil', 'wire'] },
   { id: 'cover', name: 'ピックガード', adds: ['guard', 'screw', 'moat', 'lid'] },
   { id: 'mount', name: 'ピックガード取り付け', adds: ['screw', 'moat', 'lid'] }, // 電装を板に組む形だけ（order）
   { id: 'bridge', name: 'ブリッジ', adds: ['bridge'] },
@@ -78,12 +78,12 @@ const ORDERS = {
   set: ['body', 'bind', ...NECK_WORK, 'join', ...PAINTING, 'nut', 'peg', 'bridge', 'wiring', 'cover', 'knob', 'pin', 'finish', 'done'],
 };
 const MAKERS = { gibson: { gt: [2, 5, 6, 7, 8, 21, 22], ba: [] }, prs: { gt: [PRS], ba: [] }, rick: { gt: [16, 17, 18, 19], ba: [12, 13] }, acoustic: { gt: [FaceParts.ACOUSTIC], ba: [] } };
-const [PICKUP, KNOBS] = [['pickup', 'coil'], ['knob', 'tip']];
+const [PICKUP, KNOBS] = [['pickup', 'coil', 'pscrew'], ['knob', 'tip']];
 const BOLTED = { gt: BOLT_ON.gt, ba: [...BOLT_ON.ba, 6] }; // TRBX は板を使わず、4本のボルトで直に留める
 
 /** 項目を変えたときに付け直す部品。ここに無い項目は色や木目なので、吹き付けて変える */
 const PART_OF = {
-  Guard: ['guard', 'screw'], Rest: ['guard', 'screw'], Lid: ['lid'], PuF: ['pickup'], PuC: ['pickup'], PuR: ['pickup'], PuRing: ['pickup'], Fence: ['pickup'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
+  Guard: ['guard', 'screw'], Rest: ['guard', 'screw'], Lid: ['lid'], PuF: ['pickup', 'pscrew'], PuC: ['pickup', 'pscrew'], PuR: ['pickup', 'pscrew'], PuRing: ['pickup', 'pscrew'], Fence: ['pickup', 'pscrew'], Arm: ['bridge'], Bridge: ['bridge'], Pin: ['pin'], Plate: ['bolt'], String: ['string'],
   Bind: ['bind'], Nut: ['nut'], Peg: ['peg'], PegButton: ['peg'], Knob: ['knob', 'shaft', 'stem'], Knobs: ['knob', 'stem'], Tip: ['tip'], Wrap: ['string'],
 };
 
@@ -235,7 +235,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     }
     if (id === shutAt() && carry()) {
       const { show, cavity } = stateAt(order()[stepIndex('cover') - 1], false);
-      const names = loaded(id);
+      const names = loaded(id).filter((name) => boarded() !== 'pots' || !later.includes(name) || name !== 'pscrew'); // 胴に直に付くピックアップのネジは、後から締める
       group.push({ names, view: viewOf(id), show, cavity, load: 'rest' }, { names, view: viewOf(id), show, cavity, load: 'board', together: true });
       push(['screw'], viewOf(id), cavity, ['moat']); // 載せた板をネジで留める
       if (rear) push(['lid'], viewOf(id, true), cavity, ['moat']);
@@ -245,7 +245,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     } else if (id === 'wiring') {
       const cavity = [...held.cavity, 'hollow'];
       const boards = ['pot', 'switch', 'jack', 'shaft', 'stem', 'wire'];
-      push(['pickup', 'coil'], viewOf(id), cavity);
+      push(['pickup', 'coil', 'pscrew'], viewOf(id), cavity);
       push(boards, viewOf(id, rear), cavity);
     } else if (id === 'cover') {
       if (sim.groups.hasGuard()) push(['guard'], viewOf(id), held.cavity, ['moat']); // ピックアップの周りの溝は飛ばさない
@@ -281,7 +281,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const view = last.view;
       const plays = (list) => ({ list: list.map((effect) => ({ effect })), more: { sim, painted: Boolean(own.painted[pre()]), from: sim.parts(), home: view } });
       const leaving = plays(effectsOn.leave(from, { painted: own.painted[pre()], gloss: value('BodyFinish') <= 1 }));
-      const entering = plays(effectsOn.enter(id).filter(({ id: name }) => name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string')));
+      const entering = plays(effectsOn.enter(id).filter(({ id: name }) => (name !== 'tune' || !missing(sim.parts(), pre()).hide.includes('string'))
+        && !(name === 'pscrews' && id === 'mount' && boarded() === 'pickups'))); // 板に付くピックアップは、板の上で締めてある
       const phases = phasesOf(id, from);
       const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
