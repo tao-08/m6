@@ -36,7 +36,7 @@ export function takeOff(obj, pre, p) {
   stage(obj, { show: obj.children[0].geometry.userData.parts.names.filter((name) => !gone.includes(name)), cavity });
 }
 
-export const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, punch: 3.5, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, glass: 5 };
+export const ORDER = { body: 0, mark: 1, clear: 2, inside: 3, punch: 3.5, parts: 4, headMark: 4.1, headClear: 4.2, head: 4.3, see: 4.4, inHead: 4.5, glass: 5 };
 const marked = { stencilWrite: true, stencilRef: 1 };
 const mark = new THREE.MeshBasicMaterial({ ...marked, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
 const clear = new THREE.ShaderMaterial({
@@ -51,8 +51,11 @@ const woodsOf = (kind = 0) => (woods[kind] ??= {
   wood: innerWood(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), kind),
 });
 const punch = new THREE.MeshBasicMaterial({ stencilWrite: true, stencilRef: 2, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilZPass: THREE.ReplaceStencilOp });
-/** 抜けた穴の先。背景を透かす */
-const see = new THREE.MeshBasicMaterial({ ...marked, color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.FrontSide, stencilFunc: THREE.EqualStencilFunc });
+/** 抜けた穴の先。背景を透かす。あとから描く物（穴に差すペグ）が先に見えるように、奥行きは書かない */
+const see = new THREE.ShaderMaterial({
+  ...marked, depthWrite: false, blending: THREE.NoBlending, side: THREE.FrontSide, stencilFunc: THREE.EqualStencilFunc,
+  vertexShader: clear.vertexShader, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+});
 const glass = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 
 /** 部品の名前で切り分けた形。頂点は元の形と共有し、面だけを選ぶ。keep(名前)、gone = 出さない面の番号 */
@@ -194,16 +197,12 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   const movers = apart.flatMap((name) => (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name)).flatMap((geometry) => {
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
-    const mesh = add(geometry, ORDER.parts);
+    const mesh = add(geometry, name === 'peg' && cavity.includes('head') ? ORDER.inHead : ORDER.parts); // 穴に差すペグは、穴の中を通る所も見せる
     if (carried && name === 'guard') pierce(mesh, source.userData.carry);
     return moves ? [{ name, mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) }] : [];
   }));
   movers.push(...falling);
-  const head = cavity.includes('head') && source.userData.inside?.head;
-  if (head) {
-    const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
-    holder.add(own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, bare, ORDER.head), own(head.see, see, ORDER.see));
-  }
+  if (cavity.includes('head')) openHead(obj, movers.find(({ name }) => name === 'neck')?.mesh || group); // 飛んでくるネックと一緒に動かす
   if (whole && wanted.has('body')) { // ザグリが、飛んでくる胴より先に出ないようにする
     const body = new THREE.Group();
     body.add(...group.children);
@@ -214,6 +213,16 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   group.userData.bench = bench;
   obj.add(group);
   return movers;
+}
+
+/** ネックの穴を holder に足して見せる。返す関数を呼ぶと、ふさぐ */
+export function openHead(obj, holder) {
+  const source = obj.children[0];
+  const head = source.userData.inside?.head;
+  if (!head) return () => {};
+  const list = [own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, woodsOf(source.userData.solid).bare, ORDER.head), own(head.see, see, ORDER.see)];
+  holder.add(...list);
+  return () => holder.remove(...list);
 }
 
 /** 1つの名前の部品を、いちばん近い場所（at = [[x, y]…]）ごとに分ける。その場所に無ければ null */
