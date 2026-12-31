@@ -62,6 +62,8 @@ $tools = [
     ...(instrument_sound_open() ? [['instrument_play', 'play_circle', '楽器を弾く', 'ギターとベースを選んで、すぐに演奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
     // 実物のスネアの3Dを叩く（音は胴・ヘッド・響き線の計算 = assets/snare_voice.js）
     ...(instrument_sound_open() ? [['snare', 'album', 'スネアを叩く', 'スネアを選んで、叩く位置や強さによる音の違いを試せます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    // 実物のエフェクターの3D。外観・中・基板（音は出さない = pedal.php）
+    ...(instrument_sound_open() ? [['pedal', 'tune', 'エフェクターを見る', 'オーバードライブとブルースドライバーの外観と基板を見られます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
     // シミュレーターの画面で、木のボディから工程の順に作る（instrument_workshop.php。今は管理者だけ）
     ...(is_admin() ? [['instrument_workshop', 'handyman', '楽器工房', '木のボディに塗装やパーツを加えて、ギターやベースを作ります。', '管理者']] : []),
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
@@ -118,13 +120,13 @@ $tabs = ['data' => 'データ', 'useful' => '便利ツール', 'admin' => '運�
 $subTabs = ['battle' => '対戦', 'solo' => '一人用', 'instrument' => '楽器'];
 $subOf = ['daifugo' => 'battle', 'gakkiya' => 'battle', 'billiards' => 'battle', 'reversi' => 'battle', 'music_toon' => 'battle',
     'block' => 'solo', 'pinball' => 'solo', 'intro' => 'solo', 'mines' => 'solo', 'nanpure' => 'solo', 'crane' => 'solo', 'train' => 'solo', 'casino' => 'solo', 'face' => 'solo',
-    'instrument_sim' => 'instrument', 'instrument_gallery' => 'instrument', 'instrument_play' => 'instrument', 'snare' => 'instrument', 'instrument_workshop' => 'instrument', 'piano' => 'instrument', 'drum' => 'instrument', 'chord' => 'instrument'];
+    'instrument_sim' => 'instrument', 'instrument_gallery' => 'instrument', 'instrument_play' => 'instrument', 'snare' => 'instrument', 'pedal' => 'instrument', 'instrument_workshop' => 'instrument', 'piano' => 'instrument', 'drum' => 'instrument', 'chord' => 'instrument'];
 $tabOf = [
     'songs' => 'data', 'venue_list' => 'data', 'studio_list' => 'data', 'eat' => 'data', 'special' => 'data',
     'tt_builder' => 'admin', 'studio' => 'admin', 'sheet_templates' => 'admin', 'band_survey' => 'admin', 'setlist_jobs' => 'admin',
     'daifugo' => 'game', 'gakkiya' => 'game', 'billiards' => 'game', 'reversi' => 'game', 'music_toon' => 'game',
     'block' => 'game', 'pinball' => 'game', 'intro' => 'game', 'mines' => 'game', 'nanpure' => 'game', 'crane' => 'game', 'train' => 'game', 'casino' => 'game', 'face' => 'game',
-    'instrument_sim' => 'game', 'instrument_gallery' => 'game', 'instrument_play' => 'game', 'snare' => 'game', 'instrument_workshop' => 'game', 'piano' => 'game', 'drum' => 'game', 'chord' => 'game',
+    'instrument_sim' => 'game', 'instrument_gallery' => 'game', 'instrument_play' => 'game', 'snare' => 'game', 'pedal' => 'game', 'instrument_workshop' => 'game', 'piano' => 'game', 'drum' => 'game', 'chord' => 'game',
 ];
 $grouped = array_fill_keys(array_keys($tabs), []);
 foreach ($tools as $t) {
