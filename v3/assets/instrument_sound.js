@@ -128,7 +128,7 @@ const JAZZMASTER = 3, PRS = 9, MUSTANG = 14, PACIFICA = 15, TONE_SWITCH = [23, 2
  */
 const splitting = (shape) => (shape === PACIFICA ? { keep: 0, joined: true } : shape === PRS ? { keep: 1, leak: 2200 } : null);
 function switchesOf(p, bass, shape, pickups) {
-  if (bass) return shape === RICK_4003 && pickups.length > 1 ? [{ id: 'held', label: 'リアの低音カット', names: ['リアの低音カット オフ', 'リアの低音カット オン'], rest: 0, at: ['pull', 2], ends: [0, 1] }] : [];
+  if (bass) return shape === RICK_4003 && pickups.length > 1 ? [{ id: 'held', label: 'リアベースカット', names: ['リアベースカット オフ', 'リアベースカット オン'], rest: 0, at: ['pull', 2], ends: [0, 1] }] : [];
   const coil = (i, at, name = ['フロント', 'センター', 'リア'][pickups[i].slot]) => ({ id: `split${i}`, label: `${name}のコイル`, names: [`${name} ハムバッカー`, `${name} シングル`], rest: 0, at, ends: [1, -1] });
   const twin = (i) => PICKUPS[pickups[i].kind].coils.length > 1;
   if (shape === PRS) return pickups.flatMap((_, i) => (pickups.length === 2 && twin(i) ? [coil(i, ['mini', 1 - i])] : []));
@@ -140,7 +140,7 @@ function switchesOf(p, bass, shape, pickups) {
   const guard = p.gtGuard;
   if (shape === JAZZMASTER && guard !== 4 && guard !== 0) return [
     { id: 'rhythm', label: '回路', names: ['リード', 'リズム'], rest: 0, at: ['preset', 0], ends: [1, -1] },
-    ...(guard === JAGUAR ? [{ id: 'cut', label: '低音カット', names: ['低音カット オフ', '低音カット オン'], rest: 0, at: ['preset', 3], ends: [1, -1] }] : []),
+    ...(guard === JAGUAR ? [{ id: 'cut', label: 'ベースカット', names: ['ベースカット オフ', 'ベースカット オン'], rest: 0, at: ['preset', 3], ends: [1, -1] }] : []),
   ];
   return [];
 }

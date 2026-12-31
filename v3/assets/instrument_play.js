@@ -22,7 +22,7 @@ const CREW = Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
 // コード。低い弦からのフレット。null は弾かない
 const CHORDS = { C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], G: [3, 2, 0, 0, 0, 3], Am: [null, 0, 2, 2, 1, 0], Em: [0, 2, 2, 0, 0, 0] };
 const MODES = { clean: 'クリーン', crunch: 'クランチ', lead1: 'リード1', lead2: 'リード2' };
-const KNOBS = { gain: 'ゲイン', bass: '低音', mid: '中音', treble: '高音', master: '音量', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', reverb: 'リバーブ', speed: '揺れの速さ', depth: '揺れの深さ', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
+const KNOBS = { gain: 'ゲイン', bass: 'ベース', mid: 'ミドル', treble: 'トレブル', master: 'ボリューム', presence: 'プレゼンス', cut: 'カット', fac: 'F.A.C.', drive: 'H.F. ドライブ', solid: 'SOLID', comp: 'コンプ', reverb: 'リバーブ', speed: 'スピード', depth: 'デプス', ...Object.fromEntries(['30Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '3kHz', '5kHz', '8kHz'].map((name, i) => [`eq${i + 1}`, name])) };
 const SWITCHES = { bright: 'ブライト', sway: '揺れ' }; // 段で切り替わるもの（AMPS の switches）
 const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラート', TREM: 'トレモロ', CHORUS: 'コーラス' }; // 印字 → 名前。無いものは印字のまま
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
@@ -53,13 +53,13 @@ export const el = (tag, attrs = {}, ...children) => {
 /** つまみの名前。鳴り方が変わらないつまみは null */
 function labelOf(sound, name, on) {
   if (name[0] === 'R') return name === 'RV' ? 'ボリューム' : 'トーン'; // ジャズマスターの、上の角の回路
-  if (sound.eq) return { V: 'ボリューム', B: '低音', F: 'バランス', M: '中音', T: on ? '高音' : 'トーン' }[name];
+  if (sound.eq) return { V: 'ボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'トーン' }[name];
   const own = sound.knobs.includes('V0'), [kind, n] = name;
   if (kind === 'B' || kind === 'M') return null; // スティングレイ。回路の値がわからない
   if (kind === 'F') return 'ブレンド';
   const text = kind === 'V' ? 'ボリューム' : 'トーン';
   if (n === undefined) return own && kind === 'V' ? 'マスターボリューム' : text;
-  return `${n === '0' ? 'フロント' : own ? 'リア' : 'センターとリア'}の${text}`;
+  return `${n === '0' ? 'フロント' : own ? 'リア' : 'センター・リア'}${text}`;
 }
 /** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、touchable() = 3D の弦に触れて弾けるか（省くと、弾く欄が開いている間）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
 export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing, touchable = null }) {
@@ -515,7 +515,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   /** エフェクターの選択と、オン・オフとつまみ */
   function pedalPanel() {
     const dials = el('div', { class: 'isim-dials' }), ways = el('div'), ranges = {};
-    const names = () => ({ level: '音量', tone: 'トーン', drive: pedal.kind === 'bd2' ? 'ゲイン' : 'ドライブ' });
+    const names = () => ({ level: 'ボリューム', tone: 'トーン', drive: pedal.kind === 'bd2' ? 'ゲイン' : 'ドライブ' });
     const show = () => { if (pedal.kind) room.pedal({ ...pedal, names: names() }, { stomp: () => flip(!pedal.on), turn: (name, value) => { set(name, value); ranges[name].value = value; } }); else room.pedal(null); };
     const set = (name, value) => { pedal.knobs[name] = value; tellPedal(); show(); };
     const flip = (next) => { pedal.on = next; tellPedal(); fill(); };
