@@ -88,7 +88,9 @@ const casinoSlot = (() => {
       if (!Context) return;
       audio = new Context();
       const comp = audio.createDynamicsCompressor();
-      comp.connect(audio.destination);
+      const boost = audio.createGain();
+      boost.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      comp.connect(boost).connect(audio.destination);
       out = audio.createGain();
       out.gain.value = VOLUME;
       out.connect(comp);

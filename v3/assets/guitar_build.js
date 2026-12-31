@@ -23,7 +23,7 @@ import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_B
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
-import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH } from './guitar_shapes.js';
+import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { lidLook } from './guitar_springs.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
@@ -417,21 +417,24 @@ function stringed(p, bass, detail = 1) {
     const seen = `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.3).getHexString()}`; // デフォルメの透明アクリル。胴の色を淡くする
     // 曲線の形の大・小は絵の曲線のまま使う。ほかは点を胴の内側へ寄せる
     const curve = body.curves && (body.curves.guard || (guard === 2 ? body.curves.guardLarge : guard === 1 ? body.curves.guardSmall : null));
-    const shape = curve ? curveShape(curve, body.curves.scale) : outline(guardPoints(body, guard), false);
+    const round = Boolean(curve) && detail > 2 && p.real; // 大きく映すリアルの板の縁は、胴と同じく曲がりに合わせて割る
+    const cut = (d) => (round ? smoothOutline(curveShape(d, body.curves.scale)) : curveShape(d, body.curves.scale));
+    const split = (n) => (round ? SMOOTH : n);
+    const shape = curve ? cut(curve) : outline(guardPoints(body, guard), false);
     const fine = body.curves?.guard && !body.curves.guardFine ? [2, 5] : guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
     // 重ねた板の縁。リアルは斜めに削って下の層を見せる。絵の付く板と、ES-335 のべっ甲は平ら
     const glued = !bass && GLUED_GUARDS.includes(p.gtShape);
     const plies = p.real && !(glued && guardIdx === TORTOISE) && !body.curves?.art && !body.curves?.guardPly ? pliesOf(pre, p[`${pre}Shape`], guard, guardIdx) : null;
     const beveled = plies !== null;
-    const line = beveled ? simplify(shape.getPoints(detail > 1 ? 16 : 5).map((v) => [v.x, v.y]), 0.0002) : null; // 滑らかにした分の点を、まっすぐな所で減らす
+    const line = beveled ? simplify(shape.getPoints(split(detail > 1 ? 16 : 5)).map((v) => [v.x, v.y]), 0.0002) : null; // 滑らかにした分の点を、まっすぐな所で減らす
     const plexi = detail > 2 && p.real && !bass && GRETSCHES.includes(p.gtShape) && (guardIdx < 12 || guardIdx === GOLD_GUARD || guardPaint === metal); // 1色の板は、透明アクリルの裏に塗った色
-    if (plexi) plexiGuard(b, shape, { from: front - 0.0005, top: front + 0.0105 - GUARD_DROP, paint: guardPaint, segments: fine[1] });
+    if (plexi) plexiGuard(b, shape, { from: front - 0.0005, top: front + 0.0105 - GUARD_DROP, paint: guardPaint, segments: split(fine[1]) });
     else if (!beveled) {
-      const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: fine[detail > 1 ? 1 : 0] }).translate(0, 0, front - 0.0015);
+      const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: split(fine[detail > 1 ? 1 : 0]) }).translate(0, 0, front - 0.0015);
       b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
     }
     // 模様と縁の線は、板の面から少し浮かせる（離れて見てもちらつかないように）
-    const rimline = () => shape.getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]);
+    const rimline = () => shape.getPoints(split(detail > 1 ? 12 : 6)).map((v) => [v.x, v.y]);
     guardArea = rimline();
     // 大きなピックガードのべっ甲は、面の数を抑えるため材質で描く
     const pattern = plain ? null : { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, [AURORA]: aurora, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
@@ -439,7 +442,7 @@ function stringed(p, bass, detail = 1) {
     const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015);
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
-      topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(detail > 1 ? 10 : 5).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
+      topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(split(detail > 1 ? 10 : 5)).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
     } else if (beveled) {
       const high = [PEARL, AURORA].includes(guardIdx) ? 0.0114 : 0.0105; // 板の上の部品が載る高さ
       const face = bevel(high, { hex: guardPaint, finish: guardSkin });
@@ -449,7 +452,7 @@ function stringed(p, bass, detail = 1) {
     const sameGuard = !pattern && (guardIdx < 16 || guardIdx === GOLD_GUARD) && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!bursts && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
     if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
-    if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, curveShape(d, body.curves.scale).getPoints(detail > 1 ? 12 : 6).map((v) => [v.x, v.y]), front + 0.0112, -1);
+    if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, cut(d).getPoints(split(detail > 1 ? 12 : 6)).map((v) => [v.x, v.y]), front + 0.0112, -1);
     if (guardIdx === TORTOISE && !beveled) flatPlies(b, rimline(), front + 0.0118, glued ? GLUED_PLIES : GUARD_PLIES, 0.0001);
     if (guardIdx === CLEAR_GUARD) b.add(band(rimline(), 0.0016, front + 0.0118), '#f7fbfd', { finish: 'plastic' }); // 光る縁
     if (!beveled && (guardIdx === PEARL || guardIdx === AURORA)) { // 縁の細い白と黒

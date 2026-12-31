@@ -14,7 +14,9 @@ export function createSound() {
       const comp = ctx.createDynamicsCompressor();
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.9;
-      master.connect(comp).connect(ctx.destination);
+      const boost = ctx.createGain();
+      boost.gain.value = 2; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+      master.connect(comp).connect(boost).connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

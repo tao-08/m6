@@ -8,7 +8,9 @@ function build(ctx) {
   master.gain.value = .8;
   comp.threshold.value = -14;
   comp.ratio.value = 6;
-  master.connect(comp).connect(ctx.destination);
+  const boost = ctx.createGain();
+  boost.gain.value = 3.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  master.connect(comp).connect(boost).connect(ctx.destination);
   const hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate / 4), ctx.sampleRate);
   const data = hiss.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;

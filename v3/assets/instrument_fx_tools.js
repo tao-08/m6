@@ -111,6 +111,7 @@ export const dissolve = ({ over: ctx, before }) => ({
 export function noises(audio) {
   if (!audio) return { hiss() {}, ping() {}, stop() {} };
   const out = audio.createGain();
+  out.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
   out.connect(audio.destination);
   const buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
   const data = buffer.getChannelData(0);

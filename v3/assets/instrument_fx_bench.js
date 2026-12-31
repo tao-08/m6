@@ -271,7 +271,9 @@ export function sounds(fx) {
   const context = fx.audio();
   if (!context) return { tap() {}, rub() {}, sizzle() {}, pluck() {}, stop() {} };
   const out = context.createGain();
-  out.connect(context.createDynamicsCompressor()).connect(context.destination); // 6本が重なっても割れない
+  const boost = context.createGain();
+  boost.gain.value = 2.5; // 画面ごとに全部の音を同じ倍率で上げる（音どうしの差は変えない）
+  out.connect(context.createDynamicsCompressor()).connect(boost).connect(context.destination); // 6本が重なっても割れない
   let noise = null;
   const hiss = () => {
     if (!noise) {
