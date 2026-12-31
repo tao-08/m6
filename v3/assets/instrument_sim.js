@@ -523,9 +523,9 @@ function optionThumb(key, val, focus, looks = null) {
 /** 楽器の一部を写す。turn = 正面から横へ回す角度（0 は正面、π で真裏） */
 async function closeup(kind, p, [spot, width, at = 0, turn = 0], metals = null) {
   if (!renderer) return null;
-  // frontOnly = 胴の裏を粗くする。ペグは裏から写すが、写るのはヘッドだけ
+  // frontOnly = 胴の裏を粗くする。farBody = 胴を丸ごと粗くする。ペグは裏から写すが、ナットと同じく写るのはヘッドだけ
   // 細かさは写す所で変える（ブリッジの部品は 3 でないと描かれない。全身と指板は粗くてよく、速い）
-  const make = (more) => buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 || spot === 'peg', ...more }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
+  const make = (more) => buildInstrument(kind, { ...p, real: true, screws: true, frontOnly: Math.abs(turn) < Math.PI / 2 || spot === 'peg', farBody: spot === 'nut' || spot === 'peg', ...more }, { bridge: 3, knob: 3, peg: 3, pin: 3, nut: 3, plate: 3, pickups: 2, edge: 2, head: 2 }[spot] || 1);
   let obj = make(metals ? { metalSlots: SLOT_METALS } : null);
   if (metals && slotsBroken()) { // 色で形や質感が変わる部品があるときは、今の色だけを作り直す
     Items.disposeItem(obj);
