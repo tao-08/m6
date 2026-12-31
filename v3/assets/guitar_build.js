@@ -2051,7 +2051,8 @@ function armOf(position, b, lines, posts, oneSide) {
   const near = (a, c) => a[1] - c[1], inLine = posts && (oneSide || [...posts].sort(near).every(([x], i, list) => !i || x > list[i - 1][0])); // 片側に並ぶヘッド
   const order = posts && (inLine ? [...posts].sort(near) : [...posts.filter(([x]) => x < 0).sort(near), ...posts.filter(([x]) => x >= 0).sort(near).reverse()]); // 低い弦から
   const [px, py, pz = hinge.z] = hinge.pin;
-  return { ...hinge, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: moves.map(({ role, from, to, low, nut }) => ({ role, from, to, low, nut })), strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
+  const tails = hinge.anchor ? lines.map(({ from, to, low }) => ({ role: 'line', from, to, low: [low[0], ...hinge.anchor], nut: low })) : []; // 弦留めだけが動く形の、駒から弦留めまでの弦
+  return { ...hinge, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: [...moves.map(({ role, from, to, low, nut }) => ({ role, from, to, low, nut })), ...tails], strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (
