@@ -43,7 +43,7 @@ export const PARTS = {
   wires: {
     steel16: { name: 'スチール 16本', strands: 16, plate: 'steel', wire: 'steel' },
     steel18: { name: 'スチール 18本', strands: 18, plate: 'steel', wire: 'steel' },
-    steel24: { name: 'スチール 24本', strands: 24, plate: 'copper', wire: 'steel' },
+    steel24: { name: 'スチール 24本', strands: 24, plate: 'steel', wire: 'steel' },
     steel42: { name: 'スチール 42本', strands: 42, plate: 'steel', wire: 'steel' },
     bronze20: { name: 'ブロンズ 20本', strands: 20, plate: 'brass', wire: 'bronze' },
   },
