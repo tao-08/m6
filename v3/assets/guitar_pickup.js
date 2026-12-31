@@ -1,6 +1,6 @@
 /* 楽器の3D: ピックアップ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { FaceParts, darker, PI, box, V } from './face_shapes.js';
+import { FaceParts, darker, PI, box, V, real, forColor, mixColor } from './face_shapes.js';
 import { roundPlate, circle, coverPlate, smoothNormals, smooth, smoothExtrude } from './guitar_geometry.js';
 import { OIL, DARK, METAL } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
@@ -69,7 +69,7 @@ export const pickupBase = (p, metal) => (p.gtPuRing === 4 ? metal : PICKUP_BASE_
 /** フィルタートロンの台座の色。false は台座なし、null は標準 */
 const CLEAR_BASES = [12]; // 枠が透明なアクリルの gtShape（ユーザーの実物の写真）
 const BRIGHT_BASES = [23, 24]; // 台座が、裏を金具の色に塗った明るいアクリルの gtShape
-export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal) || (CLEAR_BASES.includes(p.gtShape) ? 'clear' : null) || (BRIGHT_BASES.includes(p.gtShape) ? FaceParts.mix(metal, '#ffffff', 0.06) : null)); // 金具と同じ色にすると、金属の質感になる
+export const tronBase = (p, metal) => (p.gtPuRing === PICKUP_BASE_NONE ? false : pickupBase(p, metal) || (CLEAR_BASES.includes(p.gtShape) ? 'clear' : null) || (BRIGHT_BASES.includes(p.gtShape) ? mixColor(metal, '#ffffff', 0.06) : null)); // 金具と同じ色にすると、金属の質感になる
 /** 曲線の絵の四角 [左, 上, 幅, 高さ, …] の並び（ネック側から）。2つの形はセンターが null */
 export function pickupSlots(list, top) {
   const sorted = [...list].sort((a, b) => top(a) - top(b));
@@ -360,7 +360,7 @@ export function pickupRing(b, x, y, w, h, z, hex, screws, metal, hole = null) {
   else b.add(roundPlate(w, h, 0.0045, 0.008, x, y, z), hex);
   if (!screws) return;
   const top = z + 0.0083;
-  const tone = fastener(b, darker(metal, hex === metal ? 0.45 : 0.18)); // 金属の板の上では、ネジを濃くして見分ける
+  const tone = fastener(b, forColor(metal, (m, i) => darker(m, real(hex, i) === m ? 0.45 : 0.18))); // 金属の板の上では、ネジを濃くして見分ける
   mountScrew(b, () => {
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) slotScrew(b, x + sx * (w / 2 - 0.0038), y + sy * (h / 2 - 0.0038), top, 0.0016, tone, sx * sy * 0.8);
@@ -385,8 +385,8 @@ export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0) { // f
     const [a, c, r, soft] = [w / 2 - 0.0045, h / 2 - 0.0045, 0.0045, 0.002];
     const shape = new THREE.Shape().absarc(a, c, r, 0, PI / 2).absarc(-a, c, r, PI / 2, PI).absarc(-a, -c, r, PI, PI * 1.5).absarc(a, -c, r, PI * 1.5, PI * 2).closePath();
     const body = smoothNormals(new THREE.ExtrudeGeometry(shape, { depth: 0.0099 + foot - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: 5, curveSegments: 7 }).translate(x, y, z - foot + soft), true);
-    const [side2, face] = [new THREE.Color(darker(hex, 0.18)), new THREE.Color(hex)];
-    b.add(body, hex, { tint: (at) => side2.clone().lerp(face, smooth((at.z - (top + 0.0014 - soft)) / soft)) });
+    const side2 = darker(hex, 0.18);
+    b.add(body, hex, { tint: (at) => new THREE.Color(real(side2)).lerp(new THREE.Color(real(hex)), smooth((at.z - (top + 0.0014 - soft)) / soft)) });
   } else {
     b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), darker(hex, 0.18));
     b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
@@ -463,8 +463,8 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
     const shape = rect(wide, tall, r);
     if (open) shape.holes.push(slot(0));
     const round = smoothNormals(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - soft * 2, bevelEnabled: true, bevelSize: soft, bevelOffset: -soft, bevelThickness: soft, bevelSegments: fine ? 3 : 1, curveSegments: fine ? 5 : 3 }).translate(x, y, z0 + soft));
-    const [dark, light] = [new THREE.Color(darker(color, 0.45)), new THREE.Color(color)];
-    b.add(round, color, { ...extra, tint: (at) => dark.clone().lerp(light, smooth((at.z - (z1 - soft)) / soft)) });
+    const dark = darker(color, 0.45);
+    b.add(round, color, { ...extra, tint: (at) => new THREE.Color(real(dark)).lerp(new THREE.Color(real(color)), smooth((at.z - (z1 - soft)) / soft)) });
     const top = rect(wide - soft * 2, tall - soft * 2, r - soft);
     if (open) top.holes.push(slot(soft));
     b.add(new THREE.ShapeGeometry(top, fine ? 5 : 3).translate(x, y, z1 + 0.00005), color, extra);
@@ -505,10 +505,10 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
     const shoulder = Math.min(0.0042, h * 0.182 - rim - 0.0003); // 溝の縁にかからない大きさ
     const at = (path, z) => { const pts = path.getPoints(6); if (pts[0].distanceTo(pts.at(-1)) < 1e-7) pts.pop(); return pts.map((p) => [p.x, p.y, z]); };
     const inset = (i, z) => at(rect(w - i * 2, h - i * 2, 0.008 - i), z);
-    const side = new THREE.Color(darker(hex, 0.18));
+    const side = darker(hex, 0.18);
     const rings = [inset(0, front + 0.008)];
     for (let k = 0; k <= 8; k++) { const a = k / 8 * PI / 2; rings.push(inset(shoulder * (1 - Math.cos(a)), top - shoulder + shoulder * Math.sin(a))); }
-    loft(rings, hex, { ...finish, tint: (p) => side.clone().lerp(new THREE.Color(hex), smooth((p.z - (top - shoulder)) / shoulder)) });
+    loft(rings, hex, { ...finish, tint: (p) => new THREE.Color(real(side)).lerp(new THREE.Color(real(hex)), smooth((p.z - (top - shoulder)) / shoulder)) });
     const face = rect(w - shoulder * 2, h - shoulder * 2, 0.008 - shoulder);
     face.holes.push(slot(rim));
     b.add(new THREE.ShapeGeometry(face, 6).translate(x, y, top), hex, finish);

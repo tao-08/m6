@@ -1,6 +1,6 @@
 /* 楽器の3D: スイッチ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { V, darker, PI } from './face_shapes.js';
+import { V, darker, PI, sameColor } from './face_shapes.js';
 import { flatMesh, roundPlate } from './guitar_geometry.js';
 import { METALS } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
@@ -44,7 +44,7 @@ function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 
     /** ナットの内側のくぼみ。底に、棒の根元の玉が見える */
     bowl(rim, mouth, high, ball, hex = metal) {
       this.turned([[[rim, high], [mouth, high]], [[mouth, high], [mouth - 0.6, high - 0.7]]], { hex });
-      this.turned([[[mouth - 0.6, high - 0.7], [mouth - 1.1, 0.5]], [[mouth - 1.1, 0.5], [0, 0.5]]], { hex: hex === metal ? this.dark : hex }); // 陰になる壁と底
+      this.turned([[[mouth - 0.6, high - 0.7], [mouth - 1.1, 0.5]], [[mouth - 1.1, 0.5], [0, 0.5]]], { hex: sameColor(hex, metal) ? this.dark : hex }); // 陰になる壁と底
       const n = detail > 2 ? 6 : 3;
       this.turned([Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * PI / 2) * ball, 0.5 + Math.sin(i / n * PI / 2) * ball])]);
     },

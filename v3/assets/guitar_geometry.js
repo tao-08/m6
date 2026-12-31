@@ -183,12 +183,44 @@ export function flatFace(outer, holes, z) {
   g.computeVertexNormals();
   return g;
 }
+/*
+ * 胴の表の計算は作る時間の大きな部分なので、金具の色だけ違う組み立てでは使い回す。
+ * 同じ中身の面は1つだけ持つ（部品を変えても胴の表はほとんど同じ）。点の数が FACE_LIMIT を超えたら全部捨てる
+ */
+const FACE_LIMIT = 1.5e6; // 1点36バイトで約54MB
+const faceSets = new Map(); // 指定 → 面の並び
+const facePool = new Map(); // 中身の目印 → 面
+let facePoints = 0;
+const FACE_KEYS = ['position', 'normal', 'colors'];
+const bits = (a) => new Uint32Array(a.buffer);
+function shared(face) {
+  let hash = face.position.length;
+  for (const k of FACE_KEYS) {
+    const a = bits(face[k]);
+    for (let i = 0; i < a.length; i++) hash = Math.imul(hash ^ a[i], 0x01000193);
+  }
+  const old = facePool.get(hash);
+  if (old && FACE_KEYS.every((k) => { const a = bits(old[k]), b = bits(face[k]); return a.length === b.length && a.every((v, i) => v === b[i]); })) return old;
+  facePool.set(hash, face);
+  facePoints += face.position.length / 3;
+  return face;
+}
+/** sign = 金具の色のほかの指定すべて。topFace を呼ぶ順が同じなので、next と keep で順に出し入れする */
+export function faceMemo(sign) {
+  if (facePoints > FACE_LIMIT) { faceSets.clear(); facePool.clear(); facePoints = 0; }
+  const set = faceSets.get(sign) || [];
+  faceSets.set(sign, set);
+  let at = -1;
+  return { next: () => set[++at] || null, keep: (face) => { set[at] = shared(face); } };
+}
 /** 胴の表。height(x, y) = 高さ、color(x, y) = 色、finish = 質感 */
 export function topFace(b, poly, size, height, color, finish = 'body', coarse = null, holes = [], calm = 0) {
   // calm = 縁からこの幅の光り方は、その内側の傾きに合わせる。縁の外の高さを混ぜると、縁に沿って映り込みがギザギザになる
   // holes = 面にあける穴の輪郭
   // coarse = [一辺, 細かくする所か] を渡すと、ほかの所は一辺まで粗くする（色が場所で変わらない面に使う）
   // size = [横, 縦] を渡すと、縦横で網目の細かさを変える（横じまは縦だけ細かくする）
+  const kept = b.faces?.next();
+  if (kept) return addFace(b, kept, finish);
   const [sx, sy] = Array.isArray(size) ? size : [size, size];
   const k = sx / sy;
   const corners = mesh2d(poly.map(([x, y]) => [x, y * k]), sx, coarse, holes.map((hole) => hole.map(([x, y]) => [x, y * k]))).map(([x, y]) => [x, y / k]);
@@ -216,10 +248,17 @@ export function topFace(b, poly, size, height, color, finish = 'body', coarse = 
     v.n.toArray(normal, i * 3);
     colors.push(v.c);
   });
+  const face = { position, normal, colors: new Float32Array(colors.length * 3) };
+  colors.forEach((c, i) => c.toArray(face.colors, i * 3));
+  b.faces?.keep(face);
+  addFace(b, face, finish);
+}
+function addFace(b, { position, normal, colors }, finish) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  b.add(g, '#ffffff', { vertex: (i) => colors[i], finish });
+  const c = new THREE.Color();
+  b.add(g, '#ffffff', { vertex: (i) => c.fromArray(colors, i * 3), finish });
 }
 /** 胴の表の網目は、下の胴の面より少し浮く。横から向こうが透けないように、輪郭に沿って base の高さまでの壁を立てる */
 export function skirt(b, poly, base, height, color, finish = 'body') {

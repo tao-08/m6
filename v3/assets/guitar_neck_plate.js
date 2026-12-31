@@ -1,6 +1,6 @@
 /* 楽器の3D: ネックを胴に留める板。標準の板は guitar_back.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { PI, V, box, darker } from './face_shapes.js';
+import { PI, V, box, darker, forColor } from './face_shapes.js';
 import { flatMesh } from './guitar_geometry.js';
 import { METALS } from './guitar_paint.js';
 import { fastener, heldScrew } from './guitar_screws.js';
@@ -88,7 +88,7 @@ export function chosenPlate(b, pick, { end, half, back, metal, bass, lefty }) {
         (n ? island : plate).holes.push(new THREE.Path(out));
         if (n) put(layer(island, base, DEEP), metal);
         island = new THREE.Shape(into);
-        for (const [edge, silver, dark] of [[out, '#4b4d55', 0.62], [into, '#7d808a', 0.4]]) b.add(slope(edge, middle, deep).translate(0, y, back - DEEP), metal === METALS[2] ? '#a9aab2' : metal === METALS[0] ? silver : darker(metal, dark), { finish: 'metal' }); // 溝の両側の斜面。黒い板では地金が出る
+        for (const [edge, silver, dark] of [[out, '#4b4d55', 0.62], [into, '#7d808a', 0.4]]) b.add(slope(edge, middle, deep).translate(0, y, back - DEEP), forColor(metal, (m) => (m === METALS[2] ? '#a9aab2' : m === METALS[0] ? silver : darker(m, dark))), { finish: 'metal' }); // 溝の両側の斜面。黒い板では地金が出る
       });
       put(layer(plate, base, DEEP), metal);
       put(layer(island, base, DEEP), metal);
