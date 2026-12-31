@@ -1,5 +1,5 @@
 /* =====================================================================
- *  assets/instrument_play.js — 楽器の音を鳴らす所（楽器シミュレーターの「サウンド」と、ギャラリーの「演奏する」）
+ *  assets/instrument_play.js — 楽器の音を鳴らす所（楽器シミュレーターのプレイと、ギャラリーの「演奏する」）
  * =====================================================================
  *  楽器 → 数字は instrument_sound.js、数字 → 波形は instrument_voice.js（Worker）。ここは再生と、押す所だけを持つ。
  *  鳴らす道具（AudioContext）は、最初に押したときに作る。計算した音は、楽器か設定が変わるまで使い回す。
@@ -566,8 +566,6 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     fill();
     return el('div', { class: 'isim-amp' }, pick, ways, dials);
   }
-  /** 「サウンド」のタブの、弾く欄 */
-  function groups() { room = null; view = el('div', { class: 'isim-tone' }, ...build()); warm(); return [view]; }
   /**
    * 演奏の画面（instrument_room.js）の欄。コードの列と、ギター・アンプの操作の欄に分ける。hooks:
    *  pick(弾く物, 厚さ)、amp(アンプ, つまみ, 回したとき) → 3Dで回せるつまみの名前、set(つまみ)、chosen() アンプを替えたとき、photo(アンプ) → 画像の URL、neck(指板) 指板に実物の画像を敷く
@@ -615,5 +613,5 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
 
   /** つまみの名前。選んだ差し込み口で効かないつまみは無し */
   const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) ?? SWITCHES[id] : undefined);
-  return { set, warm, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, rollers, turn, switches, flick, flickUsed, flickMode, flickSet, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
+  return { set, warm, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, rollers, turn, switches, flick, flickUsed, flickMode, flickSet, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
 }

@@ -198,7 +198,6 @@
   .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
   .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
   .is-mini.is-folded canvas { visibility: hidden; }
-  .isim:has(.isim-board) .isim-stage.is-mini { visibility: hidden; } /* 指板を弾く手の下に小窓が重なるので、サウンドでは出さない */
   .isim-stage.is-mini.is-folded .isim-stage__fold { inset: 0; width: 100%; height: 100%; border: 0; }
 }
 
@@ -238,9 +237,9 @@
 .isim-hint--edit { margin: 0; }
 .isim-hint--edit::after { left: 74px; }
 
-/* サウンド */
+/* 音（演奏の画面の欄） */
 .isim-stage__tools .icon-btn[hidden], .isim-stage__looks .icon-btn[hidden], .isim-actions .icon-btn[hidden] { display: none; }
-.isim-tone, .isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .isim-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--r-sm); overflow: hidden; }
 .isim-board__cell { min-width: 0; height: 34px; padding: 0; border: 0; border-right: 2px solid #b9bcc4; border-radius: 0; cursor: pointer; background: linear-gradient(#d8d9dd, #8d9098) center / 100% var(--gauge) no-repeat #4a3026; }
 .isim-board__cell[data-fret="0"] { border-right: 5px solid #efe7d2; background-color: var(--surface-2); background-image: linear-gradient(#a5a8b0, #747780); }
@@ -280,7 +279,6 @@
 .isim-front canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 /* 3D で回せるつまみのスライダー。キーで選んだときだけ見える */
 .isim-slide.is-solid:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.isim-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .isim-variant:disabled { opacity: .4; cursor: default; }
 .isim .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
 
