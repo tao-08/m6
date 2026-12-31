@@ -209,7 +209,7 @@ export function boardEnd({ half, foot, sag, corner, fine }) {
 }
 /**
  * 指板。上の縁を roll の半径で丸める。end = boardEnd の輪郭、[half, top] = ナットの側の幅の半分と高さ、z0〜z1 = 厚み
- * [縁（側面から inset だけ内側まで）, その内側の上の面] を返す。inset は縁の飾りの幅
+ * [縁（側面から inset だけ内側まで）, その内側の上の面, ナットの側の端の面] を返す。inset は縁の飾りの幅
  */
 export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine }) {
   const line = [[-half, top, -1, 0], ...end, [half, top, 1, 0]];
@@ -230,7 +230,9 @@ export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine })
   const rim = new THREE.BufferGeometry();
   rim.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   rim.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v) => new THREE.Vector2(...at(v, [inset, 0]))))).translate(0, 0, z1)];
+  const edge = rings.map(([d, z]) => [half - d, z]);
+  const tip = new THREE.ShapeGeometry(new THREE.Shape([...edge, ...edge.map(([x, z]) => [-x, z]).reverse()].map(([x, z]) => new THREE.Vector2(-x, z)))).rotateX(PI / 2).rotateZ(PI).translate(0, top, 0);
+  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v) => new THREE.Vector2(...at(v, [inset, 0]))))).translate(0, 0, z1), tip];
 }
 /** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
 export function fretWire(wide, detail) {

@@ -5,7 +5,7 @@ import { DARK } from './guitar_paint.js';
 import { BOARD_DEEP } from './guitar_rules.js';
 import { bridgeTools } from './guitar_screws.js';
 
-const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
+export const NUT_PAST = 0.0003; // ナットが指板の端より先へ出る長さ。端の面と同じ位置だと、角度によってちらつく
 /** 弦の溝を切ったナット。lows = 弦ごとの下の面（溝の底）、xs・gauges = 弦の位置と太さ。溝の深さは弦の太さの半分ほど。指板の下まで通して、指板の端を隠す */
 export function slottedNut(b, { top, front, width, deep, lows, xs, gauges, color, finish }) {
   const half = width / 2 - 0.00015; // 指板の横の面と重ねない
