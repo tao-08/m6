@@ -1,7 +1,7 @@
 /* =====================================================================
  *  assets/instrument_strings.js — 3D の楽器の弦に触れて弾き、弦を揺らす（楽器シミュレーターとギャラリー）
  * =====================================================================
- *  弾く欄が開いているときだけ働く。胴の側は弦を弾く所で、なぞるとストロークになる。指板の側は、触れたフレットを押さえて鳴らす。
+ *  弾く欄が開いているときと、シミュレーターのプレイの間だけ働く。胴の側は弦を弾く所で、なぞるとストロークになる。指板の側は、触れたフレットを押さえて鳴らす。
  *  弦の位置は guitar_build.js の userData.strings、揺れの大きさと減り方は instrument_voice.js の計算（sway）。
  *  目で追えない速さなので、見えるとおり、揺れる幅を薄い帯で描く。
  * ===================================================================== */
@@ -17,7 +17,7 @@ const ACROSS = [[-1, 0.8], [-0.55, 0.25], [0.55, 0.25], [1, 0.8]]; // 帯の横�
 const BAND = () => new THREE.MeshBasicMaterial({ color: '#97948d', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 
 /** object = 今の楽器、player = instrument_play.js、draw = 描き直す。ring を createPlayer の onRing に渡す。onPoint(点か null, 触れているか) = 弦の上に手がある所（弾くピックの絵を合わせる）。
- *  beside() = 弦の横から始めたなぞりでも弾くか。弾き始めたら onGrab(指) を呼ぶ */
+ *  beside(押したイベント) = 弦の横から始めたなぞりでも弾くか。弾き始めたら onGrab(指) を呼ぶ */
 export function createStrings({ stage, canvas, camera, object, player, draw, onPoint, beside = () => false, onGrab }) {
   const ringing = new Map(); // 弦 → { mesh, sway, fret, from, clock }
   const touching = new Map(); // 指 → 前の位置
@@ -55,7 +55,7 @@ export function createStrings({ stage, canvas, camera, object, player, draw, onP
   stage.addEventListener('pointerdown', (e) => {
     if (e.button || e.shiftKey || e.target.closest('button')) return;
     const point = { x: e.clientX, y: e.clientY }, found = find(point, e.pointerType === 'touch');
-    if (!found) { if (beside()) waiting.set(e.pointerId, point); return; }
+    if (!found) { if (beside(e)) waiting.set(e.pointerId, point); return; }
     e.stopImmediatePropagation();
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);

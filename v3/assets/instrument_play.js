@@ -54,8 +54,8 @@ function labelOf(sound, name, on) {
   if (n === undefined) return own && kind === 'V' ? '全体のボリューム' : text;
   return `${n === '0' ? 'フロント' : own ? 'リア' : 'センターとリア'}の${text}`;
 }
-/** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
-export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
+/** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、touchable() = 弾く欄が閉じていても、3D の弦に触れて弾けるか、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
+export function createPlayer({ voice, amps, onFlow, onTurn, onRing, touchable = () => false }) {
   let sound = null, specKey = '';
   let picks = 0, at = null, force = 1;
   let held = null, live = false; // 押さえているコード、鳴らしたことがあるか（切り替えの絵は、鳴らしてから音に合わせる）
@@ -453,9 +453,9 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
     } else hold(null);
     play(string, fret ?? held?.[string] ?? 0);
   }
-  const strings = () => (sound && view?.isConnected ? { frets: sound.frets, scale: sound.scale } : null);
+  const strings = () => (sound && (view?.isConnected || touchable()) ? { frets: sound.frets, scale: sound.scale } : null);
 
   /** つまみの名前。選んだ差し込み口で効かないつまみは無し */
   const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) : undefined);
-  return { set, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, scale: () => sound.scale };
+  return { set, warm, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, touch, strings, scale: () => sound.scale };
 }
