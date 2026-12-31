@@ -78,8 +78,8 @@ export const tipOf = (p, pre) => (p[`${pre}Tip`] === FaceParts.TIP_NONE ? { none
 const SILVER_DISC = '#d6d6d4';
 const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true },
-  { die: true, hex: '#f4f1e6' }, { skull: true }, { letter: true, hex: RED },
-  ...[1, 2, 3, 4, 5, 6].map((face) => ({ die: true, hex: '#f4f1e6', face }))];
+  { die: 1, hex: '#f4f1e6' }, { skull: true }, { letter: true, hex: RED },
+  ...[2, 3, 4, 5, 6].map((die) => ({ die, hex: '#f4f1e6' }))];
 /** 色を塗れないノブ（透明） */
 /**
  * Knobs = 場所ごとに替えたノブ。1か所を1桁にまとめた番号で、桁の順は胴の knobs の順。0 は Knob と同じ。
@@ -119,7 +119,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   if (pick.cut) { cutKnob(b, { ...dial, under }); return true; }
   if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
   if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
-  if (pick.die) { dieKnob(b, { ...at, face: pick.face ?? n % 6 + 1, hex }); return true; }
+  if (pick.die) { dieKnob(b, { ...at, face: pick.die, hex }); return true; }
   if (pick.skull) { skullKnob(b, { ...at, hex: colour?.hex || metal, detail }); return true; }
   if (pick.letter) { letterKnob(b, { ...at, hex }); return true; }
   if (pick.wood) { woodKnob(b, { ...at, hex }); return true; }
