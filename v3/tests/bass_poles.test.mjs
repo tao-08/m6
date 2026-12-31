@@ -55,7 +55,7 @@ function worst({ poles, stringsAt }) {
 
 const shown = F.FIELDS.baShape[1] + 1;
 const SHAPES = Array.from({ length: shown }, (_, i) => i).filter((i) => !F.HIDDEN_SHAPES.baShape.includes(i));
-const RICKS = [12, 13]; // 磁石の間隔が弦と少し違う
+const WIDER = [1, 12, 13]; // 磁石の間隔が弦と少し違う。ジャズベースは一番外の弦で 1mm 広い（実物も広い）
 for (const shape of SHAPES) {
   test(`磁石は弦の真下: ベース ${shape}`, () => {
     const looks = [{}, ...(shape === 0 ? [{ baGuard: 4 }] : []), ...(F.PICKUP_SHAPES_BA.includes(shape) ? [[2, 3], [3, 4], [4, 2]].map(([baPuF, baPuR]) => ({ baPuF, baPuR })) : [])];
@@ -63,7 +63,8 @@ for (const shape of SHAPES) {
       const made = bass(shape, more);
       if (shape !== 13) assert.ok(made.poles.length >= 4, `磁石が ${made.poles.length} 個: ${JSON.stringify(more)}`); // 13 は磁石の見えないふた
       const off = worst(made);
-      assert.ok(off < (RICKS.includes(shape) ? 0.0011 : 0.0004), `${JSON.stringify(more)}: ${off.toFixed(4)} ずれている`);
+      assert.ok(off < (WIDER.includes(shape) ? 0.0011 : 0.0004), `${JSON.stringify(more)}: ${off.toFixed(4)} ずれている`);
     }
+    if (shape === 1) assert.ok(Math.abs(worst(bass(1, {})) - 0.001) < 0.0001, 'ジャズベースの外の磁石は弦より 1mm 外');
   });
 }

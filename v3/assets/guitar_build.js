@@ -800,7 +800,9 @@ function stringed(p, bass, detail = 1) {
       const split = kind === 'split';
       const low = body.strings === 5 ? 3 : 2; // split の低い弦の側に入る弦の数
       const over = !split ? stringsAt(y) : x < 0 ? stringsAt(y).slice(0, low) : stringsAt(y).slice(low);
-      for (const px of over.flatMap((sx) => [-1, 1].map((s) => sx + s * poleHalf(kind, body.strings === 5)))) { // 弦ごとに、弦をはさむ2つの磁石
+      // 実物のジャズベースの磁石は弦より少し広い。一番外の弦で 1mm 外、内側の弦はその割合だけ外へ
+      const wider = real && p.baShape === 1 && over.length === 4 ? 1 + 2 * (span / 864) / (over.at(-1) - over[0]) : 1;
+      for (const px of over.map((sx) => sx * wider).flatMap((sx) => [-1, 1].map((s) => sx + s * poleHalf(kind, body.strings === 5)))) { // 弦ごとに、弦をはさむ2つの磁石
         poleHole(b, px, y, front + 0.0163, 0.0028, 10);
         b.add(circle(0.0024, px, y, front + 0.0165, moats ? 10 : detail > 1 ? 8 : 6), metal);
       }
