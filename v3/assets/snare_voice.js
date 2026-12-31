@@ -85,6 +85,7 @@ const airLoad = (m, j, jNext, radius) => {
 };
 const loads = new Map();
 /** 音の波長より小さい胴では、音が裏へも回り込んで、板に付いたときの半分になる。0.5〜1（つなぎ方は推定） */
+const ESCAPE = 0.6; // 空気へ逃げる力の倍率。計算のままだと実音より早く消えるので、スナッピーを外した実音の減り方に合わせた（推定）
 const spread = (ka) => 0.5 + 0.5 * min(1, (ka / 2) ** 2);
 /**
  * 1枚のヘッドの固有振動。head = { mu, h, tension, uneven, loss, rub }、radius は m。sides = 空気に触れる面の数（胴の中は cavity が解くので、ふつうは 1）
@@ -112,7 +113,7 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides 
         const theta = (i + 0.5) * PI / 2 / steps;
         power += beam(theta) ** 2 * sin(theta) * PI / 2 / steps;
       }
-      const resist = spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
+      const resist = ESCAPE * spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
       const sigma = loss * PI * f + rub * f / 1000 + 0.4 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
       const pair = m > 0 && m <= SPLIT_UP_TO;
       for (const sine of pair ? [false, true] : [false]) {
@@ -247,7 +248,7 @@ function step(b, rate2, sign) {
 /* ----- 響き線 ----- */
 const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
 const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.08, press: 0.06e-3 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m（推定。余韻の長さは LM402 の動画に合わせた）
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.03, press: 0.01e-3, uneven: 0.13 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m、束ごとの張りの差（全部同じだと、そろって約60Hzで跳ねてバネのような音になる）（推定。余韻の長さは LM402 の動画に合わせた）
 
 /** f より上だけを通す（2次） */
 function highPass(f, rate) {
@@ -384,7 +385,7 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
       was[p] = w;
       const push = deep > 0 ? max(0, kTouch * deep + WIRE.rub * perStrand * speedIn) : 0;
       const left = inner ? node.y[p - 1] : node.rest[p], right = inner < NODES - 1 ? node.y[p + 1] : node.rest[p];
-      const back = kString * (left + right - 2 * y);
+      const back = kString * (1 + WIRE.uneven * (Math.floor(p / NODES) - (STRANDS - 1) / 2)) * (left + right - 2 * y);
       const next = y + vy * (i < 0 ? 0.97 : 0.9999) + (push + back) / mNode * dt * dt;
       node.old[p] = y; after[p] = next;
       if (push) {
