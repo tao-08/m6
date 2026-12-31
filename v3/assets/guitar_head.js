@@ -531,9 +531,10 @@ function shellParts(tris, slant) {
 export function addShell(b, { parts: [wood, rear, band, nose] }, neck, body, face, cuts) {
   for (const [g, look] of [[wood, neck], [rear, body], [band, face], [nose, face]]) if (g) addWood(b, g, look, cuts);
 }
-/** 木の面を足す。dark（貼り合わせた濃い木の色）があれば、中央と両脇をその色にする */
-export function addWood(b, g, [hex, finish, dark], cuts) {
+/** 木の面を足す。dark（貼り合わせた濃い木の色）があれば、中央と両脇をその色にする。shade(x, y) = 場所で変わる色 */
+export function addWood(b, g, [hex, finish, dark, shade], cuts) {
   const o = { finish: finish || 'wood' };
+  if (shade) { const at = g.attributes.position; b.add(g, hex, { ...o, vertex: (i) => shade(at.getX(i), at.getY(i)) }); return; }
   if (!dark) { b.add(g, hex, o); return; }
   splitStripes(g, cuts).forEach((part, i) => { if (part.attributes.position.count) b.add(part, i ? hex : dark, o); });
 }

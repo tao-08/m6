@@ -112,8 +112,10 @@ export function mist(x, y, d) {
 const GIBSON_BURST = [[0, '#100a09'], [0.1, '#150b09'], [0.18, '#39120e'], [0.26, '#8c3818'], [0.34, '#e07118'], [0.44, '#f6a818'], [0.58, '#f8ad26'], [0.78, '#ffb234'], [1, '#ffc342']];
 /** TRBX604FM のダークレッドバースト。縁はほぼ黒で、中央も暗い赤（ヤマハの商品写真で測った） */
 const TRBX_BURST = [[0, '#120405'], [0.1, '#1a0405'], [0.2, '#320606'], [0.32, '#4c0608'], [0.5, '#6e060a'], [0.75, '#7c060a']];
-/** 形ごとのバースト。色の番号 11 は ES-335 だけギブソン、12 は TRBX だけヤマハの色にする */
-export const burstOf = (pre, shape, index) => (pre === 'gt' && shape === ES_335 && index === 11 ? GIBSON_BURST : pre === 'ba' && [6, 11].includes(shape) && index === 12 ? TRBX_BURST : BURSTS[index]);
+/** 4001 のファイヤーグロー。39 より中央の橙が濃い（4001 の裏 7本の写真で測り、照明と日焼けの差があるので控えめに寄せた）。縁の色は 39 と同じ */
+const RICK_4001_BURST = [[0, '#c3141a'], [0.15, '#cc1719'], [0.28, '#d8221b'], [0.4, '#e93c22'], [0.51, '#f4562e'], [0.63, '#fa7140'], [0.75, '#fd8850'], [0.92, '#fe9a62']];
+/** 形ごとのバースト。色の番号 11 は ES-335 だけギブソン、12 は TRBX だけヤマハ、39 は 4001 だけ濃い橙にする */
+export const burstOf = (pre, shape, index) => (pre === 'gt' && shape === ES_335 && index === 11 ? GIBSON_BURST : pre === 'ba' && [6, 11].includes(shape) && index === 12 ? TRBX_BURST : pre === 'ba' && shape === 13 && index === 39 ? RICK_4001_BURST : BURSTS[index]);
 /** 縁から中央への割合 t の色。marks は BURSTS の1色ぶん、stops はその色（THREE.Color） */
 export function burstMix(out, marks, stops, t) {
   const k = Math.max(0, Math.min(1, t));
