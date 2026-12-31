@@ -50,7 +50,8 @@
 .isim-progress__count { flex: none; line-height: 1; }
 .isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
 .isim-step-nav[hidden] { display: none; }
-.isim-step-nav .btn { flex: none; min-height: 44px; }
+.isim-step-nav .btn { flex: none; min-height: 34px; padding-block: 4px; }
+.isim-step-nav .icon-btn { width: 34px; height: 34px; }
 .isim-step-nav .btn:has(.isim-step-nav__name) { flex: 0 1 auto; min-width: 0; }
 .isim-step-nav__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 選ぶカード。上半分に楽器、下半分に1項目だけを出し、画面の高さに収める */
