@@ -10,6 +10,7 @@ import { STICKER_AREA } from './instrument_surface.js';
 
 const KEY = 'isim-stickers';
 const PIXELS = 1536;     // 絵の一辺
+const DRAFT = 768;       // 動かしている間の絵の一辺（小さい方が指に遅れない。指を離すと PIXELS で描き直す）
 const SEND_SIDE = 768;   // 送る画像の長い辺（保存するときにサーバーがさらに縮める）
 export const SIZE = { min: 0.02, max: 0.24, start: 0.09 }; // 長い辺の長さ（m）
 /** 初めから選べるもの { 番号: [名前, 画像] }。番号は保存するので変えない */
@@ -35,41 +36,52 @@ const sourceOf = (id) => (Object.hasOwn(BUILTIN, id) ? BUILTIN[id][1] : `instrum
 
 /** 胴に重ねる表と裏の絵 */
 function createSheets() {
-  const sides = [false, true].map((back) => {
+  const sheet = (pixels) => {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = PIXELS;
+    canvas.width = canvas.height = pixels;
     const texture = new THREE.CanvasTexture(canvas);
     Object.assign(texture, { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true, anisotropy: 8 });
-    return { back, texture, context: canvas.getContext('2d') };
-  });
+    return { pixels, texture, context: canvas.getContext('2d'), drawn: '' }; // drawn = 今描いてある中身
+  };
+  const sides = [false, true].map((back) => ({ back, full: sheet(PIXELS), draft: null }));
+  const uniforms = { front: { value: sides[0].full.texture }, back: { value: sides[1].full.texture } };
   return {
-    uniforms: { front: { value: sides[0].texture }, back: { value: sides[1].texture } },
+    uniforms,
     /** list を順に描く。imageOf は読み込み済みの画像を返す（まだなら null）。selected には枠を付ける。
-     *  flip（左利き）は楽器ごと鏡像にするので、画像が鏡文字にならないように先に裏返して描く */
-    paint(list, imageOf, selected = null, flip = false) {
-      const scale = PIXELS / STICKER_AREA.size;
-      for (const { back, texture, context: c } of sides) {
+     *  flip（左利き）は楽器ごと鏡像にするので、画像が鏡文字にならないように先に裏返して描く。
+     *  draft は動かしている間。中身が変わらない面は描き直さない（テクスチャを送り直すのが重い） */
+    paint(list, imageOf, selected = null, flip = false, draft = false) {
+      for (const side of sides) {
+        const { back } = side;
+        const on = list.filter((s) => s.back === back);
+        const to = draft ? (side.draft ??= sheet(DRAFT)) : side.full;
+        uniforms[back ? 'back' : 'front'].value = to.texture;
+        const next = JSON.stringify([flip, on.map((s) => [s.image, s.x, s.y, s.size, s.turn, s === selected, Boolean(imageOf(s.image))])]);
+        if (next === to.drawn) continue;
+        to.drawn = next;
+        const { context: c, pixels } = to;
+        const scale = pixels / STICKER_AREA.size, line = pixels / PIXELS;
         c.setTransform(1, 0, 0, 1, 0, 0);
-        c.clearRect(0, 0, PIXELS, PIXELS);
-        for (const s of list) {
-          const img = s.back === back && imageOf(s.image);
+        c.clearRect(0, 0, pixels, pixels);
+        for (const s of on) {
+          const img = imageOf(s.image);
           if (!img) continue;
           const [w, h] = sizeOf(img, s.size).map((v) => v * scale);
           // 裏は、裏から見た向きで描く
-          c.setTransform(1, 0, 0, 1, PIXELS / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), PIXELS / 2 - (s.y - STICKER_AREA.y) * scale);
+          c.setTransform(1, 0, 0, 1, pixels / 2 + (s.x - STICKER_AREA.x) * scale * (back ? -1 : 1), pixels / 2 - (s.y - STICKER_AREA.y) * scale);
           c.rotate((flip ? -s.turn : s.turn) * Math.PI / 180);
           if (flip) c.scale(-1, 1);
           c.drawImage(img, -w / 2, -h / 2, w, h);
           if (s === selected) {
             for (const [color, dash] of [['#ffffff', []], ['#e00000', [10, 8]]]) {
               c.strokeStyle = color;
-              c.lineWidth = 3;
-              c.setLineDash(dash);
-              c.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10);
+              c.lineWidth = 3 * line;
+              c.setLineDash(dash.map((v) => v * line));
+              c.strokeRect(-w / 2 - 5 * line, -h / 2 - 5 * line, w + 10 * line, h + 10 * line);
             }
           }
         }
-        texture.needsUpdate = true;
+        to.texture.needsUpdate = true;
       }
     },
   };
@@ -144,11 +156,11 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
   /** 貼る大きさ [幅, 高さ]（m） */
   const extent = (s) => sizeOf(imageOf(s.image), s.size);
 
-  const draw = (marked = true) => sheets.paint(state[kind], imageOf, marked ? selected : null, flipped);
+  const draw = (marked = true, draft = false) => sheets.paint(state[kind], imageOf, marked ? selected : null, flipped, draft);
   let waiting = 0;
-  function refresh() {
+  function refresh(draft = false) {
     cancelAnimationFrame(waiting);
-    waiting = requestAnimationFrame(() => { draw(); onDraw(); });
+    waiting = requestAnimationFrame(() => { draw(true, draft); onDraw(); });
   }
 
   return {
@@ -182,7 +194,7 @@ export function createStickers(onDraw, shared, onEdit = () => {}) {
     },
     change(values, done = true) {
       Object.assign(selected, values);
-      refresh();
+      refresh(!done);
       if (done) { save(); onEdit(kind); }
     },
     remove() {

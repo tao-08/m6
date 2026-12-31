@@ -13,6 +13,13 @@ const INSTRUMENT_MODULES = [
     'toon/vendor/three.core', 'toon/vendor/three.module',
 ];
 
+// 開いたときに初めて読むファイル（import() の先）。最初には取りに行かせない（tests/face.php が確かめる）
+const INSTRUMENT_LATER = [
+    'amp_cloth', 'amp_panel', 'instrument_amp_2203', 'instrument_amp_3d', 'instrument_amp_ac30', 'instrument_amp_bassman', 'instrument_amp_dsl', 'instrument_amp_flat',
+    'instrument_amp_front', 'instrument_amp_hartke', 'instrument_amp_jc', 'instrument_amp_layout', 'instrument_amp_orange', 'instrument_amp_svt', 'instrument_amp_twin', 'instrument_amp_whole',
+    'instrument_pedal_front', 'pedal_board', 'pedal_board_data', 'pedal_model',
+];
+
 /** 楽器の音（「サウンド」「演奏する」「楽器を弾く」と、アンプ・中の配線）を管理者だけに出す。全員に出すときは false にする */
 const INSTRUMENT_SOUND_ADMIN_ONLY = true;
 
@@ -27,7 +34,21 @@ function instrument_sound_attrs(): string
 {
     return instrument_sound_open()
         ? ' data-voice="' . asset_url('assets/instrument_voice.js') . '" data-amps="' . asset_url('assets/instrument_amp.js') . '"'
+            . ' data-pedals="' . asset_url('assets/instrument_pedal.js') . '"'
         : '';
+}
+
+/**
+ * importmap と、最初に要るファイルの一覧（modulepreload）。$entry = ページの入口の JS、$names = 楽器のほかに、そのページで import するファイル。
+ * 一覧が無いと、1つ読むたびに次のファイルが分かるので、通信の往復を何度も待つ
+ */
+function instrument_module_head(string $entry, array $names): string
+{
+    $html = '<script type="importmap">' . instrument_import_map($names) . "</script>\n";
+    foreach (array_diff([$entry, ...INSTRUMENT_MODULES, ...$names], INSTRUMENT_LATER) as $name) {
+        $html .= '<link rel="modulepreload" href="' . asset_url("assets/{$name}.js") . "\">\n";
+    }
+    return $html;
 }
 
 /** importmap の JSON。$names = 楽器のほかに、そのページで import するファイル */

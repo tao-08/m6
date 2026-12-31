@@ -260,7 +260,7 @@ const playBtn = dialog.querySelector('[data-view-play]');
 const roomNode = document.getElementById('igal-room');
 let returning = false; // 部屋を閉じたら、プレビューに戻るか
 const room = viewer && roomNode && createRoom({
-  root: roomNode, viewer, voice: root.dataset.voice, amps: root.dataset.amps, photo: (kind) => roomNode.querySelector(`[data-photo="${kind}"]`)?.dataset.src,
+  root: roomNode, viewer, voice: root.dataset.voice, amps: root.dataset.amps, pedals: root.dataset.pedals, photo: (kind) => roomNode.querySelector(`[data-photo="${kind}"]`)?.dataset.src,
   onClose: (item) => { if (returning) openItem(item); returning = false; },
 });
 const play = (item) => {

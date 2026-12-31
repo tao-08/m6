@@ -26,7 +26,7 @@ const small = matchMedia('(max-width: 1023px)'); // 欄をタブで分ける画�
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** root = 部屋の <dialog>、viewer = ギターの3D、voice・amps・photo = ファイルの URL */
-export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
+export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }) {
   const stage = root.querySelector('[data-room-stage]'), backBtn = root.querySelector('[data-room-back]'), xrayBtn = root.querySelector('[data-room-xray]'), jackBtn = root.querySelector('[data-room-jack]');
   const holes = el('div', { class: 'room__holes' }), names = el('div', { class: 'room__names' }), pick = el('div', { class: 'room__pick' }), grip = el('button', { type: 'button', class: 'room__grip', 'aria-label': 'シールドのプラグ', hidden: true, tabindex: -1 });
   const cable = createCable({ moved: () => { if (!moving) redraw(false); } }), ampHost = el('div', { class: 'room__front' });
@@ -43,7 +43,8 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
 
   /* ----- 音とつながる所 ----- */
   const player = createPlayer({
-    voice, amps,
+    voice, amps, pedals,
+    touchable: () => see !== 'pedal', // エフェクターを見ている間は、隠れている弦に触れない
     onFlow: (flow) => { if (viewer.flow(flow)) redraw(); },
     onTurn: () => { turner.sync(); redraw(); },
     onRing: (string, fret, sway, when, clock) => { strings.ring(string, fret, sway, when, clock); if (sway) strike(string, (when - clock()) * 1000); },
@@ -62,7 +63,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     return wide() ? { x: 0, y: 0, w: box.left - base.left, h: h - low } : { x: 0, y: 0, w, h: box.top - base.top };
   }
   const ampArea = (at = see) => {
-    if (at === 'amp' || at === 'jacks') { const { x, y, w: fw, h: fh } = free(), top = 56; return { x: x + 8, y: y + top, w: fw - 16, h: Math.max(80, fh - top - (at === 'jacks' ? 72 : 8)) }; }
+    if (at === 'amp' || at === 'jacks' || at === 'pedal') { const { x, y, w: fw, h: fh } = free(), top = 56; return { x: x + 8, y: y + top, w: fw - 16, h: Math.max(80, fh - top - (at === 'jacks' ? 72 : 8)) }; }
     return wide() ? { x: w * 0.05, y: 20, w: w * 0.4, h: h * 0.52 } : { x: 8, y: 60, w: w * 0.57 - 44, h: h * 0.23 }; // ネックの左
   };
   const dockHigh = () => root.querySelector('.room__dock')?.offsetHeight ?? 0;
@@ -112,7 +113,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     if (next !== 'jacks' && (loose || !plugged) && kind && front) { loose = null; plugged ??= player.jacks()?.now ?? front.jacks()[0]; player.plug(plugged); fresh = false; }
     see = next;
     root.dataset.see = see; root.dataset.part = part;
-    for (const b of goBtns) { const on = b.dataset.roomGo === see && (see === 'amp' || (small.matches ? b.dataset.roomPart === part : !b.dataset.roomPart)); b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }
+    for (const b of goBtns) { const on = b.dataset.roomGo === see && (see !== 'guitar' || (small.matches ? b.dataset.roomPart === part : !b.dataset.roomPart)); b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }
     jackBtn.hidden = see !== 'amp' || !kind || !front || front.jacks().length < 2;
     xrayBtn.hidden = see !== 'guitar' || !viewer.wired(item);
     backBtn.setAttribute('aria-label', see === 'home' ? '閉じる' : '全体に戻る');
@@ -122,10 +123,34 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     const still = quick || calm.matches;
     cancelAnimationFrame(moving); moving = 0;
     if (still || !now) { now = guitarShot(); redraw(); if (see === 'guitar') setTimeout(layNeck, 30); } else { from = now; began = performance.now(); moving = requestAnimationFrame(travel); }
-    if (front && kind) front.look({ home: 'home', guitar: 'home', amp: 'dials', jacks: 'jacks' }[see], ampArea(), still ? 0 : TIME, link);
+    placePedal();
+    if (front && kind && see !== 'pedal') front.look({ home: 'home', guitar: 'home', amp: 'dials', jacks: 'jacks' }[see], ampArea(), still ? 0 : TIME, link);
     drawHoles();
     link(); placePick();
     if (was !== see) root.querySelector(`.room__panel[data-panel="${see}"] .tabs .is-active`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  /* ----- エフェクター ----- */
+  let pedalling = null, pedalFront = null, wanted = null;
+  function placePedal() {
+    if (!pedalFront || see !== 'pedal') return;
+    const { x, y, w: aw, h: ah } = ampArea();
+    Object.assign(pedalFront.node.style, { left: `${x}px`, top: `${y}px`, width: `${aw}px`, height: `${ah}px` });
+  }
+  /** state = 選んでいるエフェクター（無ければ null）。handlers = 踏んだとき・回したときに呼ぶ */
+  async function showPedal(state, handlers) {
+    wanted = state && { state, handlers };
+    if (!state) { if (pedalFront) pedalFront.node.hidden = true; return; }
+    pedalling ??= import('./instrument_pedal_front.js').then((m) => {
+      pedalFront = m.createPedalFront({ stomp: () => wanted?.handlers.stomp(), turn: (name, value) => wanted?.handlers.turn(name, value) });
+      stage.append(pedalFront.node);
+      return pedalFront;
+    }).catch((e) => { console.error(e); pedalling = null; return null; });
+    const made = await pedalling;
+    if (!made || !wanted) return;
+    made.node.hidden = false;
+    placePedal();
+    made.show(wanted.state);
   }
 
   /* ----- シールド ----- */
@@ -240,7 +265,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
   }
   const hooks = {
     pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
-    amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
+    pedal: showPedal, amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {}, neck: (board, count) => { board.style.gridTemplateRows = `repeat(${count}, auto)`; rows = count; board.style.gridTemplateColumns = fretShares().map((v) => `${(v * 100).toFixed(3)}fr`).join(' '); boarding = board; },
   };
 
   /* ----- 押す指板 ----- */
@@ -293,7 +318,7 @@ export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
     return ray.intersectObject(mesh, false).length > 0;
   };
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button || e.target.closest('button') || e.target.closest('.room__front')) return;
+    if (e.button || e.target.closest('button') || e.target.closest('.room__front, .room__pedal')) return;
     held.set(e.pointerId, [e.clientX, e.clientY]); apart = 0;
     tap = held.size === 1 ? { x: e.clientX, y: e.clientY } : null;
     stage.setPointerCapture(e.pointerId);

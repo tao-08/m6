@@ -91,7 +91,7 @@ export const SPACE_ORANGE = {
     { kind: 'bell', at: [390, 755], size: [102, 118, 112], along: 'x', color: '#8f9493', name: '電源トランス' }, { kind: 'bell', at: [1695, 640], size: [100, 112, 104], along: 'x', color: '#8f9493', name: '出力トランス' },
     { kind: 'bell', at: [742, 870], size: [60, 54, 56], along: 'x', color: '#9ba09b' }, ...[330, 530].map((x) => ({ kind: 'can', at: [x, 390], size: [35, 35, 84], color: '#2a62b0' })),
   ],
-  pots: [640, 880, 1170, 1345, 1575], names: ['ゲイン', 'H.F. ドライブ', '高音', '低音', 'F.A.C.'], potSize: 0.4, potY: POT,
+  pots: [640, 880, 1170, 1345, 1575], names: ['ゲイン', 'H.F. ドライブ', 'トレブル', 'ベース', 'F.A.C.'], potSize: 0.4, potY: POT,
   roads: ROADS, height: () => -0.62,
   strip: [['V1', [[1, 0], [2, 0]]], ['V2', [[3, 0], [4, 0]]], ['V3・V4', [[5, 0]]], ['V5・V6', [[6, 1]]], ['スピーカー', [[7, 0]]]],
   build({ X, Z, rod, matte, metal, face }) {

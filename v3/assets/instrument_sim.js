@@ -318,11 +318,28 @@ let thumbTimer = 0;
 let thumbHold = 0; // この時刻までは描かない。続けて選んでいる間に、見本が次のクリックを待たせないように
 const THUMB_WAIT = 250;
 
-/** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする */
-function thumbImg(id, draw) {
+/*
+ * シェイプの見本は端末に残す。どれか1つでもファイルが変わると 読み込む URL が変わるので、名前ごと新しくして古い絵は捨てる
+ * （使えない端末では毎回描く）
+ */
+const THUMB_STORE = 'isim-thumbs-';
+const thumbStore = (async () => {
+  if (!window.caches) return null;
+  let sum = 5381;
+  for (const c of import.meta.url + document.querySelector('script[src*="face_parts.js"]').src + document.querySelector('script[type="importmap"]').textContent) sum = (sum * 33 ^ c.charCodeAt(0)) >>> 0;
+  const name = THUMB_STORE + sum;
+  for (const old of await caches.keys()) if (old.startsWith(THUMB_STORE) && old !== name) caches.delete(old);
+  return caches.open(name);
+})().catch(() => null);
+const thumbKey = (id) => `./isim-thumb?${encodeURIComponent(id)}`;
+const keptThumb = async (id) => { try { return await (await (await thumbStore)?.match(thumbKey(id)))?.text(); } catch { return ''; } };
+const keepThumb = async (id, url) => { try { await (await thumbStore)?.put(thumbKey(id), new Response(url)); } catch { /* 容量が足りなければ残さない */ } };
+
+/** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする。keep = 端末に残し、次に開いたときは描かない */
+function thumbImg(id, draw, keep = false) {
   const img = el('img', { src: thumbsCache.get(id) || BLANK, alt: '' });
   if (renderer && !thumbsCache.has(id)) {
-    thumbWaiting.set(img, { id, draw, img });
+    thumbWaiting.set(img, { id, draw, img, keep });
     thumbSeen.observe(img);
   }
   return img;
@@ -334,11 +351,20 @@ const thumbSeen = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target: img } of entries) {
     if (!isIntersecting) continue;
     thumbSeen.unobserve(img);
-    thumbJobs.push(thumbWaiting.get(img));
+    const job = thumbWaiting.get(img);
     thumbWaiting.delete(img);
+    if (job.keep) keptThumb(job.id).then((url) => { if (url) { thumbsCache.set(job.id, url); img.src = url; } else thumbJobs.push(job); nextThumbs(30); });
+    else thumbJobs.push(job);
   }
-  if (thumbJobs.length) thumbTimer ||= setTimeout(drawThumbs, 30);
+  nextThumbs(30);
 }, { rootMargin: '200px' });
+
+/** 画面に見えている見本があればすぐ、無ければ手の空いた時間に描く */
+const inSight = ({ img }) => { const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+function nextThumbs(wait = 0) {
+  if (!thumbJobs.length || thumbTimer) return;
+  thumbTimer = thumbJobs.some(inSight) || !window.requestIdleCallback ? setTimeout(drawThumbs, wait) : requestIdleCallback(drawThumbs, { timeout: 3000 });
+}
 
 function drawThumbs() {
   const start = performance.now();
@@ -348,23 +374,26 @@ function drawThumbs() {
   }
   let drew = false;
   while (thumbJobs.length && performance.now() - start < 30) {
-    const { id, draw, img } = thumbJobs.shift();
+    const seen = thumbJobs.findIndex(inSight);
+    if (drew && seen < 0) break; // 残りは見えていないので、手の空いた時間に回す
+    const [{ id, draw, img, keep }] = thumbJobs.splice(Math.max(0, seen), 1);
     if (!img.isConnected) continue; // 欄を作り直したあとの、古い順番待ち
     if (!thumbsCache.has(id)) {
       const url = draw();
       drew = true;
-      if (url) thumbsCache.set(id, url);
+      if (url) { thumbsCache.set(id, url); if (keep) keepThumb(id, url); }
     }
     img.src = thumbsCache.get(id) || BLANK;
   }
   if (drew) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
-  thumbTimer = thumbJobs.length ? setTimeout(drawThumbs, 0) : 0;
+  thumbTimer = 0;
+  nextThumbs();
 }
 
 /** シェイプの見本。ノーマル仕様の姿を描く */
 function shapeThumb(kind, shape) {
   const left = Boolean(lefty[kind]);
-  return thumbImg(`${kind}:${shape}:${left}`, () => snapshot(kind, { ...FaceParts.normalize(standardParts(kind, shape)), lefty: left }, kind === 'kb' ? null : (left ? 1 : -1) * Math.PI / 4));
+  return thumbImg(`${kind}:${shape}:${left}`, () => snapshot(kind, { ...FaceParts.normalize(standardParts(kind, shape)), lefty: left }, kind === 'kb' ? null : (left ? 1 : -1) * Math.PI / 4), true);
 }
 
 /** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
@@ -969,8 +998,11 @@ stageEl.append(floatEl);
 function showFloat() {
   const on = mode === 'sticker' && Boolean(stickers?.selected);
   floatEl.hidden = !on;
-  floatEl.replaceChildren(...(on ? stickerSlides(true) : []));
+  floatEl.classList.toggle('is-solo', section !== 'sticker'); // 欄を開いていないときは、PC でもここで直す
+  floatEl.replaceChildren(...(on ? [...stickerSlides(true), peelButton()] : []));
 }
+/** 選んでいるステッカーをはがすボタン。欄と浮かせた方の両方に置く */
+const peelButton = () => el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }));
 function stickerGroup() {
   const choices = stickers.choices();
   const { selected } = stickers;
@@ -991,7 +1023,7 @@ function stickerGroup() {
     file,
     selected && el('div', { class: 'isim-sticker-edit' },
       ...stickerSlides(),
-      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ステッカーをはがす', title: 'はがす', on: { click: () => { stickers.remove(); renderPanel(); } } }, el('span', { class: 'icon', 'aria-hidden': 'true', text: 'delete' }))));
+      peelButton()));
 }
 
 /* ----- UI 描画 ----- */
@@ -1731,18 +1763,20 @@ const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(
 let dragged = null; // 動かしているステッカー
 /**
  * 操作の切り替え。ビューは回す・拡大・移動だけ。プレイは弦・つまみ・切り替え・アームに触れる（楽器の上をなぞっても回らない）。
- * ステッカー編集は、編集の「ステッカー」を開いている間と楽器工房の仕上げの間に、1枚でも貼ってあるときだけある。全画面には無い
+ * ステッカー編集は、1枚でも貼ってあるときだけある（楽器工房では仕上げの間だけ）。「ステッカー」の欄を開くと自動で切り替わる。全画面には無い
  */
 const MODES = { view: 'ビュー', play: 'プレイ', sticker: 'ステッカー編集' };
 const MODE_ICONS = { view: 'visibility', play: 'touch_app', sticker: 'edit' };
 let mode = 'view';
 let pasting = false; // ステッカーの編集中か
+const stickable = () => canStick() && !stageEl.classList.contains('is-full') && (!steps?.on || Boolean(steps.stickable)) && Boolean(stickers?.list(instrument).length);
 /** ステッカーの編集を始めたら切り替え、終えたらビューに戻す */
 function matchMode() {
-  const now = canStick() && !stageEl.classList.contains('is-full') && Boolean(steps?.on ? steps.stickable : section === 'sticker') && Boolean(stickers?.list(instrument).length);
-  if (now === pasting) return;
+  const can = stickable(), now = can && Boolean(steps?.on || section === 'sticker');
+  const changed = now !== pasting;
   pasting = now;
-  if (now || mode === 'sticker') setMode(now ? 'sticker' : 'view');
+  if (changed && (now || mode === 'sticker')) setMode(now ? 'sticker' : 'view');
+  else if (!can && mode === 'sticker') setMode('view');
 }
 const modeBtn = root.querySelector('[data-act="mode"]');
 const modePop = root.querySelector('[data-mode-pop]');
@@ -1916,7 +1950,7 @@ root.addEventListener('click', (e) => {
   }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
-  if (act === 'mode') { const all = [...(pasting ? ['sticker'] : []), 'view', 'play']; setMode(all[(all.indexOf(mode) + 1) % all.length]); }
+  if (act === 'mode') { const all = [...(stickable() ? ['sticker'] : []), 'view', 'play']; setMode(all[(all.indexOf(mode) + 1) % all.length]); }
 });
 
 new ResizeObserver(resize).observe(stageEl);
@@ -1966,9 +2000,14 @@ function openCopy() {
   render();
 }
 
-// 楽器工房は、ページの上の部分を除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
+// 楽器工房は、ページの上の部分と下のナビを除いた残りの高さに、楽器とカードを収める（instrument_sim.css）
 if (WORKSHOP) {
-  const fit = () => root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+  document.documentElement.classList.add('is-workshop');
+  const fit = () => {
+    const nav = document.querySelector('.nav'); // スマホは画面の下に固定されている
+    root.style.setProperty('--isim-top', `${Math.round(root.getBoundingClientRect().top + scrollY)}px`);
+    root.style.setProperty('--isim-bottom', `${nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0}px`);
+  };
   fit();
   addEventListener('resize', fit);
 }

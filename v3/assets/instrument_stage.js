@@ -103,6 +103,7 @@ const own = (geometry, material, order) => {
 /**
  * 組み立ての途中の姿にする。show = 出す部品の名前、cavity = 見せる穴の名前（pocket・route・rear・bridge・hollow。head はネックの穴）、
  * flying = そのうち、動かすために別々の形にする部品の名前。返すのは、動かす形の一覧 [{ name, mesh, center }]。
+ * flying に body があるとき（シェイプを選んだとき）は、胴とその穴を別々にせず、出ているもの全部をまとめて動かす
  * 前の姿は片付ける。元の形（obj.children[0]）は見えなくするだけで、当たり判定と位置に使う
  */
 /** 胴に載せる前に、板（ピックガードとコントロールプレート）に組む部品 */
@@ -144,7 +145,9 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   group.position.copy(source.position);
   if (cavity.includes('hollow')) cavity = cavity.filter((name) => !source.userData.inside?.[name]?.through); // 表の板を外して見せる間は、板に抜いた穴は要らない
   const wanted = new Set(show);
-  for (const name of flying) wanted.delete(name);
+  const whole = flying.includes('body');
+  const apart = whole ? [] : flying;
+  for (const name of apart) wanted.delete(name);
   const add = (geometry, order) => {
     const mesh = new THREE.Mesh(geometry, source.material);
     mesh.renderOrder = order;
@@ -183,7 +186,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (set.frame) group.add(own(set.frame, bare, ORDER.inside));
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
-  const movers = flying.flatMap((name) => piecesOf(source.geometry, name).flatMap((geometry) => {
+  const movers = apart.flatMap((name) => piecesOf(source.geometry, name).flatMap((geometry) => {
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
     const mesh = add(geometry, ORDER.parts);
@@ -195,6 +198,12 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   if (head) {
     const holder = movers.find(({ name }) => name === 'neck')?.mesh || group; // 飛んでくるネックと一緒に動かす
     holder.add(own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, bare, ORDER.head), own(head.see, see, ORDER.see));
+  }
+  if (whole && wanted.has('body')) { // ザグリが、飛んでくる胴より先に出ないようにする
+    const body = new THREE.Group();
+    body.add(...group.children);
+    group.add(body);
+    movers.push({ name: 'body', mesh: body, center: boundsOf(slice(source.geometry, (name) => name === 'body')).getCenter(new THREE.Vector3()) });
   }
   group.userData.show = [...wanted];
   group.userData.bench = bench;
@@ -271,11 +280,11 @@ export function unstage(obj) {
   obj.children[0].visible = true;
   for (const old of obj.children.filter((o) => o.name === 'making')) {
     obj.remove(old);
-    for (const mesh of old.children) {
-      if (mesh.userData.own) continue;
+    old.traverse((mesh) => {
+      if (!mesh.isMesh || mesh.userData.own) return;
       // 頂点は元の形のものなので、面の一覧だけを片付ける
       for (const key of Object.keys(mesh.geometry.attributes)) mesh.geometry.deleteAttribute(key);
       mesh.geometry.dispose();
-    }
+    });
   }
 }

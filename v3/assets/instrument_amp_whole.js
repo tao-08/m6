@@ -9,7 +9,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { createAmpPanel } from './amp_panel.js';
 
 export const UNIT = 29.24; // 1 が何 mm か（instrument_amp_3d.js の MM の逆数）
-const DIALS = { 'ゲイン': 'gain', '低音': 'bass', '中音': 'mid', '高音': 'treble', 'F.A.C.': 'fac', TUBE: 'gain', SOLID: 'solid', 'コンプ': 'comp' };
+const DIALS = { 'ゲイン': 'gain', 'ベース': 'bass', 'ミドル': 'mid', 'トレブル': 'treble', 'F.A.C.': 'fac', TUBE: 'gain', SOLID: 'solid', 'コンプ': 'comp' };
 /*
  * 向き。シャーシの中から見た x・y・z が、それぞれ外側のどちらへ向くか
  *   up   真空管が上、開いた側が下（ヘッド）        down  真空管がぶら下がり、開いた側が上（Twin・JC）

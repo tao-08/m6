@@ -3,7 +3,7 @@
  *  assets/instrument_steps.js — 楽器工房（instrument_workshop.php）の工程
  * =====================================================================
  *  塗装なしの胴だけから始めて、部品を1つずつ付けていく。順番は、実物の作り方に合わせてネックの付け方で変える（ORDERS）。
- *  選ぶ欄は1枚に1項目のカードにして、選ぶと次のカードへ進む。工程の最後のカードを選ぶと、次の工程へ進む（advance）。
+ *  選ぶ欄は1枚に1項目のカードにする。選んだだけでは進まず、「次へ」で次のカードへ、最後のカードなら次の工程へ進む（advance）。
  *  選んだ結果は普段の編集と同じ項目（FaceParts.FIELDS）なので、できた楽器はそのままお気に入りに入る。
  *  普段の編集中の楽器とは別に持ち、行き来しても互いに変わらない。どちらも isim-state に保存する（instrument_sim.js）。
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
@@ -287,9 +287,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const attach = () => mover.attach(sim.object(), phases, last, () => mover.play(entering.list, entering.more));
       if (leaving.list.length) { stage(sim.object(), stateAt(from)); mover.play(leaving.list, { ...leaving.more, next: attach }); }
       else attach();
-      // 選ぶ物の無い工程は、動きが終わったら次へ進む。ネックの塗装は、初めに入ったときに塗っておく
-      if (!count) stay = mover.after(() => advance());
-      else if (id === 'varnish' && !own.varnished[pre()]) stay = mover.after(() => { own.varnished[pre()] = true; sim.setParts({ [`${pre()}NeckFinish`]: 0 }); });
+      // ネックの塗装は、初めに入ったときに塗っておく
+      if (id === 'varnish' && !own.varnished[pre()]) stay = mover.after(() => { own.varnished[pre()] = true; sim.setParts({ [`${pre()}NeckFinish`]: 0 }); });
     } else {
       stage(sim.object(), last);
       mover.turnTo(last.view);
@@ -414,7 +413,6 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   }
 
   /* ----- カード ----- */
-  const PAUSE = 200; // 選んだ印を見せてから次へ進むまで（ミリ秒）
   let stay = () => {}; // 次へ進むのを待っている間なら、やめる
   let count = 1; // 今の工程のカードの数
   let shown = null; // 出ているカード { place 工程とカードの番号, key }
@@ -454,21 +452,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     shown = { place: `${step}:${at}`, step, key, rank };
     group.classList.add('isim-card');
     group.classList.toggle('isim-card--toggle', !group.querySelector('.isim-thumb, .isim-swatch, .isim-stickers, .isim-done'));
-    // 選んだら次へ進む。選んである物を押したときは、変えずに進む
-    const choice = (e) => e.target.closest('.isim-thumb, .isim-swatch, .isim-variant');
+    // 選んだだけでは進まない（次へを押して進む）。選んである物を押し直したときは、動きを繰り返さない
     group.addEventListener('click', (e) => {
-      if (choice(e)?.getAttribute('aria-pressed') !== 'true') return;
-      e.stopPropagation();
-      advance();
+      if (e.target.closest('.isim-thumb, .isim-swatch, .isim-variant')?.getAttribute('aria-pressed') === 'true') e.stopPropagation();
     }, true);
-    group.addEventListener('click', (e) => {
-      const picked = choice(e);
-      if (!picked) return;
-      stay();
-      if (picked.closest('.isim-shapes') && picked.matches('.isim-thumb') && sim.panel.querySelector('.isim-variants')) return; // モデルも選ぶ
-      const timer = setTimeout(advance, PAUSE, true);
-      stay = () => clearTimeout(timer);
-    });
     if (moved) queueMicrotask(() => {
       sim.panel.scrollTop = 0;
       motion.slide([group], { x: moved * 28 });
@@ -477,10 +464,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     return group;
   }
 
-  /** 次のカードへ。工程の最後なら次の工程へ。gently = 選んだときの動きが終わるのを待ってから工程を移る */
-  function advance(gently = false) {
+  /** 次のカードへ。工程の最後なら次の工程へ。ノブを選ばずに進むときは、付ける動きを待ってから工程を移る */
+  function advance() {
     stay();
-    if (seatRest(own.card[pre()])) gently = true;
+    const gently = seatRest(own.card[pre()]);
     const steps = route();
     const next = steps[steps.indexOf(current()) + 1];
     if (own.card[pre()] < count - 1) { own.card[pre()]++; sim.redraw(); }
