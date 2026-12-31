@@ -60,7 +60,8 @@ export function createRoom({ root, viewer, voice, amps, pedals, photo, onClose }
     const panel = root.querySelector(`.room__panel[data-panel="${see}"]`), dock = root.querySelector('.room__dock'), base = stage.getBoundingClientRect();
     const box = panel?.offsetParent !== null && panel?.getBoundingClientRect(), low = dock?.offsetParent !== null && dock?.getBoundingClientRect().height ? dock.getBoundingClientRect().height + 20 : 0;
     if (!box || !box.width) return { x: 0, y: 0, w, h: h - low };
-    return wide() ? { x: 0, y: 0, w: box.left - base.left, h: h - low } : { x: 0, y: 0, w, h: box.top - base.top };
+    // 指板の欄は画面いっぱいに広がる。場所が 0 だとカメラが無限に遠くなり、欄を替えてもギターが戻らないので、下限を付ける
+    return wide() ? { x: 0, y: 0, w: box.left - base.left, h: h - low } : { x: 0, y: 0, w, h: Math.max(80, box.top - base.top) };
   }
   const ampArea = (at = see) => {
     if (at === 'amp' || at === 'jacks' || at === 'pedal' || at === 'view') { const { x, y, w: fw, h: fh } = free(), top = 56; return { x: x + 8, y: y + top, w: fw - 16, h: Math.max(80, fh - top - (at === 'jacks' ? 72 : 8)) }; }
