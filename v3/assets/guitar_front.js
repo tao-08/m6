@@ -72,12 +72,14 @@ export function archDome(poly, top, inner, run, carved) {
   // run がなければ中心が頂点の丸い山。あれば、縁から run の幅をほぼ直線で立ち上げ、内側は緩い天面にする（頂点は中心線のまま）
   const a = 0.3; // 斜面の両端を丸める割合
   const ramp = (t) => { const k = Math.max(0, Math.min(1, t)); return k < a ? k * k / (2 * a * (1 - a)) : k > 1 - a ? 1 - (1 - k) ** 2 / (2 * a * (1 - a)) : (k - a / 2) / (1 - a); };
+  // 上の角（切り替えスイッチと音量のつまみの所）は、縁からすぐふくらんで頂点へ寝ていく、丸いアーチにする
+  const swell = (t) => { const k = Math.max(0, Math.min(1, t / 1.25)); return Math.sin(k * PI / 2) * smooth(k / 0.2); };
   // carved は、縁からすぐ立ち上げて、角の先も両側の縁から盛り上げる形
   const rise = (d) => 1 - (1 - Math.max(0, Math.min(1, d / ARCH_CARVE))) ** 3;
   const cross = carved
     ? (u, d) => 0.6 * rise(d) + 0.4 * (1 - u * u) * smooth(d / 0.04)
     : run
-    ? (u, d) => 0.86 * ramp(d / run) + 0.14 * (1 - u * u) * smooth(d / 0.04)
+    ? (u, d, up) => 0.86 * lerp(ramp(d / run), swell(d / run), up) + 0.14 * (1 - u * u) * smooth(d / 0.04)
     : (u, d) => (1 - u * u) ** 1.2 * smooth(d / ARCH_EDGE);
   const ys = poly.map(([, y]) => y);
   const [low, high] = [Math.min(...ys), Math.max(...ys)];
@@ -95,7 +97,8 @@ export function archDome(poly, top, inner, run, carved) {
     const half = sides[x < 0 ? 0 : 1];
     const wide = lerp(half[Math.floor(t)], half[Math.floor(t) + 1], t % 1);
     const u = Math.min(1, Math.abs(x) / wide);
-    const height = top * cross(u, edge(x, y) - inner);
-    return carved ? height : height * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
+    const up = smooth((y - (high - 0.15)) / 0.07); // 上の角ほど 1
+    const height = top * cross(u, edge(x, y) - inner, up);
+    return carved ? height : height * (0.55 + 0.45 * smooth((y - low) / 0.11)) * (run ? 0.55 + 0.45 * smooth((high - y) / 0.12) : 0.3 + 0.7 * smooth((high - y) / 0.12)); // 下の端と角の先は低くする
   }, poly, 0.004);
 }
