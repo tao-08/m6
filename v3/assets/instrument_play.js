@@ -130,7 +130,7 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing }) {
       cab.chain = chain;
       // アンプの回路は AudioWorklet で解く。使えない端末では、上の簡単なスピーカーの音にする
       ready = ac.audioWorklet ? ac.audioWorklet.addModule(amps).then(() => {
-        amp = new AudioWorkletNode(ac, 'isim-amp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        amp = new AudioWorkletNode(ac, 'isim-amp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); // JC-120 のコーラスは左右で音が違う
         amp.connect(out);
         amp.port.onmessage = ({ data }) => inside.take(data);
         route();
