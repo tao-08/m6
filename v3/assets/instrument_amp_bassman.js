@@ -104,7 +104,7 @@ export const SPACE_BASSMAN = {
     { kind: 'block', at: [1610, 400], size: [40, 40, 45], color: '#cfd1cc' },
     { kind: 'box', at: [800, 392], size: [135, 62, 32], color: '#aeb1b3' }, // 大きいコンデンサ4本の箱
   ],
-  pots: [582, 756, 931, 1108, 1283, 1458], names: ['ゲイン', 'ゲイン', '高音', '低音', '中音', 'プレゼンス'], potSize: 0.4, potY: -1.1,
+  pots: [582, 756, 931, 1108, 1283, 1458], names: ['ゲイン', 'ゲイン', 'トレブル', 'ベース', 'ミドル', 'プレゼンス'], potSize: 0.4, potY: -1.1,
   roads: ROADS.map((road) => ({ ...road, points: road.points.map(at) })), height: () => E,
   strip: [['V1', [[1, 0], [10, 0]]], ['V2', [[2, 0], [3, 0]]], ['V3', [[4, 0], [5, 1]]], ['V4', [[6, 0]]], ['V5', [[7, 1]]], ['スピーカー', [[8, 0]]]],
   build({ X, Z, rod, metal, black, rear, face }) {

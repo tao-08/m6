@@ -17,6 +17,7 @@ const INSTRUMENT_MODULES = [
 const INSTRUMENT_LATER = [
     'amp_cloth', 'amp_panel', 'instrument_amp_2203', 'instrument_amp_3d', 'instrument_amp_ac30', 'instrument_amp_bassman', 'instrument_amp_dsl', 'instrument_amp_flat',
     'instrument_amp_front', 'instrument_amp_hartke', 'instrument_amp_jc', 'instrument_amp_layout', 'instrument_amp_orange', 'instrument_amp_svt', 'instrument_amp_twin', 'instrument_amp_whole',
+    'instrument_pedal_front', 'pedal_board', 'pedal_board_data', 'pedal_model',
 ];
 
 /** 楽器の音（「サウンド」「演奏する」「楽器を弾く」と、アンプ・中の配線）を管理者だけに出す。全員に出すときは false にする */
@@ -33,6 +34,7 @@ function instrument_sound_attrs(): string
 {
     return instrument_sound_open()
         ? ' data-voice="' . asset_url('assets/instrument_voice.js') . '" data-amps="' . asset_url('assets/instrument_amp.js') . '"'
+            . ' data-pedals="' . asset_url('assets/instrument_pedal.js') . '"'
         : '';
 }
 

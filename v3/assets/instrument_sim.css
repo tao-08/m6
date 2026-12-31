@@ -270,16 +270,22 @@
 .isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
 .isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
 .isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
-/* スマホで、選んだステッカーの大きさと角度を楽器の上に浮かせる。右上の全画面ボタンは空ける */
+/* 選んだステッカーの大きさ・角度・はがすを楽器の上に浮かせる（スマホと、ステッカーの欄を閉じているとき）。右上の全画面ボタンは空ける */
 .isim-float { display: none; }
+.isim-float:not([hidden]) { grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+.isim-float.is-solo:not([hidden]) { display: grid; }
 @media (max-width: 899px) {
-  .isim-float:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+  .isim-float:not([hidden]) { display: grid; }
 }
 .isim-circuit__pot { cursor: grab; touch-action: none; }
 .isim-circuit__pot:active { cursor: grabbing; }
 /* 3D のつまみを回している間の、名前と目盛り */
 .isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
+/* 操作の切り替えの名前と、つまみの値の吹き出しは、ふわっと出て消える */
+.isim-stage__pop, .isim-turn { transition: opacity var(--t-base) ease, display var(--t-base) allow-discrete; }
+.isim-stage__pop[hidden], .isim-turn[hidden] { opacity: 0; }
+@starting-style { .isim-stage__pop:not([hidden]), .isim-turn:not([hidden]) { opacity: 0; } }
 .is-knob, .is-string { cursor: pointer; }
 .is-arm { cursor: grab; }
 /* 弾く物。実物の見た目で選ぶ */

@@ -36,12 +36,13 @@
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="pick">ピック</button>
             <button type="button" class="tab room__split" data-room-go="guitar" data-room-part="knobs">つまみ</button>
             <button type="button" class="tab" data-room-go="amp">アンプ</button>
+            <button type="button" class="tab" data-room-go="pedal">エフェクター</button>
         </div>
         <button type="button" class="icon-btn" data-room-fold aria-label="操作を閉じる"><?= icon('expand_more') ?></button>
     </div>
     <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
 </dialog>
 <?php endif; ?>
-<?= instrument_module_head('instrument_gallery', ['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_room', 'instrument_cable', 'instrument_pick', 'instrument_neck', 'instrument_turn', 'instrument_strings', 'instrument_arm', 'instrument_bend', 'instrument_circuit', 'instrument_tape', 'instrument_amp_view', 'instrument_amp_layout', 'instrument_amp_flat', 'instrument_amp_whole', 'instrument_amp_front', 'amp_panel', 'amp_cloth', 'instrument_amp_twin', 'instrument_amp_ac30', 'instrument_amp_jc', 'instrument_amp_svt', 'instrument_amp_bassman', 'instrument_amp_orange', 'instrument_amp_hartke', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_box_data', 'instrument_voice', 'instrument_amp']) ?>
+<?= instrument_module_head('instrument_gallery', ['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_room', 'instrument_cable', 'instrument_pick', 'instrument_neck', 'instrument_turn', 'instrument_strings', 'instrument_arm', 'instrument_bend', 'instrument_circuit', 'instrument_tape', 'instrument_pedal_front', 'pedal_model', 'pedal_board', 'pedal_board_data', 'instrument_amp_view', 'instrument_amp_layout', 'instrument_amp_flat', 'instrument_amp_whole', 'instrument_amp_front', 'amp_panel', 'amp_cloth', 'instrument_amp_twin', 'instrument_amp_ac30', 'instrument_amp_jc', 'instrument_amp_svt', 'instrument_amp_bassman', 'instrument_amp_orange', 'instrument_amp_hartke', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_box_data', 'instrument_voice', 'instrument_amp']) ?>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
