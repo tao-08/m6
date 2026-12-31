@@ -1,7 +1,7 @@
 <?php
 /**
  * =====================================================================
- *  instrument_play.php — 楽器を弾く（代表的な機種。下はギャラリーの楽器）
+ *  instrument_play.php — サウンドシミュレーター（代表的な機種。下はギャラリーの楽器）
  * =====================================================================
  *  選ぶと全画面の演奏の画面（assets/instrument_room.js）が開く。一覧の動きは assets/instrument_gallery.js、音は assets/instrument_play.js。
  *  鳴らないもの（キーボードと、弦を張っていない楽器）は出さない。
@@ -33,12 +33,12 @@ $shared = array_values(array_filter($shared, static fn(array $it): bool => $it['
 $items = instrument_shot_attach([...$presets, ...$shared]);
 $from = count($presets);
 
-render_header('楽器を弾く', 'tools');
+render_header('サウンドシミュレーター', 'tools');
 ?>
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
-<nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / 楽器を弾く</nav>
-<h1 class="display display--sm">楽器を弾く</h1>
+<nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / サウンドシミュレーター</nav>
+<h1 class="display display--sm">サウンドシミュレーター</h1>
 
 <ul class="igal-grid card" id="igal-list" aria-label="代表的な機種">
     <?php foreach ($presets as $i => $it): ?>

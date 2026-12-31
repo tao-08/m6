@@ -4,13 +4,13 @@
  *  snare.php — スネアを叩く（実物の3D。打面を押した位置と強さで音が変わる）
  * =====================================================================
  *  形は assets/snare_model.js、画面の動きは assets/snare.js、音は assets/snare_play.js。
- *  POST を受けず、DB にも書かない。公開の範囲は楽器の音と同じ（INSTRUMENT_SOUND_ADMIN_ONLY）。
+ *  POST を受けず、DB にも書かない。今は管理者だけ。
  * =====================================================================
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
-instrument_sound_open() ? require_login() : require_admin();
+require_admin();
 
 const SNARES = ['carbonply' => 'カーボンプライメイプル', 'lm402' => 'LM402']; // assets/snare_model.js の SNARE_KINDS
 const PARTS = ['batterHoop' => '打面フープ', 'batterHead' => '打面ヘッド', 'wires' => 'スナッピー', 'resoHoop' => '裏面フープ', 'resoHead' => '裏面ヘッド']; // 同じく parts の名前

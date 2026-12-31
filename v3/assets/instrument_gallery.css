@@ -72,12 +72,11 @@
 .room__btn[hidden] { display: none; }
 .room__btn--back { position: absolute; z-index: 3; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
 .room__tools { position: absolute; z-index: 3; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; gap: 8px; }
-.room:not([data-see="home"]) .room__edit, .room:not([data-see="edit"]) :is(.room__sim, .room__edittab) { display: none; }
-/* 編集のカード。見出しのタブは編集の中のものだけ */
-.room .room__bar .tab.room__edittab { display: none; }
-.room[data-see="edit"] .room__bar .tab { display: none; }
-.room[data-see="edit"] .room__bar .tab.room__edittab { display: flex; flex: 0 0 auto; padding-inline: 16px; }
+.room:not([data-see="home"]) .room__edit, .room:not([data-see="edit"]) .room__sim { display: none; }
+/* 編集のカード。ほかのカードのタブも並べたまま、カスタムを足す */
+.room:not([data-see="edit"]) .room__bar .tab.room__edittab { display: none; }
 .room__custom { display: grid; gap: 16px; }
+.room__custom.is-off .isim-group { filter: grayscale(1); opacity: .5; }
 .room__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
 .room__choices .isim-variant:disabled { opacity: .4; cursor: default; }
 .room__hole { position: absolute; left: calc(var(--hole) / -2); top: calc(var(--hole) / -2); width: var(--hole); height: var(--hole); padding: 0; border: 3px solid var(--accent); border-radius: var(--r-full); background: rgb(255 255 255 / .08); color: #fff; cursor: pointer; }
@@ -130,15 +129,19 @@
 @media (orientation: landscape) {
   .room:is([data-see="guitar"], [data-see="amp"], [data-see="pedal"], [data-see="edit"]) .room__bar { right: 0; top: 0; width: clamp(300px, 34%, 440px); padding: 8px 14px; }
 }
+/* 指板。弦の長さ 1 を 1280px で描き、入らない分は下のつまみで送る */
+.room__board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: center; }
+.room__scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.room__board .isim-board { width: max(calc(var(--long, .53) * 1280px), 100%); }
+.room__range { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none; }
 /* 指で触る大きさの画面。欄をタブで分け、マス・つまみ・ボタンを指の大きさにする */
 @media (max-width: 1023px) {
   .room__whole { display: none; }
   .room__split { display: flex; }
   .room__bar .tabs { flex: 1; }
-  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 4px; white-space: nowrap; }
+  .room__bar .tab { flex: 1 0 auto; min-width: 0; padding-inline: 2px; font-size: var(--fs-xs); white-space: nowrap; }
   .room[data-part="board"] .room__part:not([data-part="board"]), .room[data-part="pick"] .room__part:not([data-part="pick"]), .room[data-part="knobs"] .room__part:not([data-part="knobs"]) { display: none; }
-  .room__board { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .room__board .isim-board { width: 830px; touch-action: pan-x; } /* 下の印の段を横へ払うと、先のフレットが出る */
+  .room__board .isim-board { touch-action: pan-x; } /* 下の印の段を横へ払っても、先のフレットが出る */
   .room__board .isim-board__cell { height: 36px; touch-action: none; }
   .room__board .isim-board__mark { height: 28px; line-height: 28px; font-size: var(--fs-sm); background: var(--surface-2); }
   .room .isim-slide input { height: 44px; }
@@ -154,8 +157,7 @@
   .room[data-see="guitar"][data-part="board"] .room__bar { bottom: calc(100% - 70px); }
   .room[data-see="guitar"][data-part="board"] .room__part[data-part="board"] { container-type: size; }
   .room[data-see="guitar"][data-part="board"] .room__board { width: 100cqh; height: 100cqw; transform-origin: 0 0; transform: translateX(100cqw) rotate(90deg); }
-  .room[data-see="guitar"][data-part="board"] .room__board .isim-board { width: max(830px, 100%); }
-  .room[data-see="guitar"][data-part="board"] .room__board .isim-board__cell { height: min(64px, calc((100cqw - 28px) / 6)); }
+  .room[data-see="guitar"][data-part="board"] .room__board .isim-board__cell { height: min(48px, calc((100cqw - 80px) / 6)); }
 }
 /* 低い画面で指板を弾くときは、コードの列の場所も指板に使う */
 @media (orientation: portrait) and (max-width: 1023px) and (max-height: 760px) {

@@ -59,11 +59,11 @@ $tools = [
     // シミュレーターで公開（鍵を開ける）にした楽器が横に流れる
     ['instrument_gallery', 'account_balance', 'ギャラリー', 'みんなが作ったギターやベースを鑑賞できます。', 'ベータ版'],
     // 代表的な機種とギャラリーの楽器を、その場で弾く（音は弦の動きの計算 = assets/instrument_voice.js）
-    ...(instrument_sound_open() ? [['instrument_play', 'play_circle', '楽器を弾く', 'ギターとベースを選んで、すぐに演奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    ...(instrument_sound_open() ? [['instrument_play', 'play_circle', 'サウンドシミュレーター', '回路をシミュレートした楽器とアンプで試奏できます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
     // 実物のスネアの3Dを叩く（音は胴・ヘッド・響き線の計算 = assets/snare_voice.js）
-    ...(instrument_sound_open() ? [['snare', 'album', 'スネアを叩く', 'スネアを選んで、叩く位置や強さによる音の違いを試せます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    ...(is_admin() ? [['snare', 'album', 'スネアを叩く', 'スネアを選んで、叩く位置や強さによる音の違いを試せます。', '管理者']] : []),
     // 実物のエフェクターの3D。外観・中・基板（音は出さない = pedal.php）
-    ...(instrument_sound_open() ? [['pedal', 'tune', 'エフェクターを見る', 'オーバードライブとブルースドライバーの外観と基板を見られます。', INSTRUMENT_SOUND_ADMIN_ONLY ? '管理者' : 'ベータ版']] : []),
+    ...(is_admin() ? [['pedal', 'tune', 'エフェクターを見る', 'オーバードライブとブルースドライバーの外観と基板を見られます。', '管理者']] : []),
     // シミュレーターの画面で、木のボディから工程の順に作る（instrument_workshop.php。今は管理者だけ）
     ...(is_admin() ? [['instrument_workshop', 'handyman', '楽器工房', '木のボディに塗装やパーツを加えて、ギターやベースを作ります。', '管理者']] : []),
     // マフスイーパー（一人用。点数は自己ベストだけ solo_best に残り、ランキングに出る = lib/solo_game.php）
