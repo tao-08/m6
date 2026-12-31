@@ -16,7 +16,7 @@ import { fastener } from './guitar_screws.js';
  * 箱物の深いヒール。胴の上の縁から先の丸い舌の形で立ち、ネックの裏へ反り上がってつながる。裏には同じ形のふたを貼る
  * cap = ふたの [半分の幅, 長さ]、joint = 胴の上の縁の高さ、high = ネックの木の上の面
  */
-export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long, point], color, finish, capColor, detail }) {
+export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long, point], color, finish, capColor, line, detail }) { // line = ふたと木の間の黒い線
   const fine = detail > 2;
   const [around, rise] = fine ? [HEEL_SIDES, 16] : [12, 6];
   const half = point ? least : Math.max(least, wide(joint) / 2 - 0.0005); // point = ネックより細い、先のとがったふた
@@ -63,6 +63,7 @@ export function cappedHeel(b, { wide, joint, high, deep, rim, cap: [least, long,
   b.add(g, color, { finish });
   const lid = new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0003, i, around))));
   b.add(new THREE.ExtrudeGeometry(lid, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0005, bevelOffset: -0.0005, bevelThickness: 0.0005, bevelSegments: fine ? 3 : 1 }).translate(0, 0, -rim - 0.0004), capColor, { finish: 'body' });
+  if (line) b.add(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: around + 1 }, (_, i) => new THREE.Vector2(...tongue(0.0002, i, around)))), { depth: 0.0005, bevelEnabled: false }).translate(0, 0, -rim + 0.0012), '#17150f', { finish: 'body' });
 }
 const TRBX_BOLTS = [[19, -120], [-29, -125], [32, -50], [-30, -48]];
 /** ネックを留めるボルトの位置 [[x, y]…]。ボルトで留めない形は空。組み立てモードの穴に使う */
