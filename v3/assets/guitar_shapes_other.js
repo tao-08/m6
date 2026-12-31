@@ -15,6 +15,7 @@ export const PRS = { curves: {
     knobColor: '#1b1b20', knobClear: true, // リアルは上が透明のノブ
     toggle: { at: [57, 160], color: '#1b1b20', nut: 'smooth' }, // ピックアップの切り替え。下のふくらみ
     miniSwitches: [[121, 90], [124, 66]], // つまみの間の小さい切り替え2つ
+    heelLedge: { side: 0.024, peak: 0.038, corner: 0.9, run: 0.034 }, // ヒールの平らな面 [脇の角、先の高さ、先の平らさ、ネックの厚みに戻るまでの長さ]。Custom 24 の裏の写真3枚と Custom 22 の横の写真1枚から
     ...PR_HEAD,
     frets: 22,
     marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
