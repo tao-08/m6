@@ -36,7 +36,7 @@ console.log('  ok   部品: 名前と見本の数が項目と同じ');
   const all = OFF.reduce((v, name) => withOff(v, name, true), 0);
   assert.deepEqual([range('gtOff'), range('baOff')], [all, all]);
   for (const name of OFF) assert.deepEqual(OFF.filter((other) => !isOff(withOff(all, name, false), other)), [name]);
-  assert.deepEqual(['Peg', 'Bridge', 'String'].map((name) => missing({ gtOff: withOff(0, name, true) }, 'gt').hide), [['peg', 'string'], ['bridge', 'string'], ['string']]);
+  assert.deepEqual(['Peg', 'Bridge', 'String'].map((name) => missing({ gtOff: withOff(0, name, true) }, 'gt').hide), [['peg', 'gscrew', 'string'], ['bridge', 'bscrew', 'string'], ['string']]);
   assert.deepEqual(missing({}, 'gt'), { hide: [], cavity: [] });
 }
 // 縦の溝のあるノブ。溝の谷まで、下の土台と上の頭が届いている（すき間から下が見えない）

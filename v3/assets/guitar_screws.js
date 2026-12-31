@@ -55,8 +55,17 @@ export function mountScrew(b, draw) {
   draw();
   b.part(before);
 }
+/** ネックのプレート・ペグ・ブリッジ・ピン・ふたのネジ。部品とは別にして、色を選んでから締められるようにする。part = 今の部品の名前 → ネジの部品 */
+const OWN = { bolt: 'nscrew', peg: 'gscrew', bridge: 'bscrew', pin: 'ascrew', lid: 'screw', pickup: 'pscrew' };
+export function heldScrew(b, draw) {
+  const name = OWN[b.partNow?.()];
+  if (!name) return draw();
+  const before = b.part(name);
+  draw();
+  b.part(before);
+}
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
-const HELD = { pscrew: 'pickup', bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
+const HELD = { pscrew: 'pickup', nscrew: 'neck', gscrew: 'peg', bscrew: 'bridge', ascrew: 'pin', bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 const OIL_BITS = SCREW_PARTS.length * 2;
 const WHITE_BITS = OIL_BITS + SCREW_PARTS.length; // 5 白は、さらに上の1ビット
 export const screwColorOf = (value, part) => { const i = SCREW_PARTS.indexOf(part); return (value >> (WHITE_BITS + i)) & 1 ? 5 : (value >> (OIL_BITS + i)) & 1 ? 4 : (value >> (i * 2)) & 3; };
@@ -80,6 +89,7 @@ export function slotScrew(b, x, y, z, r, hex, turn = 0.6, seg = 8) {
 }
 /** 丸く盛り上がった頭に、プラスの溝のあるネジ。z = 頭の縁の高さ。面は胴の中へ隠れる裏を作らない */
 export function domeScrew(b, x, y, z, r, own, turn, detail, holds = true) { // holds = false は、部品を留めていないネジ
+  if (holds && OWN[b.partNow?.()]) return heldScrew(b, () => domeScrew(b, x, y, z, r, own, turn, detail));
   const hex = holds ? fastener(b, own) : own;
   const round = detail > 2 ? 10 : 8;
   const line = (detail > 2 ? [[1, -0.12], [0.93, 0.08], [0.6, 0.25], [0, 0.32]] : [[1, 0], [0.62, 0.24], [0, 0.32]]).map(([a, h]) => new THREE.Vector2(a * r, h * r));
