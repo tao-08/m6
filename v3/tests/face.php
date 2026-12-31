@@ -143,3 +143,31 @@ sort($modules);
 $reached = array_keys($reached);
 sort($reached);
 check('楽器の3D: 読み込むファイルは INSTRUMENT_MODULES と同じ', $reached, $modules);
+
+// 楽器のページが最初に取りに行かせる一覧（modulepreload）は、入口から import でつながるファイルと同じ。足りないと遅くなり、余ると無駄に読む
+foreach (['instrument_sim' => 'instrument_sim.php', 'instrument_gallery' => 'partials/instrument_view.php'] as $entry => $page) {
+    $reached = [];
+    $queue = [$entry];
+    while ($queue) {
+        $name = array_pop($queue);
+        if (isset($reached[$name])) {
+            continue;
+        }
+        $reached[$name] = true;
+        preg_match_all('/^(?:import|export)\b[^;]*?\bfrom \'(\.\/[^\']+)\.js\';/m', (string)file_get_contents(__DIR__ . "/../assets/{$name}.js"), $found);
+        foreach ($found[1] as $next) {
+            $queue[] = (str_starts_with($name, 'toon/vendor/') ? 'toon/vendor/' : '') . substr($next, 2);
+        }
+    }
+    preg_match('/instrument_module_head\(\'' . $entry . '\', (\[.*?\]\)?\]?)\) \?>/s', (string)file_get_contents(__DIR__ . "/../{$page}"), $call);
+    preg_match_all('/\'(\w+)\'/', $call[1] ?? '', $found);
+    $names = $found[1];
+    if (str_contains($call[1] ?? '', 'instrument_fx_*')) {
+        array_push($names, ...array_map(static fn (string $path): string => basename($path, '.js'), glob(__DIR__ . '/../assets/instrument_fx_*.js')));
+    }
+    $listed = array_unique(array_diff([$entry, ...INSTRUMENT_MODULES, ...$names], INSTRUMENT_LATER));
+    $reached = array_keys($reached);
+    sort($reached);
+    sort($listed);
+    check("楽器の3D: {$entry} が最初に読むファイルの一覧", $listed, $reached);
+}
