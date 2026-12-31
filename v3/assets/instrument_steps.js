@@ -23,15 +23,15 @@ import { knobNamesOf } from './instrument_sound.js';
 const { FaceParts } = window;
 
 /** 胴の木材。色は INSTRUMENT_COLORS、grain・flat は柾目と板目の GRAIN の番号。板目にするかは、欄の「板目」で選ぶ */
-const ALDER = { name: 'アルダー', color: 19, grain: 14, flat: 15 };
-const ASH = { name: 'アッシュ', color: 25, grain: 17, flat: 16 };
-const MAPLE = { name: 'メイプル', color: 18, grain: 18, flat: 19 };
+const ALDER = { name: 'アルダー', color: 19, grain: 14, flat: 15, neck: 71, board: 9 };
+const ASH = { name: 'アッシュ', color: 25, grain: 17, flat: 16, neck: 74, board: 12 };
+const MAPLE = { name: 'メイプル', color: 18, grain: 18, flat: 19, neck: 1, board: 0 };
 export const WOODS = [
   ALDER, ASH, MAPLE,
-  { name: 'マホガニー', color: 26, grain: 2, flat: 20 }, { name: 'ウォルナット', color: 27, grain: 2, flat: 21 }, { name: 'ローズウッド', color: 28, grain: 2, flat: 22 },
-  { name: 'アルダー・淡色', color: 47, grain: 14, flat: 15 }, ALDER, { name: 'アルダー・濃色', color: 49, grain: 14, flat: 15 },
-  { name: 'アッシュ・淡色', color: 46, grain: 17, flat: 16 }, ASH, { name: 'アッシュ・飴色', color: 48, grain: 17, flat: 16 },
-  { name: 'メイプル・淡色', color: 46, grain: 18, flat: 19 }, MAPLE, { name: 'メイプル・飴色', color: 48, grain: 18, flat: 19 },
+  { name: 'マホガニー', color: 26, grain: 2, flat: 20, neck: 3, board: 15 }, { name: 'ウォルナット', color: 27, grain: 2, flat: 21, neck: 4, board: 16 }, { name: 'ローズウッド', color: 28, grain: 2, flat: 22, neck: 5, board: 1 },
+  { name: 'アルダー・淡色', color: 47, grain: 14, flat: 15, neck: 72, board: 10 }, ALDER, { name: 'アルダー・濃色', color: 49, grain: 14, flat: 15, neck: 73, board: 11 },
+  { name: 'アッシュ・淡色', color: 46, grain: 17, flat: 16, neck: 75, board: 13 }, ASH, { name: 'アッシュ・飴色', color: 48, grain: 17, flat: 16, neck: 76, board: 14 },
+  { name: 'メイプル・淡色', color: 46, grain: 18, flat: 19, neck: 20, board: 2 }, MAPLE, { name: 'メイプル・飴色', color: 48, grain: 18, flat: 19, neck: 9, board: 5 },
 ];
 export const WOOD_ORDER = [0, 6, 8, 1, 9, 11, 2, 12, 14, 3, 4, 5]; // 見せる順。途中の楽器には番号で残るので、WOODS は末尾へ足し、間を詰めない
 export const FLAT_GRAINS = [3, 15, 16, 19, 20, 21, 22]; // 3 はどの木でもない板目。形の標準と、前に保存した楽器に残る
@@ -39,7 +39,7 @@ export const woodAs = (wood, flat) => ({ ...wood, grain: flat ? wood.flat : wood
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 export const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
-export const isNeckPaint = (i) => NECK_PAINTS.includes(i) || i >= FaceParts.NECK_PICK; // 胴の色から選んだものも塗装
+export const isNeckPaint = (i) => NECK_PAINTS.includes(i) || i >= FaceParts.NECK_PICK && i < FaceParts.NECK_WOOD_PICK; // 胴の色から選んだものも塗装
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
 const STEPS = [
@@ -420,14 +420,16 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     delete own.figure[p];
     delete own.varnished[p];
     delete own.seated[p];
-    return { ...sim.standard(p, shape), ...unpainted(woodAs(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)], flatNow())), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3 };
+    return { ...sim.standard(p, shape), ...unpainted(woodAs(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)], flatNow())), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3, ...(own.wood[p] === undefined ? {} : { [`${p}Neck`]: WOODS[own.wood[p]].board }) };
   }
 
   function pickWood(i) {
     own.wood[pre()] = i;
     delete own.pattern?.[pre()];
     const wood = woodAs(WOODS[i], flatNow());
-    sim.setParts(own.painted[pre()] ? { [`${pre()}Grain`]: value('Grain') && wood.grain } : { [`${pre()}Color`]: wood.color, [`${pre()}Grain`]: wood.grain });
+    own.neck[pre()] = wood.neck; // ネックと指板も同じ木にする。あとから別の木に選び直せる
+    const neck = { [`${pre()}Wood`]: wood.neck, [`${pre()}Neck`]: wood.board };
+    sim.setParts(own.painted[pre()] ? { [`${pre()}Grain`]: value('Grain') && wood.grain, ...neck } : { [`${pre()}Color`]: wood.color, [`${pre()}Grain`]: wood.grain, ...neck });
   }
 
   function pickFlat(on) {

@@ -151,6 +151,10 @@ float grain(vec3 p) {
   return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
 #elif GRAIN_KIND == 29
   return walnutGrain(p);
+#elif GRAIN_KIND == 31
+  return alderGrain(vec2(p.x + p.z * 0.6, p.y), 70.0, 0.0, 0.16);
+#elif GRAIN_KIND == 32
+  return ashGrain(vec2(p.x + p.z * 0.6, p.y), 190.0, 0.0);
 #elif GRAIN_KIND == 2 || GRAIN_KIND == 30 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));

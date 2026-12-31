@@ -12,7 +12,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
-import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
+import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
@@ -1602,7 +1602,7 @@ function bodyWoodGroup(pre) {
   if (current < 0 && grain === 3) current = find(() => true);
   const apply = (wood) => ({ [`${pre}Grain`]: wood.grain, [`${pre}GrainDepth`]: 1, [`${pre}GrainBody`]: 1 });
   return stepGroups.woods('ボディの木材', WOODS.map((w) => woodAs(w, flat)), WOOD_ORDER, current,
-    (i) => setParts({ [`${pre}Color`]: WOODS[i].color, ...apply(woodAs(WOODS[i], flat)), [`${pre}Metallic`]: 0 }),
+    (i) => setParts({ [`${pre}Color`]: WOODS[i].color, ...apply(woodAs(WOODS[i], flat)), [`${pre}Metallic`]: 0, [`${pre}Wood`]: WOODS[i].neck, [`${pre}Neck`]: WOODS[i].board }), // ネックと指板も同じ木
     flat, (on) => setParts(apply(woodAs(WOODS[current] || { grain: 2, flat: 3 }, on)))); // 木材の色でないときは、色を残して木目だけ
 }
 
@@ -1665,7 +1665,7 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
     optionGroup('フレット', `${pre}Fret`, ['普通', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
   ], neck: [
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order.filter(necksOf), undefined, undefined, pick),
-    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
+    woodDepthGroup('ネックの木目', `${pre}NeckGrain`, neckKindOf(parts[`${pre}Wood`], neckHex), new THREE.Color(neckHex), cuts.neck),
   ], finish: [
     // 艶の出る裏を斜めから写す
     finishGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6], neckFinishOf({ ...parts, [`${pre}NeckFinish`]: 0 }, pre)),
@@ -1690,7 +1690,7 @@ function neckWoodGroup(pre) {
   const maple = own === FaceParts.NECK_COLORS[1];
   const as = (v) => (maple && v === 0 ? 1 : v);
   return boardThumbs('ネックの木材', key, { ...NECK_WOOD_NAMES, 0: '標準' }, maple ? NECK_WOOD_ORDER : [0, ...NECK_WOOD_ORDER],
-    [own, ...FaceParts.NECK_COLORS.slice(1)], (hex) => NECK_KINDS[hex] || NECK_KIND, woodCuts(parts, instrument).neck, as(parts[key]), (i) => setParts({ [key]: i }), as(standardOf(key)));
+    [own, ...FaceParts.NECK_COLORS.slice(1)], (hex, i) => neckKindOf(i, hex), woodCuts(parts, instrument).neck, as(parts[key]), (i) => setParts({ [key]: i }), as(standardOf(key)));
 }
 
 /** ブリッジの名前（gtArm の番号順）。同じ番号でも形で実物の呼び名が違う */
@@ -1981,7 +1981,7 @@ const stepGroups = {
   },
   /** ネックと指板の木材。木目の見本と木の名前のカードで選ぶ */
   neckWoods: (current, pick) => [
-    boardThumbs('ネックの木材', `${instrument}Wood`, NECK_WOOD_NAMES, NECK_WOOD_ORDER, FaceParts.NECK_COLORS, (hex) => NECK_KINDS[hex] || NECK_KIND, woodCuts(parts, instrument).neck, current, pick),
+    boardThumbs('ネックの木材', `${instrument}Wood`, NECK_WOOD_NAMES, NECK_WOOD_ORDER, FaceParts.NECK_COLORS, (hex, i) => neckKindOf(i, hex), woodCuts(parts, instrument).neck, current, pick),
     neckGroups(instrument).neck[1],
   ],
   boardWoods: () => [
