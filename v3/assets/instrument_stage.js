@@ -197,7 +197,7 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
   const movers = apart.flatMap((name) => {
     // old = 選び直す前の形。ピックアップとそのネジは、前から変わらない物を動かさない
     const kept = old && ['pickup', 'pscrew'].includes(name) ? new Set(piecesOf(old, name, true).map(signOf)) : null;
-    return (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name, kept ? true : SPLIT.includes(name))).flatMap((geometry) => {
+    return (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name, kept ? true : name === 'coil' || SPLIT.includes(name))).flatMap((geometry) => {
     if (kept?.has(signOf(geometry))) { if (!carried || carried(name, geometry)) add(geometry, ORDER.parts); return []; }
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
@@ -207,6 +207,14 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     });
   });
   movers.push(...falling);
+  // コイルはピックアップの下側。別々に飛ばすと枠や本体を突き抜けるので、いちばん近いピックアップと一緒に動かす
+  const bodies = movers.filter(({ name }) => name === 'pickup');
+  for (let i = movers.length - 1; bodies.length && i >= 0; i--) {
+    if (movers[i].name !== 'coil') continue;
+    const [{ mesh, center }] = movers.splice(i, 1);
+    const near = bodies.reduce((best, one) => (Math.abs(one.center.y - center.y) < Math.abs(best.center.y - center.y) ? one : best));
+    near.mesh.add(mesh);
+  }
   if (cavity.includes('head')) openHead(obj, movers.find(({ name }) => name === 'neck')?.mesh || group); // 飛んでくるネックと一緒に動かす
   if (whole && wanted.has('body')) { // ザグリが、飛んでくる胴より先に出ないようにする
     const body = new THREE.Group();
