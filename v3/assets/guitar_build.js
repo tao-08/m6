@@ -1338,6 +1338,11 @@ function stringed(p, bass, detail = 1) {
   const neckCuts = stripeCuts && stripeCuts.slice(0, 1); // ネックは中央の濃い木だけ。両脇の濃い木はヘッドだけにある（330 と 360 の裏の写真）
   const sheer = (hex, burst) => (WOOD_HEX.has(hex) ? (hex === MAPLE ? '#8a5c38' : darker(hex, 0.45)) : burst ? darker(hex, 0.55) : null);
   const neckDark = stripeCuts && sheer(neckWood, p[`${pre}Wood`] === NECK_BODY && bursts);
+  /** ネックの裏のサンバースト（4001）。中央が橙で、両脇と、胴とヘッドの手前は縁の色。幅と長さは裏の写真から */
+  const neckShade = tongue && body.curves.neckBurst === index && p[`${pre}Wood`] === NECK_BODY ? (x, y) => {
+    const along = smooth((y - tongue.joint - tongue.peak - 0.007) / 0.027) * smooth((top - HEAD_BLEND - y) / (HEAD_JOIN - HEAD_BLEND));
+    return burstMix(new THREE.Color(), bursts, stops, 0.66 * along * (1 - smooth((Math.abs(x) / tongue.half(y) - 0.1) / 0.7)));
+  } : null;
   const headDark = stripeCuts && (headBursts || woodenHead || FaceParts.WOOD_GRAINS.includes(headGrain)) ? darker(headEdge, 0.55) : null;
   const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
@@ -1398,7 +1403,7 @@ function stringed(p, bass, detail = 1) {
           if (scoop) rows.splice(4, rows.length - 5, scoop.from - 0.004, ...Array.from({ length: 15 }, (_, i) => scoop.from + scoop.run * (i / 14) ** 1.5));
           if (tongue) { // 舌の上は、胴の表から指板までの木をまっすぐ足す。舌の先からは、ネックの裏へすくう
             taper(low, joint + tongue.side, 0, high - rim + thick + 0.002, rim - thick - 0.002, neckWood, neckFinish);
-            addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark], neckCuts);
+            addWood(b, neckScoop({ wide, tip: tongueTip(tongue, 16), back: thick - rim, run: 0.034, join, high, deep: shaft, sides: round * 2, steps: detail > 1 ? 16 : 6 }), [neckWood, neckFinish, neckDark, neckShade], neckCuts);
           } else addWood(b, roundNeck(wide, low, join, high, deep, round, rows, (y) => heel ? 0.75 * smooth(1 - (y - joint - lip - heel.flat) / heel.run) : (block ? 0 : lp ? 0.7 : 1) * smooth(1 - (y - joint - lip) / 0.04)), [neckWood, neckFinish, neckDark], neckCuts);
           if (block) { // PRS とリッケンバッカー: ネックの裏から段になって出る、先の丸い塊
             const trim = 0.0015;
@@ -1420,7 +1425,7 @@ function stringed(p, bass, detail = 1) {
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
         if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, detail });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
-        if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, 1, () => 0, true), [neckWood, neckFinish, neckDark], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
+        if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, neckShade ? 5 : 1, () => 0, true), [neckWood, neckFinish, neckDark, neckShade], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
         else addWood(b, roundNeck(wide, join, top, high, shaft, round, 6, flat, 'end'), [neckWood, neckFinish, neckDark], neckCuts);
         // ヘッドの下の端の丸みが溝に見えないように、少し重ねる
         const face = front + 0.0022; // ヘッドの面の高さ
@@ -1537,7 +1542,7 @@ function stringed(p, bass, detail = 1) {
   const fan = real ? real.spread * unit / (strings - 1) - gap : 0; // 弦を支える位置までに広がる分
   // ヘッドは形ごとの角度でネックから後ろへ倒れる。NECK_ANGLES の形（リアル）はネックも胴に対して倒れる
   const headK = own ? width / own.nut[2] : 0;
-  const five = own?.sides && { sides: own.sides, wrap: (own.tuner.kind === 'bassOpen' ? 6.2 : 4.6) * (own.tuner.size || 1) * headK, guide: own.guide || 'step', k: headK, metal, detail,
+  const five = own?.sides && { sides: own.sides, wrap: (['bassOpen', 'bassHood'].includes(own.tuner.kind) ? 6.2 : 4.6) * (own.tuner.size || 1) * headK, guide: own.guide || 'step', k: headK, metal, detail,
     guides: p.real && detail > 1 ? (own.retainers || []).map(([x, y]) => [x * headK, top - y * headK]) : [] };
   const stringsFrom = b.size();
   b.part('string');
