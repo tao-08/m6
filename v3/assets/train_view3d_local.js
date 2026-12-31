@@ -367,7 +367,8 @@ const trainLocal = (() => {
         const [x, b] = [rx4(s), lane(s)];
         box('flat', s + 2.7, s + 3, x - 0.62, x + 0.62, b, b + 0.03, '#f7f6f0', { skip: 'uB' });
       });
-      SIGNALS.forEach((s) => signal(s, rx4(s) + 2.3, lane(s) + 3.7, 'green', lane(s) + GROUND, 0, true));
+      const beside = (s) => { const gap = s > 3690 ? EAST.R(s) - rx4(s) : 9; return rx4(s) + (gap > 0 && gap < 4.6 ? gap / 2 : 2.3); }; // すぐ右に別の線路があれば、その間の真ん中
+      SIGNALS.forEach((s) => signal(s, beside(s), lane(s) + 3.7, 'green', lane(s) + GROUND, 0, true));
     });
   };
 
