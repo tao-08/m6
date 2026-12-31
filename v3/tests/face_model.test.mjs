@@ -100,11 +100,11 @@ assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの�
     assert.equal(FaceParts.neckPaintOf(FaceParts.neckPickOf(i)), i);
   });
   for (const i of [0, 20, 71, 76]) assert.equal(FaceParts.neckPaintOf(i), -1, `ネック ${i}: 木を塗装と読んだ`);
-  // アイスブルーメタリックは、塗った所だけが専用の金属の粉になる
+  // メタリック薄は、胴と、胴と同じ色で塗ったヘッドとネックに付く
   const metals = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 3, ...o }), real: true, skins: true }, 1).geometry.userData.finishes.filter((f) => /^(body|wood):/.test(f) && f.split(':')[1].split('-')[4] === '3');
-  assert.ok(metals({ gtColor: 50 }).length && metals({ gtColor: 3, gtHead: 61 }).length && metals({ gtColor: 3, gtWood: 77 }).length, 'アイスブルーメタリックが光らない');
-  assert.equal(metals({ gtColor: 17, gtMetallic: 1 }).length + metals({ gtColor: 20 }).length + metals({ gtColor: 50, gtMetallic: 1 }).length, 0, 'メタリック濃とゴールドトップまで変わった');
-  assert.ok(metals({ gtColor: 3, gtMetallic: 2 }).length, 'メタリック薄がほかの色に付かない');
+  const plain = metals({ gtColor: 50, gtMetallic: 2 }).length;
+  assert.ok(plain && metals({ gtColor: 50, gtMetallic: 2, gtHead: 61 }).length > plain && metals({ gtColor: 50, gtMetallic: 2, gtWood: 77 }).length > plain, 'メタリック薄が付かない');
+  for (const o of [{ gtColor: 50 }, { gtColor: 50, gtMetallic: 1 }, { gtColor: 20 }, { gtColor: 3, gtHead: 61, gtWood: 77 }]) assert.equal(metals(o).length, 0, `${JSON.stringify(o)}: 選んでいないのにメタリック薄になる`);
 }
 count++;
 console.log('  ok   ネックの色を選べる');

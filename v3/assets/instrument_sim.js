@@ -12,7 +12,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
-import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, ICE_METALLIC, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
+import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
@@ -1274,14 +1274,13 @@ function partToggle(key, label, after = () => {}) {
   return el('label', { class: standardClass('isim-toggle', parts[key] === standardOf(key)) }, input, el('span', { text: label }));
 }
 
-/** メタリックの薄と濃。どちらか1つだけ付く。ゴールドトップは変わらないので出さず、アイスブルーメタリックは濃を外すと薄に戻る */
+/** メタリックの薄と濃。どちらか1つだけ付く。ゴールドトップは変わらないので出さない */
 function metallicToggles(pre, painted = true) {
-  const [key, color] = [`${pre}Metallic`, parts[`${pre}Color`]];
-  if (painted && color === GOLD_TOP) return [];
-  const now = parts[key] || (painted && color === ICE_METALLIC ? METALLIC_LIGHT : 0);
+  if (painted && parts[`${pre}Color`] === GOLD_TOP) return [];
+  const key = `${pre}Metallic`;
   return [[METALLIC_LIGHT, 'メタリック薄'], [METALLIC_DEEP, 'メタリック濃']].map(([value, label]) => {
     const input = el('input', { type: 'checkbox' });
-    input.checked = now === value;
+    input.checked = parts[key] === value;
     input.addEventListener('change', () => setParts({ [key]: input.checked ? value : 0 }));
     return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
   });
