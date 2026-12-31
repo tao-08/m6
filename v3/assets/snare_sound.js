@@ -86,12 +86,12 @@ const WIRE_MASS = { steel: 1, bronze: 1.12 };
  * loss = 内部の損失、rub = 高い振動ほど速く減る分（1/s を 1kHz あたり）。loss と rub は推定
  */
 const HEADS = {
-  coated: { mu: 0.40, h: 0.254e-3, loss: 0.003, rub: 1.5 },
-  clear: { mu: 0.353, h: 0.254e-3, loss: 0.002, rub: 1 },
-  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.007, rub: 3.5 },
-  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.002, rub: 1 },
-  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.002, rub: 1 },
-  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.0025, rub: 1.3 },
+  coated: { mu: 0.40, h: 0.254e-3, loss: 0.001, rub: 0.5 },
+  clear: { mu: 0.353, h: 0.254e-3, loss: 0.0008, rub: 0.3 },
+  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.0025, rub: 1.5 },
+  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.0008, rub: 0.3 },
+  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.0008, rub: 0.3 },
+  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.001, rub: 0.4 },
 };
 /** 標準の締め具合。ボルトが手で締まった所からの回転数 */
 export const TURNS = { batter: 1.5, reso: 2.6 };
