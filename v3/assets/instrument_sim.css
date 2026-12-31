@@ -189,7 +189,7 @@
 .isim-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 
 /* シェイプの標準の値。選択中の枠と重なっても見分けられるように、背景だけ変える */
-.isim .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
+:is(.isim, [data-more]) .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
 .isim-swatch.is-standard, .isim-toggle.is-standard { border-radius: var(--r-sm); }
 .isim-toggle { padding: 0 8px; }
 .isim-note { margin: 12px 0 0; }
@@ -284,7 +284,7 @@
 /* 3D で回せるつまみのスライダー。キーで選んだときだけ見える */
 .isim-slide.is-solid:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .isim-variant:disabled { opacity: .4; cursor: default; }
-.isim .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
+:is(.isim, [data-more]) .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
 
 /* ステッカー */
 .isim-tip { cursor: help; vertical-align: middle; }
