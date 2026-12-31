@@ -52,7 +52,7 @@ export const el = (tag, attrs = {}, ...children) => {
 
 /** つまみの名前。鳴り方が変わらないつまみは null */
 function labelOf(sound, name, on) {
-  if (name[0] === 'R') return name === 'RV' ? 'ボリューム' : 'トーン'; // ジャズマスターの、上の角の回路
+  if (name[0] === 'R') return name === 'RV' ? 'プリセットボリューム' : 'プリセットトーン'; // ジャズマスターの、上の角の回路
   if (sound.eq) return { V: 'ボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'トーン' }[name];
   const own = sound.knobs.includes('V0'), [kind, n] = name;
   if (kind === 'B' || kind === 'M') return null; // スティングレイ。回路の値がわからない
@@ -547,7 +547,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   /** 楽器のつまみ。胴のつまみと同じ並び。rest = 組み立てたときの向きに当たる位置 */
   const knobs = () => { const rest = sound ? restOf(sound) : {}; return (sound?.knobs ?? []).map((name) => ({ name, label: flicked.rhythm || (sound.eq && !on && 'BM'.includes(name)) ? null : labelOf(sound, name, on), value: turns[name], rest: rest[name] })); };
   /** 3D の、上の角の回路のローラー（ネックに近い順。スイッチに近い方が音量）。回路が無い楽器は空 */
-  const rollers = () => (sound?.switches.some((v) => v.id === 'rhythm') ? ['RV', 'RT'].map((name) => ({ name, label: `リズム ${labelOf(sound, name, on)}`, value: turns[name], rest: 1 })) : []);
+  const rollers = () => (sound?.switches.some((v) => v.id === 'rhythm') ? ['RV', 'RT'].map((name) => ({ name, label: labelOf(sound, name, on), value: turns[name], rest: 1 })) : []);
   /** 3D のつまみを回したとき。done = 手を離した（音を作り直して鳴らす） */
   function turn(name, value, done = false) {
     turns[name] = value;
