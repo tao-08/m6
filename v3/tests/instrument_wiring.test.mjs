@@ -122,6 +122,16 @@ test('つながった穴の中に、厚さの無い板が立たない。アコ�
   assert.equal(list.filter(([x, y, z]) => Math.abs(x) < 0.09 && Math.abs(y) < 0.14 && z > low + (high - low) * 0.4).length, 0);
 });
 
+test('レスポールの切り替えの3本は束で、アースは四角に並ぶつまみのとなりどうしをつなぐ', () => {
+  const controls = [...Array(4).fill({ kind: 'pot' }), { kind: 'toggle' }];
+  for (const shape of [2, 21, 22]) {
+    assert.ok(wiringOf('gt', shape).braided);
+    const links = wiresOf('gt', shape, controls, 2, {});
+    assert.equal(links.filter((v) => v.kind === 'hot' && [v.from[0], v.to[0]].includes(4)).length, 3);
+    assert.deepEqual(links.filter((v) => v.from[1] === 'can' && v.to[1] === 'can').map((v) => [v.from[0], v.to[0]]), [[0, 1], [1, 3], [3, 2]]);
+  }
+});
+
 test('線は、まっすぐ張ったときより少しだけ長く、余りすぎず、両端は動かず、底より下へ垂れない', async () => {
   const { slacken } = await import('../assets/guitar_inside.js');
   const along = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);

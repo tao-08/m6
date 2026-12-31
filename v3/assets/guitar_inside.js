@@ -848,6 +848,24 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     b.part(own);
   };
   const step = ({ p: [x, y, z], out: [ox, oy] }, d, drop) => [x + ox * d * MM, y + oy * d * MM, Math.max(floor, z - drop * MM)];
+  const braided = wiringOf(pre, shape)?.braided ? controls.findIndex((v) => v.kind === 'toggle') : -1;
+  let trunk = null; // 切り替えから電装の穴の入口までの、3本の束の真ん中
+  /** 束の中の1本。lug = 切り替えの端子、end = 行き先の端子 */
+  const strand = (start, lug, end) => {
+    if (!trunk) {
+      const v = controls[braided], from = [v.x, v.y - 8 * MM], volumes = cans.filter((_, i) => i % 2), goal = [0, 1].map((k) => (k ? volumes.reduce((sum, q) => sum + q.y, 0) : volumes.reduce((sum, q) => sum + q.x, 0)) / volumes.length);
+      const z = Math.max(floor, start.p[2] - 4 * MM), path = loose([[...from, z], ...passage(from, goal).map(([x, y]) => [x, y, z]), [...goal, z]]);
+      const cut = path.findIndex(([x, y]) => cans.some((q) => Math.hypot(q.x - x, q.y - y) < 20 * MM));
+      trunk = path.slice(0, cut < 3 ? undefined : cut);
+    }
+    const side = { a0: -1, out: 0, a2: 1 }[lug], last = trunk.at(-1);
+    const bundle = trunk.map(([x, y, z], i) => {
+      const [p, q] = [trunk[Math.max(0, i - 1)], trunk[Math.min(trunk.length - 1, i + 1)]], [dx, dy] = [q[0] - p[0], q[1] - p[1]], flat = Math.hypot(dx, dy) || 1;
+      return [x - dy / flat * side * 1.7 * MM, y + dx / flat * side * 1.7 * MM, z - (side ? 0 : 1.5 * MM)];
+    });
+    const tail = step(end, 6, 3), low = Math.max(floor, Math.min(last[2], tail[2]) - 2 * MM);
+    return [start.p, step(start, 3, 5), ...bundle, ...passage(last, tail).map(([x, y]) => above([x, y, low])), tail, end.p];
+  };
   order.forEach((m, i) => road('pickup', roundRect(m.x, m.y, m.w * 0.9, m.h * 0.8, m.r * 0.8, m.turn || 0).map(([x, y]) => [x, y, surf(m.x, m.y) + 1 * MM]), { used: [numbers[i]], closed: true })); // コイルを回る分
   links.forEach(({ kind, from, to, role, used }, n) => {
     const back = kind === 'earth', coil = kind === 'split', hex = coil ? '#4c7a4e' : CLOTH[back ? 1 : 0], end = terminal(to), spread = ((n % 5) - 2) * 1.5 * MM;
@@ -876,6 +894,20 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     const [a, z] = [start.p, end.p], long = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
     if (from[0] === to[0]) { t.wire([a, step(start, 2, 6), z], hex, 0.6); if (role) road(role, [a, step(start, 2, 6), z], { back, used, r: 1.1 }); return; }
+    if (braided >= 0 && kind === 'hot' && [from[0], to[0]].includes(braided)) { // 切り替えの3本
+      const homeward = to[0] === braided, line = strand(homeward ? end : start, homeward ? to[1] : from[1], homeward ? start : end);
+      t.wire(line, BRAID, 1.1);
+      if (role) road(role, homeward ? [...line].reverse() : line, { back, used, r: 1.7 });
+      return;
+    }
+    if (braided >= 0 && from[1] === 'can' && to[1] === 'can') { // ポットの背中どうしは、向かい合う縁を短くつなぐ
+      const [p, q] = [controls[from[0]], controls[to[0]]], [dx, dy] = [q.x - p.x, q.y - p.y], far = Math.hypot(dx, dy), [ux, uy] = [dx / far, dy / far];
+      const at = (v, d, side, drop) => [v.x + ux * d * MM - uy * side * MM, v.y + uy * d * MM + ux * side * MM, mount(v) - drop * MM];
+      const line = [at(p, 5.5, 0, 12.4), at(p, 9, 1, 14), at(p, far / MM / 2, 3, 14.5), at(q, -9, 1, 14), at(q, -5.5, 0, 12.4)];
+      t.wire(line, hex);
+      if (role) road(role, line, { back, used });
+      return;
+    }
     const low = Math.max(floor, Math.min(a[2], z[2]) - (3 + n % 3) * MM), away = Math.min(0.12 * long, 6 * MM) * (n % 2 ? 1 : -1) + spread;
     const turnsAt = passage(step(start, 4, 3), step(end, 4, 3));
     const middle = turnsAt.length ? turnsAt.map(([x, y]) => [x + spread * 0.5, y + spread * 0.5, lane(x, y, low)]) : [[(a[0] + z[0]) / 2 - (z[1] - a[1]) / long * away, (a[1] + z[1]) / 2 + (z[0] - a[0]) / long * away, low]];
