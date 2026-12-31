@@ -380,15 +380,23 @@ function ring({ list, line, steps, a, b }, gains, size, rate) {
  * 駒が動いた分は弦も動く（駒の所で全部、フレットの所で 0）。push = 駒が受ける力（N）、spots = rows ごとの駒からの距離（m）
  */
 function shake(rows, push, modes, spots, L, rate) {
-  const size = push.length;
-  for (const mode of modes) {
-    const w = 2 * PI * mode.f / rate, r = Math.exp(-w * mode.loss / 2), a1 = 2 * r * Math.cos(w), a2 = -r * r, give = mode.foot * r * Math.sin(w) / (w * rate * rate);
-    const heavy = spots.map((x) => mode.foot * (1 - x / L) - topAt(mode, x));
-    let [y1, y2] = [0, 0];
+  const size = push.length, ways = modes.map((mode) => {
+    const w = 2 * PI * mode.f / rate, r = Math.exp(-w * mode.loss / 2);
+    return { a: 2 * r * Math.cos(w), b: -r * r, give: mode.foot * r * Math.sin(w) / (w * rate * rate), heavy: spots.map((x) => mode.foot * (1 - x / L) - topAt(mode, x)) };
+  });
+  // 揺れ方が160ほどあり、1つずつ全部の標本を回すと1音に0.3秒かかる。4つの揺れ方と2つの列をまとめて、1回で進める
+  const none = { a: 0, b: 0, give: 0, heavy: spots.map(() => 0) }, spare = rows.length % 2 ? new Float64Array(size) : null;
+  for (let k = 0; k < ways.length; k += 4) for (let j = 0; j < rows.length; j += 2) {
+    const [m0, m1 = none, m2 = none, m3 = none] = ways.slice(k, k + 4), one = rows[j], two = rows[j + 1] ?? spare;
+    const { a: a0, b: b0, give: g0 } = m0, { a: a1, b: b1, give: g1 } = m1, { a: a2, b: b2, give: g2 } = m2, { a: a3, b: b3, give: g3 } = m3;
+    const [p0, p1, p2, p3] = [m0.heavy[j], m1.heavy[j], m2.heavy[j], m3.heavy[j]], [q0, q1, q2, q3] = [m0, m1, m2, m3].map((m) => m.heavy[j + 1] ?? 0);
+    let x0 = 0, x1 = 0, x2 = 0, x3 = 0, y0 = 0, y1 = 0, y2 = 0, y3 = 0; // x = 今、y = 1つ前
     for (let i = 1; i < size; i++) {
-      const y = a1 * y1 + a2 * y2 + give * push[i - 1];
-      y2 = y1; y1 = y;
-      for (let j = 0; j < rows.length; j++) rows[j][i] += heavy[j] * y;
+      const u = push[i - 1];
+      const n0 = a0 * x0 + b0 * y0 + g0 * u, n1 = a1 * x1 + b1 * y1 + g1 * u, n2 = a2 * x2 + b2 * y2 + g2 * u, n3 = a3 * x3 + b3 * y3 + g3 * u;
+      y0 = x0; x0 = n0; y1 = x1; x1 = n1; y2 = x2; x2 = n2; y3 = x3; x3 = n3;
+      one[i] += p0 * n0 + p1 * n1 + p2 * n2 + p3 * n3;
+      two[i] += q0 * n0 + q1 * n1 + q2 * n2 + q3 * n3;
     }
   }
 }
@@ -617,7 +625,7 @@ const rhythmOf = (sound) => ({ ...sound, pot: 1e6, loud: 'B', tonePot: { value: 
 /** ハムバッカーのコイルを1つだけ使う。2つのコイルは直列なので、巻きの抵抗とインダクタンスは半分になる。残すのは、もう1つのピックアップに近い側（推定） */
 const splitOf = (k, last) => ({ ...k, coils: [k.coils[last ? 1 : 0]], h: k.h / 2, r: k.r / 2, share: 0.5 });
 /** 波形と、回路の所ごとの電流（アコースティックは null）。set = 切り替えの位置（sound.switches の id ごと）、flip = 2つ目のピックアップを逆相にするか */
-export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, turns = null, on = true, set = {}, flip = false, load = AMP, seconds = 5 }, rate = 44100) {
+export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin = null, tone = 1, volume = 1, eq = null, turns = null, on = true, set = {}, flip = false, load = AMP, seconds = 5, fading = 0.25 }, rate = 44100) {
   const size = Math.ceil(seconds * rate);
   const out = new Float32Array(size);
   const move = swing(sound, { string, fret, force, at, tool }, rate), s = move.string;
@@ -668,7 +676,7 @@ export function sing(sound, { string, fret = 0, force = 1, at, tool, picks, thin
     }
   }
   const gain = LEVELS[sound.acoustic ? 'ac' : sound.pre];
-  const fade = Math.min(size, Math.floor(rate * 0.25)); // 終わりで切れる音を防ぐ
+  const fade = Math.min(size, Math.floor(rate * fading)); // 終わりで切れる音を防ぐ
   for (let i = 0; i < size; i++) out[i] = wave[i] * gain * Math.min(1, (size - i) / fade);
   return { wave: out, flow, sway: swayOf(move) };
 }
