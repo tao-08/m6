@@ -758,9 +758,10 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   b.part('wire');
   /* 線。つなぎ方は guitar_wiring.js。端子から端子へ引く */
   let count = -1;
-  const numbers = order.map((m, i) => { // 何番目のピックアップか。左右に分かれたコイル（プレシジョンベース）は1つに数える
+  const numbers = order.map((m, i) => { // 何番目のピックアップか。左右に分かれたコイル（プレシジョンベース）と、同じ所に重なる形（ハムの穴）は1つに数える
     const near = order[i - 1];
-    return near && Math.abs(near.x - m.x) > 10 * MM && near.y - m.y < 45 * MM ? count : ++count;
+    const same = near && (Math.abs(near.x - m.x) > 10 * MM ? near.y - m.y < 45 * MM : near.y - m.y < MM);
+    return same ? count : ++count;
   });
   const floor = back + 4 * MM; // これより下は裏の板
   const deep = (v) => mount(v) - 14 * MM;

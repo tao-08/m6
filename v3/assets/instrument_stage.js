@@ -137,7 +137,7 @@ function pierce(mesh, carry) {
  * load = 'rest' は flying のうち胴に直に付くものだけを、'board' は板に付くものだけを動かす（残りは、rest では出さず、board では付いた所に出す）
  * seated = ノブの付いた所 [true…]。付いていない所は軸を見せる。drop = そのうち、これから落とすノブの番号
  */
-export function stage(obj, { show, cavity, flying = [], bench = false, load = null, seated = null, drop = [] }) {
+export function stage(obj, { show, cavity, flying = [], bench = false, load = null, seated = null, drop = [], old = null }) {
   const source = obj.children[0];
   unstage(obj);
   source.visible = false;
@@ -194,14 +194,27 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (name === 'route' && pocket?.open) group.add(own(pocket.open, bare, ORDER.inside)); // ピックアップの穴の中から、つながった差し込み口が見える
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
-  const movers = apart.flatMap((name) => (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name)).flatMap((geometry) => {
+  const movers = apart.flatMap((name) => {
+    // old = 選び直す前の形。ピックアップとそのネジは、前から変わらない物を動かさない
+    const kept = old && ['pickup', 'pscrew'].includes(name) ? new Set(piecesOf(old, name, true).map(signOf)) : null;
+    return (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name, kept ? true : name === 'coil' || SPLIT.includes(name))).flatMap((geometry) => {
+    if (kept?.has(signOf(geometry))) { if (!carried || carried(name, geometry)) add(geometry, ORDER.parts); return []; }
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
     const mesh = add(geometry, name === 'peg' && cavity.includes('head') ? ORDER.inHead : ORDER.parts); // 穴に差すペグは、穴の中を通る所も見せる
     if (carried && name === 'guard') pierce(mesh, source.userData.carry);
     return moves ? [{ name, mesh, center: boundsOf(geometry).getCenter(new THREE.Vector3()) }] : [];
-  }));
+    });
+  });
   movers.push(...falling);
+  // コイルはピックアップの下側。別々に飛ばすと枠や本体を突き抜けるので、いちばん近いピックアップと一緒に動かす
+  const bodies = movers.filter(({ name }) => name === 'pickup');
+  for (let i = movers.length - 1; bodies.length && i >= 0; i--) {
+    if (movers[i].name !== 'coil') continue;
+    const [{ mesh, center }] = movers.splice(i, 1);
+    const near = bodies.reduce((best, one) => (Math.abs(one.center.y - center.y) < Math.abs(best.center.y - center.y) ? one : best));
+    near.mesh.add(mesh);
+  }
   if (cavity.includes('head')) openHead(obj, movers.find(({ name }) => name === 'neck')?.mesh || group); // 飛んでくるネックと一緒に動かす
   if (whole && wanted.has('body')) { // ザグリが、飛んでくる胴より先に出ないようにする
     const body = new THREE.Group();
@@ -223,6 +236,12 @@ export function openHead(obj, holder) {
   const list = [own(head.mask, mark, ORDER.headMark), own(head.mask, clear, ORDER.headClear), own(head.walls, woodsOf(source.userData.solid).bare, ORDER.head), own(head.see, see, ORDER.see)];
   holder.add(...list);
   return () => holder.remove(...list);
+}
+
+/** 部品の見分け。面の数と、頂点の位置・色の合計 */
+function signOf({ index, attributes }) {
+  const sum = (attribute) => (attribute ? index.array.reduce((total, i) => total + attribute.getX(i) + 2 * attribute.getY(i) + 3 * attribute.getZ(i), 0).toFixed(3) : '');
+  return `${index.count}:${sum(attributes.position)}:${sum(attributes.color)}`;
 }
 
 /** 1つの名前の部品を、いちばん近い場所（at = [[x, y]…]）ごとに分ける。その場所に無ければ null */

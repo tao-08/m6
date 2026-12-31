@@ -55,7 +55,7 @@ import fret from './instrument_fx_fret.js';
 import glitter from './instrument_fx_glitter.js';
 import inlay from './instrument_fx_inlay.js';
 import nut from './instrument_fx_nut.js';
-import peg from './instrument_fx_peg.js';
+import peg, { pegSwap } from './instrument_fx_peg.js';
 import pscrews from './instrument_fx_pscrews.js';
 import sand, { scrape } from './instrument_fx_sand.js';
 import screws, { pinScrews, screwEffect } from './instrument_fx_screws.js';
@@ -91,6 +91,7 @@ export const binding = bind;
 
 /** ペグを付けるとき・外すとき。外すときは undo で逆に流す */
 export const pegging = peg;
+export { pegSwap };
 
 /** 項目を変えたときの動き。names = 変わった項目（gt・ba を除いた名前）、to = 変えた後、painting = 塗る工程。無ければ null */
 export function effectOf(names, pre, to, painting) {
