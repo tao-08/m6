@@ -127,16 +127,22 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   if (!kept?.glow || kept.obj !== currentObj) return;
   kept.glow(flow);
   render();
-}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note), touchable: () => playing && !steps?.on });
+}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note), touchable: () => playing && !building() });
 let playing = false; // 操作の切り替えがプレイか
 let turner = null, arm = null, strings = null; // 3D のつまみと切り替え、アーム、弦
+/** 組み立ての途中か。完成した楽器は、普段の楽器と同じく弾ける */
+const building = () => Boolean(steps?.on && !steps.last);
+/** 鳴らす楽器を今の姿に合わせる。組み立て中と、弦の無い楽器は鳴らない */
+function syncPlayer() {
+  const silent = !hears || instrument === 'kb' || building() || isStringless(parts, instrument);
+  player.set(parts, silent ? '' : instrument);
+  playBtn.hidden = silent;
+}
 function rebuildMesh() {
   xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
   xrayBtn.classList.toggle('is-active', seesInside());
   xrayBtn.setAttribute('aria-pressed', String(seesInside()));
-  const silent = !hears || instrument === 'kb' || Boolean(steps?.on) || isStringless(parts, instrument); // 組み立て中と、弦の無い楽器は鳴らない
-  player.set(parts, silent ? '' : instrument);
-  playBtn.hidden = silent;
+  syncPlayer();
   if (!holder) return;
   if (currentObj) holder.remove(currentObj);
   currentObj = builtObject();
@@ -724,6 +730,13 @@ function renderFavorites() {
   markFavorite();
 }
 
+/** 完成の欄の「ギャラリーに保存」。保存先はお気に入り（非公開）で、保存したあとは押しても消さない */
+function galleryButton() {
+  const saved = favorites.some((fav) => sameCombo(fav, currentCombo()));
+  return el('button', { type: 'button', class: 'btn btn--primary', 'data-gallery': '', disabled: saved ? '' : null, on: { click: toggleFavorite } },
+    el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: saved ? 'check' : 'collections' }), saved ? '保存済み' : 'ギャラリーに保存');
+}
+
 /** 今の組み合わせが登録済みかを、❤ と一覧に反映する */
 function markFavorite() {
   if (!favBtn) return;
@@ -735,6 +748,7 @@ function markFavorite() {
     node.firstElementChild.setAttribute('aria-pressed', String(same));
   });
   favBtn.setAttribute('aria-pressed', String(on));
+  root.querySelector('[data-gallery]')?.replaceWith(galleryButton());
   renderEditing();
 }
 
@@ -850,7 +864,7 @@ async function toggleFavorite() {
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
     const done = await setFavorite(instrument, saved?.parts ?? combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
     // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
-    if (done && !saved && favorites[0]?.exhibit !== undefined) {
+    if (done && !saved && !WORKSHOP && favorites[0]?.exhibit !== undefined) { // 工房には指す先の一覧が無い
       showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
         favsEl.before(node);
         favsEl.scrollLeft = 0; // 登録したものは先頭
@@ -864,7 +878,7 @@ async function toggleFavorite() {
 
 async function setFavorite(kind, combo, on, placed) {
   try {
-    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed }, 'お気に入りを保存できませんでした'));
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed }, `${WORKSHOP ? 'ギャラリーに' : 'お気に入りを'}保存できませんでした`));
     renderFavorites();
     return true;
   } catch (e) {
@@ -1355,6 +1369,7 @@ function renderPanel() {
   thumbWaiting.clear();
   const pre = instrument;
   renderSections();
+  if (steps?.on) syncPlayer(); // 工程を移ると、弾けるかが変わる
   const card = steps?.on && steps.card();
   steps?.renderNav();
   root.classList.toggle('is-done', Boolean(steps?.last));
@@ -1830,7 +1845,7 @@ const stepGroups = {
   done: (again) => el('section', { class: 'isim-group' },
     el('h2', { class: 'isim-group__title', text: '完成' }),
     el('div', { class: 'isim-done' },
-      favBtn && el('button', { type: 'button', class: 'btn btn--primary', on: { click: toggleFavorite } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'favorite' }), 'お気に入り'),
+      favBtn && galleryButton(),
       el('button', { type: 'button', class: 'btn', on: { click: () => root.querySelector('[data-act="png"]').click() } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'download' }), '画像を保存'),
       el('button', { type: 'button', class: 'btn', on: { click: again } }, el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), '最初から'))),
   toggles: (names) => toggleGroup(instrument, names),

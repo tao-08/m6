@@ -65,6 +65,7 @@ return [
     'cloud_done',
     'cloud_off',
     'coffee',
+    'collections',
     'commit',
     'content_copy',
     'contrast',
