@@ -33,7 +33,7 @@ import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
-import { NUT_LOCK, lockNut } from './guitar_nut.js';
+import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
 
@@ -1491,9 +1491,18 @@ function stringed(p, bass, detail = 1) {
       const fine = detail > 2 ? 4 : 1;
       const bolt = heelHalf && !boardEdge; // ボルトオンの指板は、胴の側の端が少し丸く張り出す。下のネックの木も同じ形にする
       const end = boardEnd({ half: wide(foot) / 2 + past, foot, sag: bolt ? BOARD_SAG : 0, corner: (bolt ? BOARD_CORNER : BOARD_ROLL) * mm, fine });
-      const [rim, face] = boardPlate({ end, half: wide(top) / 2 + past, top, z0: front + 0.015 - boardDeep, z1: front + 0.015, roll: BOARD_ROLL * mm, inset: boardEdge ? BOARD_BIND : undefined, fine });
+      // 組み立てる途中は、ナットの置き場を空ける。指板はナットの手前で終わり、ナットはネックの木に載る
+      const seat = p.making && detail > 2 && own && !body.curves.headless && !nutOf(p, pre, c)?.lock ? top + NUT_PAST - own.nut[3] * width / own.nut[2] : top;
+      const [rim, face, tip] = boardPlate({ end, half: wide(seat) / 2 + past, top: seat, z0: front + 0.015 - boardDeep, z1: front + 0.015, roll: BOARD_ROLL * mm, inset: boardEdge ? BOARD_BIND : undefined, fine });
       b.add(rim, boardEdge || board, !boardEdge ? { finish: boardFinish } : bind > 3 && bindFinish ? { finish: bindFinish } : {});
       b.add(face, board, { finish: boardFinish });
+      if (seat < top) {
+        b.add(tip, board, { finish: boardFinish });
+        b.part('neck');
+        const [near, far] = [seat - 0.001, top].map((y) => [wide(y) / 2, y]);
+        b.add(new THREE.ShapeGeometry(new THREE.Shape([[-near[0], near[1]], near, far, [-far[0], far[1]]].map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front + 0.015 - BOARD_DEEP), neckWood, { finish: neckFinish });
+        b.part('board');
+      }
       if (bolt) b.add(smoothNormals(new THREE.ExtrudeGeometry(outline([...end.map(([x, y]) => [x, y + overhang]), [wide(foot) / 2, foot + BOARD_CORNER * mm + overhang], [-wide(foot) / 2, foot + BOARD_CORNER * mm + overhang]], false), { depth: HEEL_DEEP, bevelEnabled: false }).translate(0, 0, front + 0.015 - BOARD_DEEP - HEEL_DEEP), true), neckWood, { finish: neckFinish });
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board, boardFinish);
@@ -1547,7 +1556,7 @@ function stringed(p, bass, detail = 1) {
   const headFrom = b.size();
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
   if (c?.headless) headClamp(b, { top, front, width, unit: real ? unit : u, board, wood: neckWood, finish: neckFinish, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * width * 0.82 / (strings - 1)), metal, detail, high: strung ? FRET_TOP + strung.nutGaps[0] : 0.022, gauges: strung?.gauges, skinOf });
-  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own), nutPick } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(HEAD_ANGLES[pre][p[`${pre}Shape`]]), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish }, skinOf }); // 弦はナットの溝に収まる
+  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own), nutPick } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(HEAD_ANGLES[pre][p[`${pre}Shape`]]), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish, making: p.making }, skinOf }); // 弦はナットの溝に収まる
   else {
     const hShape = curveShape(head.d, 1);
     b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headFace ? neckWood : headBursts ? edgeColor : headColor, { finish: headBack });
@@ -1874,7 +1883,7 @@ function stringed(p, bass, detail = 1) {
     inside.pocket = { ...bolted, ...cutPocket(m.geometry, (i) => names[owner[i]] === 'body', plan) };
   }
   if (inside && own && !c?.headless) {
-    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts, slot: Boolean(heelHalf && !own.rod && !nutPick?.lock) });
+    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts });
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
