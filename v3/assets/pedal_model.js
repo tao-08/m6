@@ -6,7 +6,7 @@
  *  上から見た並びは公式の写真から、横の高さは斜めの写真（Thomann、2機種 20枚）にカメラを合わせて読んだ。
  *  中の寸法はすべて mm。つまみの側が z = 0、手前（踏む側）が +z、入力のジャックが +x、床が y = 0。できあがりは 1 = 1m。
  *  推定: 電池・スイッチの場所、中の線の通り道、つまみの小基板の高さ。
- *  メーカーのロゴは入れない（guitar_head_data.js の HEAD_LOGOS と同じ扱い）。映り込みは scene.environment を使う。照明は持たない。
+ *  メーカーのロゴは入れない（guitar_head_data.js の HEAD_LOGOS と同じ扱い）。明かりと映り込みは lightStudio() が場面に置く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { crease, loft, frameLine, brick, spin, fluted, cord, canvas, texture } from './amp_panel.js';
@@ -19,10 +19,12 @@ const turned = (axis, angle) => new THREE.Matrix4()[`makeRotation${axis}`](angle
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const KINDS = {
-  od3: { paint: '#f0b806', ink: '#17130c', dials: { level: 'LEVEL', tone: 'TONE', drive: 'DRIVE' }, wire: ['#4aa06a', '#3a6fc4', '#c23b34', '#8a5a3a', '#e9e6de'] },
-  bd2: { paint: '#1264b8', ink: '#e2a21c', dials: { level: 'LEVEL', tone: 'TONE', drive: 'GAIN' }, wire: ['#5fae62', '#7a4b9e', '#c23b34', '#8a5a3a', '#e9e6de'] },
+  od3: { paint: '#f0b806', shade: '#c98a00', ink: '#17130c', dials: { level: 'LEVEL', tone: 'TONE', drive: 'DRIVE' }, wire: ['#4aa06a', '#3a6fc4', '#c23b34', '#8a5a3a', '#e9e6de'] },
+  bd2: { paint: '#1264b8', shade: '#0c3f82', ink: '#e2a21c', dials: { level: 'LEVEL', tone: 'TONE', drive: 'GAIN' }, wire: ['#5fae62', '#7a4b9e', '#c23b34', '#8a5a3a', '#e9e6de'] },
 };
 export const PEDAL_KINDS = Object.keys(KINDS);
+/** 入力の抵抗（Ω）。つないだギターの負荷になる。どちらも公表値 */
+export const PEDAL_INPUT = { od3: 1e6, bd2: 1e6 };
 /** つまみの場所 [x, z] と形。回る範囲は、印の点の位置から 300度 */
 const DIALS = { level: [-16.3, 16.2, 'lobed'], tone: [0, 28.4, 'ribbed'], drive: [16.3, 16.2, 'lobed'] };
 const SWEEP = 300;
@@ -94,13 +96,18 @@ function lidArt({ ink }, kind) {
     else { title(g, 'Blues', -25.6, 1.5, 20.4, 5.7, ink); title(g, 'Driver', -8, 25.5, 27.6, 5.7, ink); title(g, 'BD-2', 12.2, 25.5, 32.6, 3.2, ink); }
   });
 }
-/** 削り出しのふた。中心から光る筋が出る */
+/** 旋盤で削ったふた。細かい輪の溝が、光を扇の形に伸ばす。色の絵はごく薄いむらだけで、扇の光は材質（異方性）が作る */
 function spunArt() {
-  const n = 256, c = canvas(n, n), g = c.getContext('2d');
-  g.fillStyle = '#cdb184'; g.fillRect(0, 0, n, n);
-  for (let i = 0; i < 180; i++) { const a = i / 180 * 2 * PI, v = 0.8 + 0.16 * cos(a * 2 + 0.7) + 0.05 * cos(a * 6 + 1); g.fillStyle = `rgb(${Math.round(226 * v)},${Math.round(196 * v)},${Math.round(148 * v)})`; g.beginPath(); g.moveTo(n / 2, n / 2); g.arc(n / 2, n / 2, n * 0.75, a, a + 0.045); g.fill(); }
-  g.strokeStyle = 'rgba(90,64,30,.16)'; for (let r = 6; r < 128; r += 5) { g.beginPath(); g.arc(n / 2, n / 2, r, 0, 2 * PI); g.stroke(); }
+  const n = 256, c = canvas(n, n), g = c.getContext('2d'); let seed = 11; const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, n, n); g.lineWidth = 0.8;
+  for (let r = 1; r < 182; r += 0.8) { const v = Math.floor(190 + next() * 65); g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.beginPath(); g.arc(n / 2, n / 2, r, 0, 2 * PI); g.stroke(); }
   return texture(c);
+}
+/** 溝の向き。赤と緑 = 光を伸ばす向き（中心から外へ）、青 = 強さ */
+function grooveArt() {
+  const n = 128, c = canvas(n, n), g = c.getContext('2d');
+  for (let i = 0; i < 128; i++) { const a = i / 128 * 2 * PI; g.fillStyle = `rgb(${Math.round(127.5 + 127.5 * cos(a))},${Math.round(127.5 - 127.5 * sin(a))},255)`; g.beginPath(); g.moveTo(n / 2, n / 2); g.arc(n / 2, n / 2, n, a - 0.03, a + 0.055); g.fill(); }
+  return texture(c, { color: false });
 }
 /** 樹脂のざらざら */
 function grainArt() {
@@ -113,29 +120,86 @@ function grainArt() {
 /* ----- つまみ。原点がパネルの面、+z が上。真上（-z の側）を指す向きで作る ----- */
 const KNOBS = {
   // 山が 10 ある胴と、下の広い皿
-  lobed: () => ({ tall: 15.8, face: 5.1, body: [spin([[9.6, 0.6], [9.6, 1.8], [9.1, 2.6], [7.8, 3.6]], 48), fluted([[8, 3, 0.5], [7.5, 6, 1.5], [7.2, 13.4, 1.4], [6.8, 14.8, 0.7], [6, 15.5, 0], [5.1, 15.6, 0]], 10, 1.3, 8)], line: brick(0.9, 0.5, 12, 0.1).applyMatrix4(at(0, 7.25, 8.8).multiply(turned('X', 0.035))), top: brick(0.9, 1.8, 0.24, 0.05).translate(0, 6.1, 15.5) }),
+  lobed: () => ({ tall: 15.34, face: 5.15, body: [spin([[9.6, 0.6], [9.6, 1.8], [9.1, 2.6], [7.8, 3.6]], 48), fluted([[8, 3, 0.5], [7.7, 6, 1.2], [7.5, 14.7, 1.1], [7.3, 15.2, 1.05], [7.1, 15.36, 1], [5.6, 15.5, 0.05], [5.1, 15.3, 0]], 10, 2.2, 12)], line: brick(0.9, 0.5, 12, 0.1).applyMatrix4(at(0, 7.25, 8.8).multiply(turned('X', 0.035))), top: brick(0.9, 2.1, 0.24, 0.05).translate(0, 6.3, 15.42) }),
   // 細い溝の胴。皿は無い
-  ribbed: () => ({ tall: 15.4, face: 5.3, body: [fluted([[6.8, 0.7, 0.45], [6.5, 12.6, 0.45], [6.5, 12.7, 0], [6.4, 14.4, 0], [6, 15.1, 0], [5.3, 15.2, 0]], 24, 1, 6)], line: brick(0.8, 0.35, 13, 0.1).applyMatrix4(at(0, 6.55, 7.6).multiply(turned('X', 0.03))), top: brick(0.8, 1, 0.24, 0.05).translate(0, 5.8, 15.1) }),
+  ribbed: () => ({ tall: 15, face: 5.35, body: [fluted([[6.8, 0.7, 0.45], [6.5, 13.2, 0.45], [6.5, 13.3, 0], [6.5, 14.7, 0], [6.3, 15.05, 0], [5.6, 15.15, 0], [5.3, 14.95, 0]], 24, 1, 6)], line: brick(0.8, 0.35, 13, 0.1).applyMatrix4(at(0, 6.55, 7.6).multiply(turned('X', 0.03))), top: brick(0.8, 1, 0.24, 0.05).translate(0, 5.8, 15.1) }),
 };
 
-export function createPedal(kind) {
+/** 六角ナット。平らな面と、角を斜めに落とした縁。far = 角までの半径、bore = 穴の半径 */
+function nut(far, bore, z0, z1) {
+  const n = 6, cut = 0.55, out = [], tri = (...p) => out.push(...p.flat()), flat = far * cos(PI / n) - 0.1;
+  const at6 = (k, r, z) => [r * cos(k * PI / 3), r * sin(k * PI / 3), z], ring = (k, r, z) => [r * cos(k * PI / 18), r * sin(k * PI / 18), z];
+  for (let k = 0; k < n; k++) {
+    // 側面。角の所だけ、丸い面取りで低くなる
+    for (let i = 0; i < 6; i++) {
+      const edge = (t) => { const [a, b] = [at6(k, far, 0), at6(k + 1, far, 0)]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+      const [p, q] = [edge(i / 6), edge((i + 1) / 6)], top = ([x, y]) => z1 - (hypot(x, y) - flat) * cut, rim = ([x, y]) => { const m = hypot(x, y); return [x / m * flat, y / m * flat, z1]; };
+      tri([...p, z0], [...q, z0], [...q, top(q)]); tri([...p, z0], [...q, top(q)], [...p, top(p)]); tri([...p, top(p)], [...q, top(q)], rim(q)); tri([...p, top(p)], rim(q), rim(p));
+    }
+  }
+  for (let k = 0; k < 36; k++) { tri(ring(k, flat, z1), ring(k + 1, flat, z1), ring(k + 1, bore, z1)); tri(ring(k, flat, z1), ring(k + 1, bore, z1), ring(k, bore, z1)); }
+  return crease(out);
+}
+
+/** 撮影台。白い床と壁、斜め上の明かり（真上は外し、上から見たときに塗装が白く抜けないように）、金属に黒い筋を写す板。明かりは近くに置き、平らな面にも明るさの差を出す */
+export function lightStudio(renderer, scene) {
+  const room = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+  const card = (w, h, x, y, z, light) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.material.color.setScalar(light); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(9, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 p; void main() { float y = normalize(p).y; float v = mix(0.95, 0.75, smoothstep(-0.6, 0.0, y)); v = mix(v, 0.26, smoothstep(0.02, 0.45, y)); gl_FragColor = vec4(vec3(v), 1.0); }' })));
+  for (const s of [-1, 1]) { card(3.4, 1.8, s * 0.8, 6, s * 3.6, 3.2); card(1.3, 5, s * 5.4, 3, s * 3.6, 4.2); card(0.7, 5, s * 2.2, 2.4, -s * 6.2, 3); card(2.4, 8, s * 6.6, -0.6, -s * 1.7, 0.015); card(2, 8, -s * 1.9, -0.6, -s * 6.6, 0.015); card(1.4, 1.6, s * 3, -5.6, s * 1.6, 0.03); }
+  scene.environment = pmrem.fromScene(room, 0, 0.1, 20).texture;
+  room.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); pmrem.dispose();
+  for (const s of [-1, 1]) {
+    const lamp = new THREE.PointLight('#fff8ee', 0.2); lamp.position.set(0.22 * s, 0.34, 0.06 + 0.24 * s); scene.add(lamp);
+    const floor = new THREE.PointLight('#ffffff', 0.018); floor.position.set(0.2 * s, -0.04, 0.06 + 0.16 * s); scene.add(floor);
+  }
+}
+
+/** 同じ親と材質の形を1つにまとめ、描く回数を減らす */
+function gather(group) {
+  const piles = new Map();
+  for (const o of [...group.children]) if (o.isMesh) { if (!piles.has(o.material)) piles.set(o.material, []); piles.get(o.material).push(o); }
+  for (const [material, list] of piles) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry)), geo = new THREE.BufferGeometry(), total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
+    for (const [key, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+      const all = new Float32Array(total * size); let i = 0;
+      for (const g of geos) { if (g.attributes[key]) all.set(g.attributes[key].array, i); i += g.attributes.position.count * size; }
+      geo.setAttribute(key, new THREE.BufferAttribute(all, size));
+    }
+    const mesh = new THREE.Mesh(geo, material); mesh.name = list[0].name; group.add(mesh);
+    for (const o of list) { o.removeFromParent(); o.geometry.dispose(); }
+  }
+}
+
+/**
+ * エフェクター1台。ほかの場面にもそのまま置ける（カメラや画面の処理は持たない）。
+ * inside: false で、中の部品と基板を作らない軽い形になる（show は 'out' だけ、board は null）。
+ * object.userData.jacks = { in, out }。それぞれ { at: プラグを挿す穴の口, way: 外向きの向き }（object の座標、1 = 1m）。
+ * つまみのメッシュは userData.knob = 名前、踏む面のメッシュは userData.stomp = true。
+ * 動かす物は setKnob(名前, 0〜1) と setOn(オンか, 動きを省くか)。踏んだ動きは tick(dt) が true の間だけ続く。
+ */
+export function createPedal(kind, { inside = true } = {}) {
   const spec = KINDS[kind], object = new THREE.Group(), inner = new THREE.Group(), made = [];
   inner.scale.setScalar(0.001); object.add(inner);
   const std = (o, Type = THREE.MeshStandardMaterial) => { const m = new Type(o); made.push(m); return m; };
-  const paint = std({ color: spec.paint, roughness: 0.5, envMapIntensity: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.3, side: THREE.DoubleSide }, THREE.MeshPhysicalMaterial);
-  const bare = std({ color: '#a4a7ab', roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }), black = std({ color: '#0e0e10', roughness: 0.3 }), rubber = std({ color: '#17181a', roughness: 0.72, bumpMap: grainArt(), bumpScale: 0.6 });
-  const white = std({ color: '#efeee8', roughness: 0.45 }), nickel = std({ color: '#c9cbcf', roughness: 0.2, metalness: 1 }), hole = std({ color: '#030303', roughness: 1 }), dull = std({ color: '#26272a', roughness: 0.6 });
-  const face = std({ map: spunArt(), roughness: 0.34, metalness: 0.55 }), lens = std({ color: '#7a0c08', roughness: 0.15, emissive: '#ff2212', emissiveIntensity: 0 });
+  const paint = std({ color: spec.paint, roughness: 0.42, metalness: 0.2, envMapIntensity: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.24, side: THREE.DoubleSide }, THREE.MeshPhysicalMaterial);
+  const shade = paint.clone(); shade.color.set(spec.shade); shade.envMapIntensity = 0.45; made.push(shade); // ペダルの陰になる段
+  const bare = std({ color: '#a4a7ab', roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }), black = std({ color: '#0b0b0d', roughness: 0.2 }), rubber = std({ color: '#17181a', roughness: 0.72, bumpMap: grainArt(), bumpScale: 0.6 });
+  const white = std({ color: '#efeee8', roughness: 0.45 }), nickel = std({ color: '#d8d5ce', roughness: 0.1, metalness: 1 }), steel = std({ color: '#53545a', roughness: 0.22, metalness: 1 }), hole = std({ color: '#030303', roughness: 1 }), dull = std({ color: '#26272a', roughness: 0.6 });
+  const face = std({ map: spunArt(), color: '#f2cda4', roughness: 0.34, metalness: 1, anisotropy: 0.92, anisotropyMap: grooveArt() }, THREE.MeshPhysicalMaterial), lens = std({ color: '#7a0c08', roughness: 0.15, emissive: '#ff2212', emissiveIntensity: 0 });
   const teal = std({ color: '#128073', roughness: 0.45 }), tan = std({ color: '#b06a2c', roughness: 0.6 });
 
   const groups = {}; for (const name of ['base', 'lid', 'plate', 'fittings', 'inside', 'board']) { groups[name] = new THREE.Group(); groups[name].name = name; inner.add(groups[name]); }
-  const put = (group, geo, material, name, matrix) => { if (matrix) geo.applyMatrix4(matrix); const mesh = new THREE.Mesh(geo, material); mesh.name = name; (groups[group] ?? group).add(mesh); return mesh; };
+  const put = (group, geo, material, name, matrix) => { if (group === 'inside' && !inside) return null; if (matrix) geo.applyMatrix4(matrix); const mesh = new THREE.Mesh(geo, material); mesh.name = name; (groups[group] ?? group).add(mesh); return mesh; };
 
   /* ケース。底は開いていて、裏の蓋で閉じる */
   const FLOOR = 2.6, base = slab([[0, FLOOR], [0, PANEL[0][1], 1.6], [41.4, PANEL[1][1], 1], [43.4, 35], [124.4, 19.2, 1.6], [124.4, FLOOR]], W, 1.6);
   put('base', keep(base, (a, b, c) => max(a, b, c) > FLOOR + 0.1), paint, 'case');
   // ペダルの下の、一段せまい台
-  put('base', slab([[40, 30], [40, 41.5], [117.5, 26.4, 1], [119.5, 18]], W - 4, 1), paint, 'step');
+  put('base', slab([[40, 30], [40, 41.5], [117.5, 26.4, 1], [119.5, 18]], W - 4, 1), shade, 'step');
   // 底の縁と、四隅のネジの柱
   put('base', collar(W - 0.4, 0.2, 124.2, 2, 3, FLOOR, FLOOR + 16), bare, 'wall');
   for (const x of [-1, 1]) for (const z of [4.6, 119.8]) { put('base', spin([[1.3, 0], [3.4, 0], [3.4, 15], [1.3, 15], [1.3, 0]], 20), bare, 'post', at(x * 28.6, FLOOR + 0.3, z).multiply(turned('X', -PI / 2))); put('base', spin([[1.4, 0], [0, 0]], 12), hole, 'post hole', at(x * 28.6, FLOOR + 0.5, z).multiply(turned('X', PI / 2)).multiply(at(0, 0, 0))); }
@@ -143,7 +207,7 @@ export function createPedal(kind) {
   /* 裏の蓋。ゴムの板と4本のネジ */
   put('plate', loft(frameLine(-W / 2 + 0.6, -123.6, W / 2 - 0.6, -0.8, 2.4), [], [{ z: () => 1.6, inset: 0 }, { z: () => FLOOR, inset: 0 }]).applyMatrix4(turned('X', -PI / 2)), bare, 'cover');
   put('plate', loft(frameLine(-W / 2 + 2.6, -114.4, W / 2 - 2.6, -10, 1.5), [], [{ z: () => 0, inset: 0.4 }, { z: () => 0.4, inset: 0 }, { z: () => 1.7, inset: 0 }]).applyMatrix4(turned('X', -PI / 2)), rubber, 'sole');
-  for (const x of [-1, 1]) for (const z of [4.6, 119.8]) { put('plate', spin([[0, 1.5], [1.6, 1.3], [2.8, 0.2], [2.9, 0]].reverse(), 18), black, 'cover screw', at(x * 28.6, 1.6, z).multiply(turned('X', PI / 2))); for (const a of [0, PI / 2]) put('plate', brick(2.6, 0.5, 0.3, 0.05), hole, 'cross', at(x * 28.6, 0.1, z).multiply(turned('Y', a)).multiply(turned('X', PI / 2))); }
+  for (const x of [-1, 1]) for (const z of [4.6, 119.8]) { put('plate', spin([[0, 1.5], [1.6, 1.3], [2.8, 0.2], [2.9, 0]].reverse(), 18), steel, 'cover screw', at(x * 28.6, 1.6, z).multiply(turned('X', PI / 2))); for (const a of [0, PI / 2]) put('plate', brick(2.6, 0.5, 0.3, 0.05), hole, 'cross', at(x * 28.6, 0.1, z).multiply(turned('Y', a)).multiply(turned('X', PI / 2))); }
 
   /* 踏むペダル。後ろのネジを軸に、少しだけ沈む */
   const hinge = new THREE.Group(), PIVOT = [51.4, 47.6]; hinge.position.set(0, PIVOT[0], PIVOT[1]); hinge.name = 'hinge'; groups.lid.add(hinge);
@@ -164,7 +228,7 @@ export function createPedal(kind) {
   // 手で回す前のネジ（電池の蓋の留めネジ）
   put(hinge, fluted([[4.9, 0, 0.35], [4.9, 5.6, 0.35], [4.5, 6.2, 0.1], [0.01, 6.2, 0]], 36), black, 'thumb screw', onLid.clone().multiply(at(0, 38.8, 122.3)));
   put('base', spin([[4, 0], [4, 1.4], [3.4, 2], [0, 2]], 24), black, 'thumb nut', at(0, 26.6, 117.4));
-  for (const x of [-1, 1]) { put(hinge, spin([[2.9, 0], [2.9, 1.6], [2.2, 2.4], [0, 2.6]], 20), black, 'pivot screw', onLid.clone().multiply(at(x * W / 2, PIVOT[0], PIVOT[1])).multiply(turned('Y', x * PI / 2))); for (const a of [0, PI / 2]) put(hinge, brick(2.8, 0.55, 0.3, 0.05), hole, 'cross', onLid.clone().multiply(at(x * (W / 2 + 2.5), PIVOT[0], PIVOT[1])).multiply(turned('Y', x * PI / 2)).multiply(turned('Z', a))); }
+  for (const x of [-1, 1]) { put(hinge, spin([[2.9, 0], [2.9, 0.9], [2.7, 1.5], [2.1, 2.1], [1.2, 2.45], [0, 2.55]], 28), steel, 'pivot screw', onLid.clone().multiply(at(x * W / 2, PIVOT[0], PIVOT[1])).multiply(turned('Y', x * PI / 2))); for (const a of [0, PI / 2]) put(hinge, brick(3.3, 1, 0.5, 0.05), hole, 'cross', onLid.clone().multiply(at(x * (W / 2 + 2.32), PIVOT[0], PIVOT[1])).multiply(turned('Y', x * PI / 2)).multiply(turned('Z', a))); }
 
   /* パネル。印字・ランプ・つまみ */
   put('base', flat(W / 2, 0, 41, panelY, 0.04), decal(panelArt(spec)), 'panel print');
@@ -177,6 +241,7 @@ export function createPedal(kind) {
     put(turnable, line, white, 'pointer'); put(turnable, top, white, 'pointer');
     const cap = spin([[r, tall - 0.2], [r, tall], [r - 0.3, tall + 0.12], [0, tall + 0.12]], 40), { position, uv } = cap.attributes; for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / r / 2 + 0.5, position.getY(i) / r / 2 + 0.5);
     put(turnable, cap, face, 'cap');
+    if (shape === 'ribbed') put(seat, spin([[6.1, 0], [6.1, 0.55], [5.7, 0.7], [3, 0.7]], 32), nickel, 'collar');
     const box = new THREE.Box3(V(x - 9.6, panelY(z), z - 9.6), V(x + 9.6, panelY(z) + tall + 0.5, z + 9.6)); if (shape === 'ribbed') box.expandByVector(V(-2.6, 0, -2.6));
     knobs[name] = { label: spec.dials[name], value: 0.5, box, turn(v) { this.value = min(1, max(0, v)); turnable.rotation.z = (0.5 - this.value) * SWEEP * RAD; } };
     // 中のつまみの本体
@@ -188,8 +253,8 @@ export function createPedal(kind) {
   const JACK = [27.8, 47];
   for (const x of [-1, 1]) {
     const out = at(x * (W / 2), ...JACK).multiply(turned('Y', x * PI / 2));
-    put('fittings', spin([[6.6, 0], [6.6, 0.6], [6, 0.7]], 28), nickel, 'washer', out); put('fittings', spin([[3.9, 2.2], [4.6, 2.2], [6.1, 1.9], [6.6, 1.4], [6.6, 0.5]].reverse(), 6).toNonIndexed(), nickel, 'nut', out);
-    put('fittings', spin([[4.6, 1.8], [4.6, 3.1], [4.2, 3.3], [3.3, 3.2], [3.3, -6]], 28), nickel, 'sleeve', out); put('fittings', spin([[3.3, 0.4], [0, 0.4]], 20), hole, 'jack hole', out);
+    put('fittings', spin([[6.5, 0], [6.5, 0.5], [6.3, 0.65], [4, 0.65]], 36), nickel, 'washer', out); put('fittings', nut(6.7, 3.9, 0.65, 2.3), nickel, 'nut', out);
+    put('fittings', spin([[4.5, 2.2], [4.5, 2.5], [4.25, 2.62], [4.5, 2.74], [4.5, 3], [4.2, 3.3], [3.85, 3.3], [3.45, 2.9], [3.3, 2.2], [3.3, 0.3]], 36), nickel, 'sleeve', out); put('fittings', spin([[3.3, 0.4], [0, 0.4]], 20), hole, 'jack hole', out);
     put('inside', brick(17, 13, 20, 0.6), dull, 'jack body', at(x * (W / 2 - 13.4), JACK[0], JACK[1]).multiply(turned('Y', PI / 2)));
     for (const z of [-4, 0, 4]) put('inside', brick(5, 0.5, 2.2, 0.05), nickel, 'jack lug', at(x * (W / 2 - 25), JACK[0] - 3, JACK[1] + z));
   }
@@ -199,10 +264,12 @@ export function createPedal(kind) {
   put('fittings', spin([[1, 0], [0.9, 0.5], [0, 0.7]], 14), nickel, 'dc pin', at(0.4, 10.4, -0.2).multiply(turned('Y', PI)));
 
   /* 中。電池・スイッチ・つまみの小さい基板・線 */
+  let board = null;
+  if (inside) {
   put('inside', brick(48.5, 17.5, 26.2, 1.6), std({ color: '#1c1d20', roughness: 0.4 }), 'battery', at(-8, 32.4, 91).multiply(turned('X', 0.18)).multiply(turned('Y', PI / 2)).multiply(turned('Z', 0)));
   put('inside', brick(8, 17.8, 26.5, 1.4), std({ color: '#b87a3a', roughness: 0.35, metalness: 0.6 }), 'battery end', at(-8, 36, 71).multiply(turned('X', 0.18)).multiply(turned('Y', PI / 2)));
   put('inside', brick(12, 5, 12, 0.6), dull, 'switch', at(20, 32, 74).multiply(turned('X', 0.18))); put('inside', spin([[3, 0], [3, 3.4], [2.4, 4], [0, 4]], 18), white, 'switch button', at(20, 34.4, 74.4).multiply(turned('X', 0.18 - PI / 2)));
-  const board = createBoard(kind), BOARD_AT = V(0, 7.4, 5.8); board.object.position.copy(BOARD_AT); groups.board.add(board.object);
+  board = createBoard(kind); const BOARD_AT = V(0, 7.4, 5.8); board.object.position.copy(BOARD_AT); groups.board.add(board.object);
   const small = (w, h, x, y, z, angle) => { const m = at(x, y, z).multiply(turned('Y', angle)); put('inside', brick(w, h, 1.6, 0.1), tan, 'small board', m); return (u) => V(u, -h / 2 + 1.4, 0).applyMatrix4(m); };
   const lines = heap(), from = (name, i) => board.pad(name, i).add(BOARD_AT);
   const wire = (color, points, r = 0.62) => { const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'); lines.add('plastic', cord(curve.getPoints(22).map((p) => p.toArray()), r, false, 6), color); };
@@ -215,20 +282,30 @@ export function createPedal(kind) {
   run(w[2], ends.plus, V(-4, 33, 66.5), [V(-4, 20, 40), V(-3, 26, 58)]); run(w[3], ends.minus, V(into.x, into.y, into.z - 4), [V(2, 20, 34)]); run(w[1], ends.sw, V(17, 30.4, 70), [V(-27, 20, 34), V(-2, 21, 58)]);
   ends.led.forEach((name, i) => run(i ? w[0] : '#dd6a2c', name, V(i ? 1.3 : -1.3, panelY(7.6) - 3, 7.6), [V(-20 + i * 3, 24, 14)]));
   const wires = lines.build('wires'); groups.inside.add(wires);
+  }
 
   /* ----- 見せ方 ----- */
   let on = false, dip = 0, goal = 0, push = 0;
-  const shell = [paint, bare];
+  const shell = [paint, shade, bare];
   function light() { lens.emissiveIntensity = on ? 0.55 : 0; lens.color.set(on ? '#e8180c' : '#7a0c08'); }
+  // 触ったときの目印と、プラグを挿す所
+  const mark = (group, key, value) => group.traverse((o) => { if (o.isMesh) o.userData[key] = value; });
+  if (!inside) { for (const o of [...Object.values(groups), hinge]) gather(o); groups.fittings.traverse((o) => { if (o.isGroup && o !== groups.fittings) gather(o); }); }
+  mark(hinge, 'stomp', true);
+  for (const name of Object.keys(DIALS)) mark(groups.fittings.children.find((o) => o.name === name && o.isGroup), 'knob', name);
+  const jack = (x) => ({ at: V(x * (W / 2 + 3.3), ...JACK).multiplyScalar(0.001), way: V(x, 0, 0) });
+  object.userData.jacks = { in: jack(1), out: jack(-1) };
   const api = {
     object, knobs, board, groups, size: V(0.073, 0.059, 0.129),
     /** 踏む。ランプが入れ替わり、ペダルが沈んで戻る */
     stomp(still = false) { on = !on; light(); if (!still) push = 1; return on; },
     get on() { return on; },
+    setOn(to, still = false) { if (Boolean(to) !== on) this.stomp(still); },
+    setKnob(name, value) { knobs[name]?.turn(value); },
     /** 'out' 外観・'clear' 透かす・'under' 裏の蓋を外す・'board' 基板だけ */
     show(mode) {
       const clear = mode === 'clear', only = mode === 'board';
-      for (const m of shell) { m.transparent = clear; m.opacity = clear ? (m === paint ? 0.17 : 0.1) : 1; m.depthWrite = !clear; m.needsUpdate = true; }
+      for (const m of shell) { m.transparent = clear; m.opacity = clear ? (m !== bare ? 0.17 : 0.1) : 1; m.depthWrite = !clear; m.needsUpdate = true; }
       for (const name of ['base', 'lid', 'fittings']) groups[name].visible = !only;
       groups.plate.visible = mode === 'out'; groups.inside.visible = clear || mode === 'under'; groups.board.visible = mode !== 'out';
       for (const m of [rubber, hole]) { m.transparent = clear; m.opacity = clear ? 0.22 : 1; m.depthWrite = !clear; m.needsUpdate = true; }
@@ -247,7 +324,7 @@ export function createPedal(kind) {
       return best;
     },
     /** 光線（外の座標）が最初に当たる基板の部品 */
-    part(ray) { return board.pick(ray.clone().applyMatrix4(board.object.matrixWorld.clone().invert())); },
+    part(ray) { return board && board.pick(ray.clone().applyMatrix4(board.object.matrixWorld.clone().invert())); },
     dispose() { object.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose(); o.material.dispose(); if (o.isInstancedMesh) o.dispose(); } }); object.removeFromParent(); },
   };
   for (const k of Object.values(knobs)) k.turn(0.5);

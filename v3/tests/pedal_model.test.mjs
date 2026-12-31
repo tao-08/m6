@@ -63,5 +63,14 @@ for (const kind of PEDAL_KINDS) {
     const found = pedal.part(new THREE.Ray(from, dir)); assert.ok(found && found.box.max.y >= part.box.max.y - 0.01, `${kind} ${part.name}: 押しても出ない`);
   }
   pedal.dispose();
+
+  // ほかの場面に置く軽い形。中は作らず、外の大きさと操作は同じ
+  const light = createPedal(kind, { inside: false }), { in: input, out: output } = light.object.userData.jacks; let few = 0, calls = 0; const seen = new Set();
+  light.object.traverse((o) => { if (!o.isMesh) return; calls++; few += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; if (o.userData.knob) seen.add(o.userData.knob); if (o.userData.stomp) seen.add('stomp'); });
+  assert.ok(few < 15000 && calls < 40, `${kind}: 軽い形が ${few} 面・${calls} 個`); assert.deepEqual([...seen].sort(), ['drive', 'level', 'stomp', 'tone']);
+  const plain = new THREE.Box3().setFromObject(light.object).getSize(new THREE.Vector3()).multiplyScalar(1000); close(plain.distanceTo(size), 0, 0.01, `${kind}: 軽い形の大きさ`);
+  close(input.at.x, -output.at.x, 1e-9, `${kind}: ジャックは左右の同じ高さ`); assert.ok(input.at.x > 0.035 && input.way.x === 1 && output.way.x === -1, `${kind}: 入力は右`);
+  light.setKnob('tone', 0.2); assert.equal(light.knobs.tone.value, 0.2); light.setOn(true, true); light.setOn(true, true); assert.equal(light.on, true); light.setOn(false, true); assert.equal(light.on, false);
+  assert.equal(light.board, null); assert.equal(light.part(new THREE.Ray()), null); light.dispose();
 }
 console.log('  ok   エフェクター: 2機種とも公表の寸法に合い、面が外を向き、つまみ・ペダル・基板の部品を押し分けられる');

@@ -5,8 +5,7 @@
  *  ほかの所を押して動かすと向きが変わり、2本指かホイールで拡大する。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { createPedal } from './pedal_model.js';
-import { snareRoom } from './snare_model.js';
+import { createPedal, lightStudio } from './pedal_model.js';
 
 const FOV = 24, TURN = 170; // つまみを端から端まで回すのに動かす距離（px）
 const NEAR = 20; // 部品に触れたとみなす距離（px）
@@ -28,9 +27,8 @@ function start() {
   canvas.setAttribute('role', 'img');
   stage.prepend(canvas);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.03, 5);
-  scene.environment = snareRoom(renderer);
-  for (const side of [1, -1]) { const lamp = new THREE.DirectionalLight('#fff6ea', 1); lamp.position.set(1.6 * side, 2.4, 3.2 * side); scene.add(lamp); }
-  const near = new THREE.DirectionalLight('#ffffff', 0.7); scene.add(near, near.target); // 見ている側から。裏面が暗くならないように
+  lightStudio(renderer, scene);
+  const near = new THREE.DirectionalLight('#ffffff', 0.35); scene.add(near, near.target); // 見ている側から。裏面が暗くならないように
   // 選んだ部品の枠
   const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: '#0a6cff', depthTest: false, transparent: true }));
   const glow = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#2f8bff', depthTest: false, transparent: true, opacity: 0.3 })); glow.renderOrder = 4; frame.add(glow);

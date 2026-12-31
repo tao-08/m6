@@ -37,6 +37,6 @@ render_header('エフェクターを見る', 'tools');
         <button type="button" class="icon-btn pedal__reset" data-reset aria-label="最初の向きに戻す" title="最初の向きに戻す"><?= icon('restart_alt') ?></button>
     </div>
 </div>
-<script type="importmap"><?= instrument_import_map(['amp_panel', 'amp_cloth', 'snare_model', 'pedal_model', 'pedal_board', 'pedal_board_data']) ?></script>
+<script type="importmap"><?= instrument_import_map(['amp_panel', 'amp_cloth', 'pedal_model', 'pedal_board', 'pedal_board_data']) ?></script>
 <script type="module" src="<?= asset_url('assets/pedal.js') ?>"></script>
 <?php render_footer();
