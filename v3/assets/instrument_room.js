@@ -1,0 +1,317 @@
+/* =====================================================================
+ *  assets/instrument_room.js — 演奏の画面（全画面）。ギターとアンプを置き、触れたほうに寄って操作の欄を出す
+ * =====================================================================
+ *  see = いま見ている所: home（全体）・guitar・amp・jacks（ジャックを選ぶ）
+ *  ギターの3Dは instrument_gallery.js の viewer、アンプの3Dは instrument_amp_front.js、線は instrument_cable.js、音と欄の中身は instrument_play.js。
+ *  重ねる順は「アンプ → 線 → ギター → 胴の手前の線とプラグ → ピック」。どれも、動いた時だけ描く。
+ * ===================================================================== */
+import * as THREE from './toon/vendor/three.module.js';
+import { createPlayer, el } from './instrument_play.js';
+import { createTurner } from './instrument_turn.js';
+import { createStrings } from './instrument_strings.js';
+import { createCable } from './instrument_cable.js';
+import { pickArt } from './instrument_pick.js';
+
+const TIME = 420;       // 寄る・戻るの時間（ミリ秒）
+const TAP = 8;          // これより動かなければ、押しただけ（px）
+const PLUG_NEAR = 70;   // 離したプラグが刺さる近さ（px）
+const LIVE = 1.8e6;     // 動いている間に描く画素の上限。止まったら細かく描き直す
+const PICK_MM = 30;     // ピックの高さ（mm）
+const ease = (t) => 1 - (1 - t) ** 3;
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** root = 部屋の <dialog>、viewer = ギターの3D、voice・amps・photo = ファイルの URL */
+export function createRoom({ root, viewer, voice, amps, photo, onClose }) {
+  const stage = root.querySelector('[data-room-stage]'), backBtn = root.querySelector('[data-room-back]'), xrayBtn = root.querySelector('[data-room-xray]'), jackBtn = root.querySelector('[data-room-jack]');
+  const holes = el('div', { class: 'room__holes' }), names = el('div', { class: 'room__names' }), pick = el('div', { class: 'room__pick' }), grip = el('button', { type: 'button', class: 'room__grip', 'aria-label': 'シールドのプラグ', hidden: true, tabindex: -1 });
+  const cable = createCable(), ampHost = el('div', { class: 'room__front' });
+  stage.append(ampHost, cable.behind, cable.ahead, pick, holes, grip, names);
+
+  let item = null, see = 'home', seeing = false, front = null, fronting = null, kind = '', body = null;
+  let plugged = null, loose = null, hand = null, sung = 0; // 刺しているジャック、浮いているプラグの場所、弦の上の手の場所
+  let [w, h] = [0, 0], from = null, now = null, began = 0, moving = 0, sharp = 0;
+  const orbit = { yaw: 0, pitch: 0, zoom: 1 };
+  const looks = { gloss: true, light: true };
+
+  /* ----- 音とつながる所 ----- */
+  const player = createPlayer({
+    voice, amps,
+    onFlow: (flow) => { if (viewer.flow(flow)) redraw(); },
+    onTurn: () => { turner.sync(); redraw(); },
+    onRing: (string, fret, sway, when, clock) => { strings.ring(string, fret, sway, when, clock); if (sway) strike(string, (when - clock()) * 1000); },
+  });
+  const turner = createTurner({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, lefty: viewer.lefty, player, draw: () => redraw(), active: () => see === 'guitar' });
+  const strings = createStrings({ stage, canvas: viewer.canvas, camera: viewer.camera, object: viewer.shown, player, draw: () => redraw(), onPoint: (point, down) => { hand = point && { ...point, down }; placePick(); } });
+
+  /* ----- 置き方 ----- */
+  const wide = () => w > h;
+  /** 操作の欄をよけた、3D に使える場所 */
+  function free() {
+    const panel = root.querySelector(`.room__panel[data-panel="${see}"]`), dock = root.querySelector('.room__dock'), base = stage.getBoundingClientRect();
+    const box = panel?.offsetParent !== null && panel?.getBoundingClientRect(), low = dock?.offsetParent !== null && dock?.getBoundingClientRect().height ? dock.getBoundingClientRect().height + 20 : 0;
+    if (!box || !box.width) return { x: 0, y: 0, w, h: h - low };
+    return wide() ? { x: 0, y: 0, w: box.left - base.left, h: h - low } : { x: 0, y: 0, w, h: box.top - base.top };
+  }
+  const ampArea = () => {
+    if (see === 'amp' || see === 'jacks') { const { x, y, w: fw, h: fh } = free(), top = 56; return { x: x + 8, y: y + top, w: fw - 16, h: Math.max(80, fh - top - (see === 'jacks' ? 72 : 8)) }; }
+    return wide() ? { x: w * 0.05, y: 20, w: w * 0.4, h: h * 0.52 } : { x: w * 0.12, y: 52, w: w * 0.76, h: h * 0.27 };
+  };
+  /** ギターのカメラの行き先。向きは、横長なら寝かせ、縦長なら立てる */
+  function guitarShot() {
+    const mesh = viewer.shown().children[0], { spots } = mesh.userData, { size } = viewer.shown().userData, half = Math.tan(THREE.MathUtils.degToRad(viewer.camera.fov / 2)), lying = wide();
+    const shot = (area, along, across, y) => { const [aw, ah] = lying ? [along, across] : [across, along]; return { y, far: Math.max(aw / area.w, ah / area.h) * h / 2 / half + size.z / 2, x: area.x + area.w / 2, v: area.y + area.h / 2 }; };
+    if (see === 'guitar') { const area = free(); return { ...shot(area, 0.44, 0.38, viewer.shown().position.y + mesh.position.y + spots.bridge + 0.05), yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom }; }
+    const base = kind ? (lying ? { x: w * 0.03, y: h * 0.4, w: w * 0.94, h: h * 0.5 } : { x: w * 0.04, y: h * 0.35, w: w * 0.92, h: h * 0.55 }) : { x: w * 0.04, y: 60, w: w * 0.92, h: h - 150 };
+    return { ...shot(base, size.y, size.x, 0), yaw: 0, pitch: 0, zoom: 1 };
+  }
+  const mix = (a, b, t) => Object.fromEntries(Object.keys(b).map((k) => [k, a[k] + (b[k] - a[k]) * t]));
+  function aim(camera) {
+    const { y, far, x, v, yaw, pitch, zoom } = now, up = wide() ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3().crossVectors(up, normal);
+    camera.aspect = w / h;
+    camera.setViewOffset(w, h, w / 2 - x, h / 2 - v, w, h);
+    camera.position.set(0, y, 0).addScaledVector(normal, Math.cos(yaw) * Math.cos(pitch) * far / zoom).addScaledVector(side, Math.sin(yaw) * Math.cos(pitch) * far / zoom).addScaledVector(up, Math.sin(pitch) * far / zoom);
+    camera.up.copy(up);
+    camera.lookAt(0, y, 0);
+    camera.updateProjectionMatrix();
+  }
+  const guitarSeen = () => see === 'home' || see === 'guitar';
+  const paint = (fine) => { const full = Math.min(window.devicePixelRatio || 1, 2); viewer.paint(w, h, fine ? full : Math.min(full, Math.max(1, Math.sqrt(LIVE / (w * h)))), looks, aim); };
+  /** 描き直す。続けて動く間は粗く、止まったら細かく */
+  function redraw() {
+    if (!root.open || !w || !now || !guitarSeen()) return;
+    paint(false);
+    clearTimeout(sharp);
+    sharp = setTimeout(() => { if (root.open && guitarSeen() && !moving) paint(true); }, 160);
+    link(); placePick();
+  }
+  function travel(time) {
+    const t = Math.min(1, (time - began) / TIME);
+    now = mix(from, guitarShot(), ease(t));
+    moving = t < 1 ? requestAnimationFrame(travel) : 0;
+    redraw();
+  }
+  /** 見る所を替える。quick = 動かさない */
+  function goTo(next, quick = false) {
+    const was = see;
+    if (next !== 'jacks' && (loose || !plugged) && kind && front) { loose = null; plugged ??= player.jacks()?.now ?? front.jacks()[0]; player.plug(plugged); fresh = false; }
+    see = next;
+    root.dataset.see = see;
+    jackBtn.hidden = see !== 'amp' || !kind || !front || front.jacks().length < 2;
+    xrayBtn.hidden = see !== 'guitar' || !viewer.wired(item);
+    backBtn.setAttribute('aria-label', see === 'home' ? '閉じる' : '全体に戻る');
+    backBtn.querySelector('.icon').textContent = see === 'home' ? 'close' : 'arrow_back';
+    if (was !== see && see !== 'guitar') Object.assign(orbit, { yaw: 0, pitch: 0, zoom: 1 });
+    if (was !== see) hand = null;
+    const still = quick || calm.matches;
+    cancelAnimationFrame(moving); moving = 0;
+    if (still || !now) { now = guitarShot(); redraw(); } else { from = now; began = performance.now(); moving = requestAnimationFrame(travel); }
+    if (front && kind) front.look({ home: 'home', guitar: 'home', amp: 'dials', jacks: 'jacks' }[see], ampArea(), still ? 0 : TIME, link);
+    drawHoles();
+    link(); placePick();
+    if (was !== see) root.querySelector(`.room__panel[data-panel="${see}"] .tabs .is-active`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  /* ----- シールド ----- */
+  const local = ({ x, y, size }) => { const box = stage.getBoundingClientRect(); return { x: x - box.left, y: y - box.top, size }; };
+  /** ギターの側の端 */
+  function guitarEnd() {
+    const mesh = viewer.shown()?.children[0], jack = mesh?.userData.jack;
+    if (!jack || !guitarSeen()) return { x: w * 0.5, y: h + 60, bx: w * 0.5, by: h + 40, size: 1, hidden: true };
+    const at = new THREE.Vector3(...jack.at), root2 = at.clone().addScaledVector(new THREE.Vector3(...jack.way), 0.045), camera = viewer.camera, half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const show = (p) => { const v = p.applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse), size = h / 2 / half / -v.z / 1000; v.applyMatrix4(camera.projectionMatrix); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, size }; };
+    mesh.updateWorldMatrix(true, false);
+    // 胴の真ん中から見て外へ 11cm の所で、胴の後ろへ回す
+    const out = new THREE.Vector2(jack.at[0], jack.at[1] - mesh.userData.spots.bridge).normalize().multiplyScalar(0.11), edge = new THREE.Vector3(jack.at[0] + out.x, jack.at[1] + out.y, 0);
+    const [a, b, g] = [at, root2, edge].map(show);
+    return { x: a.x, y: a.y, bx: b.x, by: b.y, gx: g.x, gy: g.y, size: a.size };
+  }
+  function ampEnd() {
+    if (see === 'guitar') return { x: -60, y: h * 0.3, bx: -40, by: h * 0.3, size: 1, hidden: true };
+    if (loose) return { x: loose.x, y: loose.y, bx: loose.x, by: loose.y + 45 * loose.size, size: loose.size, loose: true };
+    const [a, b] = front.spot(plugged).map(local);
+    return { x: a.x, y: a.y, bx: b.x, by: b.y, size: a.size };
+  }
+  function link() {
+    const on = Boolean(kind && front && (plugged || loose) && w);
+    if (!on) { cable.show(false); grip.hidden = true; return; }
+    cable.show(true);
+    const a = guitarEnd(), b = ampEnd();
+    cable.pull(a, b);
+    grip.hidden = see !== 'jacks';
+    if (!grip.hidden) grip.style.translate = `${(b.x + b.bx) / 2}px ${(b.y + b.by) / 2}px`;
+    for (const hole of holes.children) { const spot = front.spot(hole.dataset.jack); if (spot) { const { x, y, size } = local(spot[0]); hole.style.translate = `${x}px ${y}px`; hole.style.setProperty('--hole', `${clamp(size * 17, 30, 72)}px`); } }
+  }
+  function drawHoles() {
+    holes.replaceChildren(); names.replaceChildren();
+    if (see !== 'jacks' || !front) return;
+    const named = Object.fromEntries(player.jacks()?.list ?? []), button = (id, name, attrs, ...inner) => el('button', { type: 'button', class: name, 'data-jack': id, 'aria-pressed': String(id === plugged), on: { click: () => insert(id), pointerenter: () => mark(id), pointerleave: () => mark(null) }, ...attrs }, ...inner);
+    holes.append(...front.jacks().map((id) => button(id, 'room__hole', { tabindex: -1, 'aria-hidden': 'true' })));
+    names.append(...front.jacks().map((id) => button(id, 'room__name', {}, named[id] || id)));
+  }
+  /** プラグを浮かせて、ジャックを選んでもらう */
+  function unplug() {
+    loose = { x: 0, y: 0, size: 1 };
+    goTo('jacks');
+    const area = ampArea();
+    loose = { x: area.x + area.w / 2, y: area.y + area.h * 0.74, size: wide() ? 2 : 1.4 };
+    link();
+  }
+  /** 刺す。手を離した所からジャックまで滑らせてから、音をつなぐ */
+  function insert(id) {
+    if (!loose && id === plugged) { goTo('amp'); return; }
+    const start = loose ?? { ...local(front.spot(plugged)[0]) }, begin = performance.now();
+    const done = () => { loose = null; plugged = id; player.plug(id); drawHoles(); link(); player.demo(); setTimeout(() => { if (root.open && see === 'jacks') goTo(fresh ? 'home' : 'amp'); fresh = false; }, 260); };
+    if (calm.matches) { done(); return; }
+    const slide = (time) => {
+      if (!root.open) return;
+      const t = Math.min(1, (time - begin) / 180), to = local(front.spot(id)[0]);
+      loose = { x: start.x + (to.x - start.x) * ease(t), y: start.y + (to.y - start.y) * ease(t), size: start.size };
+      link();
+      if (t < 1) requestAnimationFrame(slide); else done();
+    };
+    requestAnimationFrame(slide);
+  }
+  let fresh = true; // 開いて最初の1回は、刺したら全体に戻る
+  let drag = null;
+  grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture(e.pointerId); const at = loose ?? local(front.spot(plugged)[0]); loose = { size: at.size, x: at.x, y: at.y }; const p = local({ x: e.clientX, y: e.clientY }); drag = { id: e.pointerId, dx: loose.x - p.x, dy: loose.y - p.y }; link(); });
+  grip.addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; const p = local({ x: e.clientX, y: e.clientY }); loose = { ...loose, x: p.x + drag.dx, y: p.y + drag.dy }; near(); link(); });
+  /** プラグの先に近いジャック */
+  const mark = (id) => { for (const node of [...holes.children, ...names.children]) node.classList.toggle('is-near', node.dataset.jack === id); };
+  function near() {
+    let best = null;
+    for (const id of front.jacks()) { const { x, y } = local(front.spot(id)[0]), far = Math.hypot(x - loose.x, y - loose.y); if (far < PLUG_NEAR && (!best || far < best.far)) best = { id, far }; }
+    mark(best?.id);
+    return best?.id ?? null;
+  }
+  for (const type of ['pointerup', 'pointercancel']) grip.addEventListener(type, (e) => { if (drag?.id !== e.pointerId) return; drag = null; const id = near(); if (id) insert(id); });
+
+  /* ----- アンプ ----- */
+  /** 選んだアンプに合わせる。初めてのアンプは、ジャックが2つ以上なら先に選んでもらう */
+  async function showAmp(next, values, turn) {
+    if (!next) { kind = ''; plugged = loose = null; ampHost.hidden = true; link(); if (root.open && w) goTo(see === 'jacks' ? 'amp' : see, true); return []; }
+    fronting ??= import('./instrument_amp_front.js').then((m) => m.createAmpFront({ label: (k, id) => player.dialOf(k, id), turn: (id, value) => front.onTurn(id, value) })).catch((e) => { console.error(e); return false; });
+    const made = await fronting;
+    if (!made || !root.open || player.jacks()?.kind !== next) return [];
+    if (front !== made) { front = made; ampHost.append(front.node); }
+    front.onTurn = turn;
+    ampHost.hidden = false;
+    const fresh2 = kind !== next;
+    kind = next;
+    if (fresh2) plugged = loose = null; // 前のアンプのジャックを引きずらない
+    const solids = front.show(next, values, values.mode, false);
+    if (fresh2) {
+      const { decided, now: jack } = player.jacks(), ids = front.jacks();
+      plugged = ids.includes(jack) ? jack : ids[0];
+      goTo(see, true);
+      if (!decided && ids.length > 1) { plugged = null; unplug(); }
+    } else if (see === 'amp') goTo('amp', true); // チャンネルが替わると、寄るつまみも替わる
+    return solids;
+  }
+  const hooks = {
+    pick: (tool, mm) => { pick.replaceChildren(pickArt(tool, mm)); pick.classList.toggle('is-finger', tool === 'finger'); },
+    amp: showAmp, set: (values) => front?.set(values), photo, chosen: () => {},
+  };
+
+  /* ----- ピック ----- */
+  /** 弦の上の手に合わせる。触れていない間は、弾く位置で待つ */
+  function placePick() {
+    const on = guitarSeen() && player.strings() && !moving, count = viewer.shown()?.children[0].userData.strings?.length;
+    const rest = on && count && !hand && performance.now() > sung ? strings.spot(count >> 1, player.spotNow()) : null, at = hand ?? rest;
+    pick.hidden = !on || !count;
+    if (at) putPick(at, Boolean(hand));
+  }
+  function putPick({ x, y }, raw) {
+    const box = stage.getBoundingClientRect(), size = clamp(guitarEnd().size * PICK_MM, 34, 84);
+    pick.style.setProperty('--pick', `${size}px`);
+    pick.classList.toggle('is-held', raw);
+    pick.style.translate = `${x - box.left}px ${y - box.top}px`;
+  }
+  /** 自動で弾くとき（コードのボタンなど）も、弦の上をピックが通る */
+  function strike(string, wait) {
+    if (hand) return;
+    sung = performance.now() + wait + 260;
+    setTimeout(() => { const at = root.open && !hand && guitarSeen() && strings.spot(string, player.spotNow()); if (at) putPick(at, false); }, Math.max(0, wait));
+    setTimeout(placePick, wait + 280);
+  }
+
+  /* ----- 触る ----- */
+  // 弦とつまみは、先に instrument_strings.js と instrument_turn.js が受け取る
+  const held = new Map();
+  let tap = null, apart = 0;
+  const onGuitar = (x, y) => {
+    const mesh = viewer.shown()?.children[0], box = stage.getBoundingClientRect();
+    if (!mesh) return false;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), viewer.camera);
+    return ray.intersectObject(mesh, false).length > 0;
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button || e.target.closest('button') || e.target.closest('.room__front')) return;
+    held.set(e.pointerId, [e.clientX, e.clientY]); apart = 0;
+    tap = held.size === 1 ? { x: e.clientX, y: e.clientY } : null;
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const was = held.get(e.pointerId);
+    if (!was) return;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP) tap = null;
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (see !== 'guitar') return;
+    if (held.size > 1) { const [a, b] = [...held.values()], long = Math.hypot(a[0] - b[0], a[1] - b[1]); if (apart) orbit.zoom = clamp(orbit.zoom * long / apart, 0.6, 4); apart = long; }
+    else if (!tap) { orbit.yaw = clamp(orbit.yaw - (e.clientX - was[0]) * 0.008, -3.2, 3.2); orbit.pitch = clamp(orbit.pitch + (e.clientY - was[1]) * 0.008, -1.2, 1.2); }
+    if (!moving) { now = guitarShot(); redraw(); }
+  });
+  const lift = (e) => {
+    if (!held.delete(e.pointerId)) return;
+    apart = 0;
+    if (tap && e.type === 'pointerup' && see === 'home') { if (onGuitar(tap.x, tap.y)) goTo('guitar'); else if (kind && front?.covers(tap.x, tap.y)) goTo('amp'); }
+    tap = null;
+  };
+  stage.addEventListener('pointerup', lift);
+  stage.addEventListener('pointercancel', lift);
+  stage.addEventListener('wheel', (e) => { if (see !== 'guitar') return; e.preventDefault(); orbit.zoom = clamp(orbit.zoom * (e.deltaY > 0 ? 0.9 : 1.12), 0.6, 4); now = guitarShot(); redraw(); }, { passive: false });
+  root.querySelectorAll('[data-room-go]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.roomGo)));
+  jackBtn.addEventListener('click', () => goTo('jacks'));
+
+  /* ----- 開く・閉じる ----- */
+  /** 1つ戻る。まだ刺していなければ、はじめのジャックに刺す */
+  function back() {
+    if (see === 'home') { root.close(); return; }
+    goTo(see === 'jacks' && !fresh ? 'amp' : 'home');
+  }
+  backBtn.addEventListener('click', back);
+  root.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || see === 'home') return; e.preventDefault(); back(); }); // cancel は、続けて押すと止められない
+  root.addEventListener('cancel', (e) => { if (see === 'home') return; e.preventDefault(); back(); });
+  xrayBtn.addEventListener('click', () => { seeing = !seeing; xrayBtn.classList.toggle('is-active', seeing); xrayBtn.setAttribute('aria-pressed', String(seeing)); viewer.show(item, seeing); turner.sync(); redraw(); });
+  root.addEventListener('close', () => {
+    cancelAnimationFrame(moving); moving = 0; clearTimeout(sharp);
+    player.set(null, '');
+    cable.show(false);
+    held.clear(); kind = ''; now = null; drag = loose = plugged = hand = null;
+    body?.remove(); body = null;
+    viewer.camera.clearViewOffset(); viewer.camera.up.set(0, 1, 0);
+    viewer.hide();
+    onClose?.(item);
+  });
+  new ResizeObserver(() => { if (!root.open) return; [w, h] = [stage.clientWidth, stage.clientHeight]; if (w && h && viewer.shown()) { if (loose && !drag) unplug(); else goTo(see, true); } }).observe(stage);
+
+  return {
+    isOpen: () => root.open,
+    open(next, parts) {
+      item = next; see = 'home'; fresh = true; seeing = false;
+      xrayBtn.classList.remove('is-active'); xrayBtn.setAttribute('aria-pressed', 'false');
+      viewer.show(item, false);
+      root.showModal();
+      [w, h] = [stage.clientWidth, stage.clientHeight];
+      cable.behind.after(viewer.canvas);
+      ampHost.hidden = true;
+      player.set(parts, item.kind);
+      body = player.panels(hooks);
+      root.querySelector('[data-room-body]').append(body);
+      turner.sync();
+      goTo('home', true);
+      viewer.load(item).then(redraw);
+    },
+  };
+}

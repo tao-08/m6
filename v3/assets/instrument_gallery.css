@@ -27,10 +27,6 @@
 .igal-row__memo { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .igal-view__stage { position: relative; height: 62svh; max-height: 560px; border-radius: var(--r-lg); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: grab; }
 .modal:has(.isim-memo) .igal-view__stage:not(.is-full) { height: 42svh; } /* メモと編集ボタンまで1画面に入れる */
-/* 演奏中は 3D を小さくして、指板とコードまで1画面に入れる */
-.modal.is-playing .igal-view__stage:not(.is-full) { height: 26svh; }
-.modal.is-playing :is(.igal-view__memo, .isim-memo) { display: none; }
-.igal-view__play { margin-top: 12px; }
 [data-view-play][hidden] { display: none; }
 .igal-view__stage:active { cursor: grabbing; }
 .igal-view__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -48,3 +44,68 @@
 .is-full .igal-view__looks { display: grid; }
 .igal-view__memo { margin: 8px 0 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .igal-view__memo:empty { display: none; }
+
+/* 演奏の画面（assets/instrument_room.js）。全画面で、スマホは下、PC は右に操作の欄を出す */
+.room { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: var(--text); background: radial-gradient(ellipse 55% 45% at 50% 30%, #5a4636, transparent 70%), linear-gradient(#17110e 0 56%, #35251a 56%, #130d0a); }
+.room:focus { outline: none; }
+.room::backdrop { background: #130d0a; }
+.room__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.room__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: none; }
+.room__stage.is-knob, .room__stage.is-string { cursor: pointer; }
+.room:is([data-see="amp"], [data-see="jacks"]) .room__stage > canvas { visibility: hidden; pointer-events: none; }
+.room__front, .room__front .isim-front { position: absolute; inset: 0; aspect-ratio: auto; max-height: none; border-radius: 0; background: none; }
+.room__front[hidden] { display: none; }
+.room__front .isim-front canvas { touch-action: none; }
+.room:not([data-see="amp"]) .room__front { pointer-events: none; }
+.room[data-see="guitar"] .room__front { visibility: hidden; }
+.room__cable { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.room__cable[hidden] { display: none; }
+.room__cable path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: var(--wide); }
+.room__cable .room__cable-shade { stroke: #000; opacity: .3; transform: translate(4px, 7px); }
+.room__cable .room__cable-line { stroke: #17171a; }
+.room__cable .room__cable-shine { stroke: #6a6a72; stroke-width: calc(var(--wide) * .22); transform: translate(calc(var(--wide) * -.16), calc(var(--wide) * -.16)); }
+.room__cable .room__plug-tip { stroke: #cfd2d8; stroke-width: calc(var(--size) * 6.4); }
+.room__cable .room__plug-body { stroke: #2b2c31; stroke-width: calc(var(--size) * 14); }
+.room__cable .room__plug-glint { stroke: #85878f; stroke-width: calc(var(--size) * 2); }
+.room__pick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.room__pick[hidden], .room__grip[hidden] { display: none; }
+/* 先が弦に触れるように、手の場所の上に置く */
+.room__pick svg { position: absolute; left: calc(var(--pick) * -.417); bottom: 0; width: calc(var(--pick) * .833); height: var(--pick); transform-origin: 50% 97%; transform: rotate(14deg); filter: drop-shadow(5px 6px 4px rgb(0 0 0 / .5)); }
+.room__pick.is-finger svg { transform: rotate(8deg); }
+.room__btn { width: 44px; height: 44px; border: 0; color: #fff; background: rgb(0 0 0 / .5); }
+.room__btn.is-active { background: var(--accent); color: var(--on-accent); }
+.room__btn[hidden] { display: none; }
+.room__btn--back { position: absolute; z-index: 3; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+.room__tools { position: absolute; z-index: 3; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; gap: 8px; }
+.room:not([data-see="home"]) .room__edit { display: none; }
+.room__hole { position: absolute; left: calc(var(--hole) / -2); top: calc(var(--hole) / -2); width: var(--hole); height: var(--hole); padding: 0; border: 3px solid var(--accent); border-radius: var(--r-full); background: rgb(255 255 255 / .08); color: #fff; cursor: pointer; }
+.room__hole::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(44px, 100%); height: max(44px, 100%); transform: translate(-50%, -50%); }
+.room__hole.is-near, .room__name.is-near { background: rgb(255 255 255 / .35); }
+.room__hole[aria-pressed="true"] { border-color: #fff; }
+.room__names { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; }
+.room__name { min-height: 44px; padding: 0 16px; border: 2px solid rgb(255 255 255 / .3); border-radius: var(--r-full); background: rgb(0 0 0 / .7); color: #fff; font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.room__name[aria-pressed="true"] { border-color: var(--accent); }
+.room__grip { position: absolute; left: -30px; top: -30px; z-index: 2; width: 60px; height: 60px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+.room__panels { display: contents; }
+.room__dock { position: absolute; z-index: 2; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); transform: translateX(-50%); }
+.room__dock > .isim-variant { width: 100%; }
+.room[data-see="jacks"] .room__dock { display: none; }
+.room__panel { display: none; grid-auto-rows: max-content; position: absolute; z-index: 1; align-content: start; gap: 12px; grid-template-columns: minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); }
+.room[data-see="guitar"] .room__panel[data-panel="guitar"], .room[data-see="amp"] .room__panel[data-panel="amp"] { display: grid; }
+@media (orientation: portrait) {
+  .room:is([data-see="guitar"], [data-see="amp"]) .room__dock { bottom: 0; width: 100%; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+  /* 透けない板が canvas に重なると、Chrome が3Dの上下を逆に省いて消すことがある。少しだけ透かして避ける */
+  .room__panel, .room__dock { opacity: .999; }
+  .room__panel { left: 0; right: 0; bottom: 0; height: 52%; padding: 14px 12px calc(76px + env(safe-area-inset-bottom)); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+}
+@media (orientation: landscape) {
+  .room__panel { right: 0; top: 0; bottom: 0; width: clamp(300px, 34%, 440px); padding: 60px 14px 14px; }
+  .room:is([data-see="guitar"], [data-see="amp"]) .room__dock { left: calc((100% - clamp(300px, 34%, 440px)) / 2); width: min(560px, calc(100% - clamp(300px, 34%, 440px) - 20px)); }
+  .room:is([data-see="guitar"], [data-see="amp"]) .room__tools { right: calc(clamp(300px, 34%, 440px) + 10px); }
+}
+.room__shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.room__amp { display: grid; align-content: end; justify-items: center; gap: 4px; min-height: 96px; padding: 6px 4px; border: 2px solid transparent; border-radius: var(--r-md); background: #3a3431; color: #fff; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.room__amp img { width: 100%; height: 68px; object-fit: contain; }
+.room__amp[aria-pressed="true"] { border-color: var(--accent); }
+.room__keys button { position: absolute; z-index: 4; left: 50%; top: 8px; clip-path: inset(50%); }
+.room__keys button:focus-visible { clip-path: none; transform: translateX(-50%); }

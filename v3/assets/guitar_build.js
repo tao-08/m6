@@ -1723,6 +1723,11 @@ function stringed(p, bass, detail = 1) {
     block(foot + fit, edge, surf(0, edge) - (ROUTE_DEEP - 0.8) * MM); // ピックアップの穴の中は、底の近くまで掘られている
     b.part(before);
   }
+  /** ジャックの場所と、抜く向き。無い形は null */
+  function socketAt(surf) {
+    return well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
+    : side || plated ? { at: (side || plated).centre, way: (side || plated).out, bored: !body.curves?.jackLook } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
+  }
   /** 組み立てモードで見せる、胴の中の穴と電装 */
   function makeInside() {
     const surf = (x, y) => height(x, y) + raise(y);
@@ -1732,8 +1737,7 @@ function stringed(p, bass, detail = 1) {
     pickupHoles = [...listed, ...rest.map((v) => ({ ...v, r: 0.004 }))].map((v) => roundRect(v.x, v.y, v.w - 1.4 * MM, v.h - 1.4 * MM, Math.max(0.001, v.r - 0.7 * MM), v.turn || 0));
     const heel = heelHalf ? heelOf(poly, pre, heelHalf, body.curves) : null;
     bolts = boltSpots({ pre, shapeIndex: p[`${pre}Shape`], poly, neckHalf: heelHalf ?? (real ? real.neck[1] * unit : width) / 2, body });
-    const place = well ? { ring: well.seat, at: V(...centreOfRing(well.hole), surf(...centreOfRing(well.hole)) - 0.012), way: V(0, 0, 1) }
-      : side || plated ? { at: (side || plated).centre, way: (side || plated).out, bored: !body.curves?.jackLook } : jack ? { at: V(jack[0], jack[1], surf(jack[0], jack[1])), way: V(0, 0, 1) } : null;
+    const place = socketAt(surf);
     const post = 37 * MM;
     const tail = body.tail?.w && !p.gtArm ? body.tail.y : null; // 柱で留める弦留め
     const seat = bass || p.gtShape === FaceParts.ACOUSTIC ? null
@@ -1781,6 +1785,8 @@ function stringed(p, bass, detail = 1) {
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;
+  const inlet = socketAt((x, y) => height(x, y) + raise(y));
+  m.userData.jack = inlet && { at: [inlet.at.x * scale, inlet.at.y * scale, inlet.at.z], way: inlet.way.toArray() }; // シールドを刺す所
   if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);
   m.userData.knobs = knobRanges.map(({ x, y, from, to }) => { // r = 見た目の半径、z = 上の面
@@ -1839,7 +1845,7 @@ function stringed(p, bass, detail = 1) {
       };
     }
   }
-  m.userData = { inside, solid, carry, choices, knobs: m.userData.knobs, levers: m.userData.levers, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  m.userData = { inside, solid, carry, choices, jack: m.userData.jack, knobs: m.userData.knobs, levers: m.userData.levers, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */

@@ -23,6 +23,7 @@ const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
  *  node  画面に置く要素
  *  show(kind, values, mode, whole)  アンプと値を合わせる。whole = 全体を見る（false はつまみに寄せる）。3Dで回せるつまみの名前を返す
  *  set(values)  値だけを合わせる
+ *  見せ方を画面が決めるとき（演奏の画面）は、show の後に look(名前, 場所) を呼ぶ。look・spot・covers の説明は下
  */
 export function createAmpFront({ label: nameOf, turn }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -31,10 +32,11 @@ export function createAmpFront({ label: nameOf, turn }) {
   node.className = 'isim-front'; label.className = 'isim-turn'; label.hidden = true;
   canvas.setAttribute('role', 'img');
   node.append(canvas, label);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 2, 0.01, 20), real = createReal(renderer, { front: { value: null }, back: { value: null } });
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 2, 0.01, 60), real = createReal(renderer, { front: { value: null }, back: { value: null } });
   scene.environment = real.environment; scene.environmentIntensity = 0.75;
   for (const lamp of real.lights) { lamp.intensity = 1.35; scene.add(lamp, lamp.target); }
 
+  let shot = null, goal = null, began = 0, turning = 0; // 演奏の画面での、今のカメラと行き先
   let amp = null, kind = '', mode = null, whole = false, values = {}, hold = null, apart = 0, [w, h] = [0, 0];
   const view = { yaw: 0, pitch: 0, zoom: 1 }, held = new Map();
   const right = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3();
@@ -50,10 +52,54 @@ export function createAmpFront({ label: nameOf, turn }) {
     const spots = usable().map(([, knob]) => way.copy(knob.at).sub(center).dot(right)), [from, to] = [Math.min(...spots), Math.max(...spots)];
     return { center: center.clone().addScaledVector(right, (from + to) / 2), normal, up, width: to - from + EDGE * 2, height: height * 1.1, deep: 0 };
   }
+  /**
+   * 演奏の画面のカメラ。home = 斜めから全体、dials = 使うチャンネルのつまみ、jacks = 差し込み口。area = 収める場所 { x, y, w, h }（canvas の中の px）
+   * 返す物は { 真ん中, 向き, 距離, 画面の中の場所 }。途中の形も同じ項目を混ぜて作る
+   */
+  function aim({ name, area }) {
+    let center, normal, up, width, height, deep = 0, yaw = view.yaw, pitch = view.pitch;
+    if (name === 'home') {
+      [center, normal, up] = [new THREE.Vector3(0, amp.size.y / 2, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)];
+      [width, height, deep] = [amp.size.x * 1.15, amp.size.y * 1.12, amp.size.z / 2]; [yaw, pitch] = [-0.3, amp.panel.normal.y > 0.9 ? 0.42 : 0.14];
+    } else if (name === 'jacks') {
+      const list = Object.values(amp.jacks), box = new THREE.Box3().setFromPoints(list.map(({ at: spot }) => spot)), size = box.getSize(new THREE.Vector3());
+      ({ normal, up } = amp.panel); center = box.getCenter(new THREE.Vector3());
+      right.crossVectors(up, normal);
+      width = Math.abs(size.dot(right)) + 0.11; height = Math.abs(size.dot(up)) + 0.09; [yaw, pitch] = [0, normal.y > 0.9 ? -0.2 : 0.12];
+    } else ({ center, normal, up, width, height } = frame());
+    const half = Math.tan(FOV / 2 * Math.PI / 180), far = (Math.max(height / area.h, width / area.w) * h / 2 / half + deep) / (name === 'dials' ? view.zoom : 1), side = new THREE.Vector3().crossVectors(up, normal);
+    const out = new THREE.Vector3().addScaledVector(normal, Math.cos(yaw) * Math.cos(pitch)).addScaledVector(side, Math.sin(yaw) * Math.cos(pitch)).addScaledVector(up, Math.sin(pitch));
+    const spin = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(out, new THREE.Vector3(), up));
+    return { center: center.clone(), spin, far, x: area.x + area.w / 2, y: area.y + area.h / 2 };
+  }
+  /** 行き先へ動かして描く。t = 進み具合 0〜1 */
+  function film(t) {
+    const to = aim(goal), from = goal.from;
+    shot = t >= 1 || !from ? to : { center: from.center.clone().lerp(to.center, t), spin: from.spin.clone().slerp(to.spin, t), far: from.far + (to.far - from.far) * t, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    camera.position.set(0, 0, 1).applyQuaternion(shot.spin).multiplyScalar(shot.far).add(shot.center);
+    camera.quaternion.copy(shot.spin);
+    camera.setViewOffset(w, h, w / 2 - shot.x, h / 2 - shot.y, w, h);
+    camera.updateMatrixWorld();
+    renderer.render(scene, camera);
+    goal.moved?.();
+  }
+  const ease = (t) => 1 - (1 - t) ** 3;
+  function travel(now) {
+    const t = Math.min(1, (now - began) / goal.time);
+    turning = t < 1 ? requestAnimationFrame(travel) : 0;
+    film(ease(t));
+  }
+  /** モデルの中の点の、画面での場所と、1mm の長さ（px） */
+  function onScreen(point) {
+    const box = canvas.getBoundingClientRect(), v = point.clone().applyMatrix4(camera.matrixWorldInverse), size = h / 2 / Math.tan(FOV / 2 * Math.PI / 180) / -v.z / 1000;
+    v.applyMatrix4(camera.projectionMatrix);
+    return { x: box.left + (v.x + 1) / 2 * box.width, y: box.top + (1 - v.y) / 2 * box.height, size };
+  }
   function draw() {
     const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     if (!cw || !ch || !amp) return;
     if (cw !== w || ch !== h) { [w, h] = [cw, ch]; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); camera.aspect = cw / ch; camera.updateProjectionMatrix(); }
+    if (goal) { if (!turning) film(1); return; }
     const { center, normal, up, width, height, deep } = frame(), half = Math.tan(FOV / 2 * Math.PI / 180);
     const far = (Math.max(height, width / camera.aspect) / 2 / half + deep) / view.zoom, flat = Math.cos(view.pitch);
     right.crossVectors(up, normal);
@@ -137,6 +183,25 @@ export function createAmpFront({ label: nameOf, turn }) {
   const set = (next) => { values = { ...next }; for (const [id, knob] of usable()) knob.turn(values[id]); draw(); };
   return {
     node, set,
+    /** 演奏の画面で、見る所を替える。time = 動く時間（ミリ秒。0 ならすぐ）、moved = 描くたびに呼ぶ */
+    look(name, area, time, moved) {
+      const fresh = goal?.name !== name;
+      goal = { name, area, time, moved, from: time ? shot : null };
+      if (fresh) { rest(); if (name === 'dials') view.zoom = 1; }
+      cancelAnimationFrame(turning); turning = 0;
+      if (!w) draw(); // 大きさがまだ決まっていない
+      if (!w || !amp) return;
+      if (time && goal.from) { began = performance.now(); turning = requestAnimationFrame(travel); } else film(1);
+    },
+    /** 差し込み口の画面での場所。[穴, プラグの根元] */
+    spot(id) { const jack = amp?.jacks[id]; return jack ? [onScreen(jack.at), onScreen(jack.at.clone().addScaledVector(jack.axis, 0.045))] : null; },
+    jacks: () => Object.keys(amp?.jacks ?? {}),
+    /** 画面の点がアンプの上か */
+    covers(x, y) {
+      if (!amp || !w) return false;
+      const spots = [-1, 1].flatMap((sx) => [0, 1].flatMap((sy) => [0, 1].map((sz) => onScreen(new THREE.Vector3(sx * amp.size.x / 2, sy * amp.size.y, sz * amp.size.z)))));
+      return x > Math.min(...spots.map((v) => v.x)) && x < Math.max(...spots.map((v) => v.x)) && y > Math.min(...spots.map((v) => v.y)) && y < Math.max(...spots.map((v) => v.y));
+    },
     show(nextKind, nextValues, nextMode, nextWhole) {
       const fresh = kind !== nextKind || whole !== nextWhole;
       if (kind !== nextKind) {
@@ -144,6 +209,7 @@ export function createAmpFront({ label: nameOf, turn }) {
         amp = createAmpPanel(nextKind); kind = nextKind; mode = null; scene.add(amp.object);
       }
       if (mode !== nextMode && nextMode) amp.setMode(mode = nextMode);
+      amp.setJack(nextValues.jack);
       whole = nextWhole;
       node.classList.toggle('is-whole', whole);
       if (fresh) rest();
