@@ -12,6 +12,8 @@ export const MM = 1 / 920; // 実物の 1mm
  */
 export const TREMOLO = { trem: { front: 13.7, pivot: 9.6, rear: 3.2 }, post2: { front: 13.7, pivot: 8.6, rear: 3.2 }, prs: { front: 14.3, pivot: 10.4, float: 1.6 }, floyd: { front: 11.3, pivot: 7.9 } };
 /** ブリッジの種類（bridgeKind）から、TREMOLO の寸法。台ごと傾かない形は undefined */
+/** ジャズマスターとジャガーのブリッジ。胴の筒の底に足の先が載るだけで、弦と一緒に前後へ揺れる（フェンダーの特許 US2972923）。胴の表から足の先までの深さ（mm）は推測 */
+export const SWAY_DEEP = 25;
 export const tremoloOf = (kind, p) => TREMOLO[kind === 'trem' && p.gtShape === 13 ? 'post2' : kind];
 /** 透明のスピードノブの外形（mm）。base・top = 底と上の半径、tall = 高さ、soft = 上の縁の丸み。中の構造は instrument_knob.js */
 export const LENS = { base: 12.9, top: 12.1, tall: 12.3, soft: 0.3 };

@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -1151,7 +1151,9 @@ function stringed(p, bass, detail = 1) {
     const bridgeFrom = b.size();
     const tremolo = tremoloOf(hw, p), tilts = !bass && ['trem', 'prs', 'floyd'].includes(hw) && FaceParts.hasArm(p); // 台ごと傾くトレモロ
     if (tilts) b.hinge = { kind: hw, y: bridge + tremolo.pivot * MM, z: front + (hw === 'floyd' ? 10.7 * MM : 0.0085) }; // 台を留めるネジか柱の列の、台の上の面。フロイドは図面の、柱に掛かる刃の高さ（instrument_arm.js）
-    paths = tilts ? b.moving('rock', () => detailedBridge(b, hw, c, p, at)) : detailedBridge(b, hw, c, p, at);
+    const sways = !bass && hw === 'offset' && c?.tailplate && FaceParts.hasArm(p); // 弦と一緒に前後へ揺れるブリッジ
+    if (sways) b.sway = { y: bridge - 0.001, z: front - SWAY_DEEP * MM };
+    paths = tilts || sways ? b.moving(tilts ? 'rock' : 'sway', () => detailedBridge(b, hw, c, p, at)) : detailedBridge(b, hw, c, p, at);
     if (hw === 'wrap' && c?.wrapPlain) { // 棒を斜めに置く。弦を掛ける所も一緒にずらす
       const slope = Math.tan(c.wrapPlain * PI / 180);
       b.shift(bridgeFrom, () => 0, undefined, (y, z, x) => -x * slope);
@@ -2043,16 +2045,22 @@ function stringed(p, bass, detail = 1) {
   return m;
 }
 /**
- * アームの動く所（instrument_arm.js）。{ kind, y・z = 傾く軸, pin = アームの軸が通る点 [x, y, z]（z は省ける）, tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
+ * アームの動く所（instrument_arm.js）。sway = 弦と一緒に揺れるブリッジの支点と割合。{ kind, y・z = 傾く軸, pin = アームの軸が通る点 [x, y, z]（z は省ける）, tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
  * lines = lines3d、posts = 糸巻きの軸（ナットで弦を締める形は null）
  */
 function armOf(position, b, lines, posts, oneSide) {
-  const { hinge, moves } = b, raised = position.getZ(moves[0].at) - moves[0].z; // 胴の丸みに合わせて持ち上げた分
+  const { hinge, moves } = b, first = moves.find((v) => v.role !== 'sway'), raised = position.getZ(first.at) - first.z; // 胴の丸みに合わせて持ち上げた分
   const near = (a, c) => a[1] - c[1], inLine = posts && (oneSide || [...posts].sort(near).every(([x], i, list) => !i || x > list[i - 1][0])); // 片側に並ぶヘッド
   const order = posts && (inLine ? [...posts].sort(near) : [...posts.filter(([x]) => x < 0).sort(near), ...posts.filter(([x]) => x >= 0).sort(near).reverse()]); // 低い弦から
   const [px, py, pz = hinge.z] = hinge.pin;
-  const tails = hinge.anchor ? lines.map(({ from, to, low }) => ({ role: 'line', from, to, low: [low[0], ...hinge.anchor], nut: low })) : []; // 弦留めだけが動く形の、駒から弦留めまでの弦
-  return { ...hinge, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: [...moves.map(({ role, from, to, low, nut }) => ({ role, from, to, low, nut })), ...tails], strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
+  const tails = hinge.anchor ? lines.map(({ from, to, low, nut }) => ({ role: 'rope', from, to, low: [low[0], ...hinge.anchor], mid: low, nut })) : []; // 弦留めだけが動く形の弦。mid = ブリッジの上
+  const pegs = lines.map(({ nut }, i) => (order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0));
+  // 弦はサドルの上を滑らないので、弦留めからブリッジまでの長さと、残りの長さで動きを分け合う。turn = 弦留めが 1rad 傾いたときの、ブリッジの傾き
+  const sway = b.sway && hinge.anchor && (() => {
+    const { low, nut } = lines[0], long = nut[1] - low[1] + pegs.reduce((sum, v) => sum + v, 0) / pegs.length;
+    return { ...b.sway, turn: (hinge.anchor[1] - hinge.z) * long / (long + low[1] - hinge.anchor[0]) / (low[2] - b.sway.z) };
+  })();
+  return { ...hinge, sway, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: [...moves.map(({ role, from, to, low, nut }) => ({ role, from, to, low, nut })), ...tails], strings: lines.map(({ from, to }, i) => ({ from, to, peg: pegs[i] })) };
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (

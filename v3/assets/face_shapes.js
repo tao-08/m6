@@ -133,6 +133,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   /**
    * draw が足す頂点を、アームと一緒に動く所として覚える。role = arm アーム（軸のまわりにも回る）, rock 弦留めと一緒に傾く部品, spring 下の端が止まったままのばね
    * line 張ったまま端だけが動く線（low = 動く端、nut = 止まった端。more で渡す）
+   * sway 弦に引かれて揺れるブリッジ（支点は b.sway）
    * z = 頂点 at を足したときの高さ。後で胴の丸みに合わせて持ち上げた分を知るため。peak = 一番高い頂点
    */
   const stays = []; // moving の途中で足した、動かない範囲 [from, to]

@@ -105,7 +105,7 @@ function channelBridge(b, t, { y, f, low, thick, high }) {
     t.add(smoothExtrude(side, { depth: wall - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 1, curveSegments: 12 }).rotateX(PI / 2).translate(0, out - soft, f + low + thick * 0.5));
   }
   for (const d of [-1, 1]) {
-    t.stud(0.0058, d * post, y, f, f + low - 0.0004, t.dim(0.06), 24); // 胴に埋めた受けの筒
+    b.still(() => t.stud(0.0058, d * post, y, f, f + low - 0.0004, t.dim(0.06), 24)); // 胴に埋めた受けの筒
     t.stud(0.0034, d * post, y, f, f + low + thick + 0.0003, t.dim(0.12), 20); // 高さを合わせる柱
     b.add(new THREE.CircleGeometry(0.0019, 6).translate(d * post, y, f + low + thick + 0.0004), DARK);
   }

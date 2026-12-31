@@ -253,12 +253,14 @@ for (const [volume, tone] of [[1, 1], [0.6, 0.3], [1, 0]]) for (const f of [200,
   const { createGuitar } = await import('../assets/guitar_build.js');
   for (const gtGuard of [1, 2]) {
     const guitar = createGuitar({ ...make('gt', 3, { gtArm: 2, gtGuard }), real: true, screws: true }, 3), { arm, strings } = guitar.userData, at = guitar.geometry.attributes.position, name = `ジャズマスター（ガード ${gtGuard}）`;
-    const [rocks, tails] = ['rock', 'line'].map((role) => arm.spans.filter((v) => v.role === role)), rows = rocks.flatMap(({ from, to }) => Array.from({ length: to - from }, (_, i) => at.getY(from + i)));
+    const [rocks, tails] = ['rock', 'rope'].map((role) => arm.spans.filter((v) => v.role === role)), rows = rocks.flatMap(({ from, to }) => Array.from({ length: to - from }, (_, i) => at.getY(from + i)));
     assert.ok(Math.min(...rows) < arm.y && Math.max(...rows) > arm.pin[1], `${name}: 金具とアームの受けが動く`);
     assert.ok(arm.y < arm.pin[1] - 0.03 && tails.length === 6, `${name}: 支点はアームの受けより後ろ`);
-    tails.forEach(({ low, nut, from, to }, i) => assert.ok(low[1] === arm.y && low[2] > arm.z && nut[1] === strings[i].low[1] && Array.from({ length: to - from }, (_, k) => at.getY(from + k)).some((y) => Math.abs(y - low[1]) < 0.004), `${name}: ${i + 1}本目の弦の端が金具に付いていく`));
+    tails.forEach(({ low, mid, nut, from, to }, i) => assert.ok(low[1] === arm.y && low[2] > arm.z && mid[1] === strings[i].low[1] && nut[1] === strings[i].nut[1] && Array.from({ length: to - from }, (_, k) => at.getY(from + k)).some((y) => Math.abs(y - low[1]) < 0.004), `${name}: ${i + 1}本目の弦の端が金具に付いていく`));
+    const slide = (strings[0].low[2] - arm.sway.z) * arm.sway.turn, pull = tails[0].low[2] - arm.z; // 1rad あたりの、ブリッジの上と弦留めの動き
+    assert.ok(arm.spans.some((v) => v.role === 'sway') && slide > pull * 0.7 && slide < pull, `${name}: ブリッジは弦留めより少し小さく揺れる`);
   }
-  console.log('  ok   ジャズマスターとジャガーの弦留めが、アームと一緒に傾く');
+  console.log('  ok   ジャズマスターとジャガーの弦留めとブリッジが、アームと一緒に動く');
 }
 /* 電流: 絵の並びに 1/60 秒ごと。アコースティックには無い。鳴っている間は見える大きさが残る */
 const { flow } = sing(strat, { string: 1, seconds: 4 }), row = (sec) => FLOWS.map((_, j) => flow[Math.floor(sec * FLOW_RATE) * FLOWS.length + j]);

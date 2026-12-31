@@ -58,10 +58,25 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
   function pose() {
     const { position, normal } = mesh.geometry.attributes, still = new THREE.Quaternion(), part = new THREE.Quaternion();
     spin.setFromAxisAngle(arm.axis, turned); tiltBy(angle);
-    arm.spans.forEach(({ role, from, to, low, nut }, k) => {
+    const { sway } = arm, lean = sway ? new THREE.Quaternion().setFromAxisAngle(n.set(1, 0, 0), -angle * sway.turn) : null, foot = sway && new THREE.Vector3(0, sway.y, sway.z);
+    const shiftOf = (p, by, about) => new THREE.Vector3(...p).sub(about).applyQuaternion(by).add(about).sub(v.fromArray(p)); // 点が動く分
+    arm.spans.forEach(({ role, from, to, low, mid, nut }, k) => {
       const [ps, ns] = [rest[k].position, rest[k].normal], bottom = role === 'spring' ? Math.min(...Array.from({ length: to - from }, (_, i) => ps[i * 3 + 2])) : 0, high = role === 'spring' ? Math.max(...Array.from({ length: to - from }, (_, i) => ps[i * 3 + 2])) : 0;
+      const [end, top] = role === 'rope' ? [shiftOf(low, tilt, arm.hinge), sway ? shiftOf(mid, lean, foot) : new THREE.Vector3()] : [];
       for (let i = from, j = 0; i < to; i++, j += 3) {
         v.fromArray(ps, j); n.fromArray(ns, j);
+        if (role === 'sway') { // ブリッジは、足の先を支点に少しだけ傾く
+          v.sub(foot).applyQuaternion(lean).add(foot); n.applyQuaternion(lean);
+          position.setXYZ(i, v.x, v.y, v.z); normal.setXYZ(i, n.x, n.y, n.z);
+          continue;
+        }
+        if (role === 'rope') { // 弦は、弦留めとブリッジの上の2か所で動き、ナットでは動かない
+          const { y } = v, t = y > mid[1] ? Math.max(0, (nut[1] - y) / (nut[1] - mid[1])) : Math.max(0, (y - low[1]) / (mid[1] - low[1]));
+          v.addScaledVector(top, t);
+          if (y <= mid[1]) v.addScaledVector(end, 1 - t);
+          position.setXYZ(i, v.x, v.y, v.z);
+          continue;
+        }
         if (role === 'arm') { v.sub(arm.pin).applyQuaternion(spin).add(arm.pin); n.applyQuaternion(spin); }
         const share = role === 'spring' ? (v.z - bottom) / (high - bottom || 1) : ['string', 'line'].includes(role) ? Math.min(1, Math.max(0, (nut[1] - v.y) / (nut[1] - low[1]))) : 1; // ばねの下の端とナットの所は動かない
         const [x, y, z] = [v.x, v.y, v.z];
