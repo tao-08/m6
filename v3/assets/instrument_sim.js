@@ -803,11 +803,11 @@ function renderFavorites() {
   markFavorite();
 }
 
-/** 完成の欄の「ギャラリーに保存」。保存先はお気に入り（非公開）で、保存したあとは押しても消さない */
+/** 完成の欄の「マイギャラリーに保存」。保存先はお気に入り（非公開）で、保存したあとは押しても消さない */
 function galleryButton() {
   const saved = favorites.some((fav) => sameCombo(fav, currentCombo()));
   return el('button', { type: 'button', class: 'btn btn--primary', 'data-gallery': '', disabled: saved ? '' : null, on: { click: toggleFavorite } },
-    el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: saved ? 'check' : 'collections' }), saved ? '保存済み' : 'ギャラリーに保存');
+    el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: saved ? 'check' : 'collections' }), saved ? '保存済み' : 'マイギャラリーに保存');
 }
 
 /** 今の組み合わせが登録済みかを、❤ と一覧に反映する */
@@ -853,7 +853,7 @@ function renderEditing() {
   const overwrite = editingEl.querySelector('[data-editing-overwrite]');
   overwrite.hidden = !mine;
   overwrite.disabled = favorites.some((f) => sameCombo(f, combo));
-  editingEl.querySelector('[data-editing-add-label]').textContent = mine ? '別の楽器として保存' : '自分の楽器として保存';
+  editingEl.querySelector('[data-editing-add-label]').textContent = mine ? '別の楽器として保存' : 'マイギャラリーに保存';
   editingEl.querySelector('[data-editing-add]').disabled = favorites.some((f) => sameCombo(f, combo));
 }
 
