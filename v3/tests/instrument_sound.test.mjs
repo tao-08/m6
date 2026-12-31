@@ -248,3 +248,13 @@ const spread = (shape, name) => {
 const [solidBody, solidNeck, hollowBody] = [spread(0, 'Dense'), spread(0, 'NeckDense'), spread(12, 'Dense')];
 assert.ok(hollowBody > solidBody && solidBody > 0 && solidNeck > 0, `重さの効き方: ソリッド ${solidBody}・${solidNeck}、箱物 ${hollowBody}`);
 console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値。ソリッドの胴 ${solidBody.toFixed(1)}%・ネック ${solidNeck.toFixed(1)}%、グレッチの胴 ${hollowBody.toFixed(1)}%）`);
+
+/* ビグスビーのアームの軸は斜め: ネックの側では先が浮き、後ろへ回すと下がって弦とほぼ平行になる */
+{
+  const { createGuitar } = await import('../assets/guitar_build.js'), { Vector3 } = await import('../assets/toon/vendor/three.module.js');
+  const guitar = createGuitar(make('gt', 12, { gtArm: 1, real: true }), 3), { pin, tilt, spans } = guitar.userData.arm, at = guitar.geometry.attributes.position, root = new Vector3(...pin);
+  const far = spans.filter(({ role }) => role === 'arm').flatMap(({ from, to }) => Array.from({ length: to - from }, (_, i) => new Vector3().fromBufferAttribute(at, from + i).sub(root))).reduce((a, b) => (b.length() > a.length() ? b : a));
+  const rise = (turn) => { const v = far.clone().applyAxisAngle(new Vector3(0, -Math.sin(tilt), Math.cos(tilt)), turn); return Math.atan2(v.z, Math.hypot(v.x, v.y)) * 180 / Math.PI; };
+  assert.ok(rise(0) > 10 && rise(0) < 16 && Math.abs(rise(-2.6)) < 3, `アームの先の角度: 前 ${rise(0)}、後ろ ${rise(-2.6)}`);
+  console.log(`  ok   音: ビグスビーのアームは斜めの軸で回る（先の浮く角度 前 ${rise(0).toFixed(1)}°、後ろ ${rise(-2.6).toFixed(1)}°）`);
+}
