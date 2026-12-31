@@ -14,8 +14,9 @@
 const { PI, sin, cos, sqrt, abs, exp, max, min } = Math;
 const AIR = 1.2, C = 343; // 空気の密度 kg/m³、音の速さ m/s
 const TOP = 9000; // これより高い膜の振動は、当たる力がそのまま音になる分（下の direct）で表す
-const MIC = 35 * PI / 180; // 聞く向き（打面の真上からの角度）
-const UNDER = 0.6; // 裏面の音が、胴を回り込んで上へ届く割合（推定）
+const MIC = 60 * PI / 180; // 聞く向き（打面の真上からの角度）。斜め横に立って聞く位置
+const UNDER = 0.4; // 裏面の高い音が、胴の影を回り込んで聞く位置まで届く割合（推定）
+const under = (f, radius) => UNDER + (1 - UNDER) / (1 + (PI * f / C * radius) ** 2); // 波長が胴より長い低い音は、影にならず全部届く
 
 /* ----- ベッセル関数 ----- */
 /** J_0(x)〜J_top(x)。大きい次数から下へたどる（Miller の方法） */
@@ -85,7 +86,6 @@ const airLoad = (m, j, jNext, radius) => {
 };
 const loads = new Map();
 /** 音の波長より小さい胴では、音が裏へも回り込んで、板に付いたときの半分になる。0.5〜1（つなぎ方は推定） */
-const ESCAPE = 0.6; // 空気へ逃げる力の倍率。計算のままだと実音より早く消えるので、スナッピーを外した実音の減り方に合わせた（推定）
 const spread = (ka) => 0.5 + 0.5 * min(1, (ka / 2) ** 2);
 /**
  * 1枚のヘッドの固有振動。head = { mu, h, tension, uneven, loss, rub }、radius は m。sides = 空気に触れる面の数（胴の中は cavity が解くので、ふつうは 1）
@@ -113,7 +113,7 @@ export function headModes(head, radius, hoop = { split: 0, loss: 0.004 }, sides 
         const theta = (i + 0.5) * PI / 2 / steps;
         power += beam(theta) ** 2 * sin(theta) * PI / 2 / steps;
       }
-      const resist = ESCAPE * spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
+      const resist = spread(ka) * power * angle / (AIR * C) * (2 * PI * f) ** 2;
       const sigma = loss * PI * f + rub * f / 1000 + 0.4 + 200 * hoop.loss + resist / (2 * mass); // 真ん中の2つは、縁とフープの締め付けで失う分（推定）
       const pair = m > 0 && m <= SPLIT_UP_TO;
       for (const sine of pair ? [false, true] : [false]) {
@@ -248,7 +248,7 @@ function step(b, rate2, sign) {
 /* ----- 響き線 ----- */
 const WIRE_TOP = 3400; // 響き線の当たりを、裏面の振動として解く上限（Hz）
 const STRANDS = 6, NODES = 7; // まとめて解く束の数と、1束の重りの数
-const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 90, contact: 3e4, rub: 0.03, press: 0.01e-3, uneven: 0.13 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m、束ごとの張りの差（全部同じだと、そろって約60Hzで跳ねてバネのような音になる）（推定。余韻の長さは LM402 の動画に合わせた）
+const WIRE = { length: 0.33, width: 0.065, mass: 0.04, tension: 60, contact: 3e4, rub: 0.005, press: 0.01e-3, uneven: 0.13 }; // 20本の重さ kg・張り N・1本の当たりの硬さ N/m と減り N·s/m・押し付ける深さ m、束ごとの張りの差（全部同じだと、そろって約60Hzで跳ねてバネのような音になる）（推定。余韻の長さは LM402 の動画に合わせた）
 
 /** f より上だけを通す（2次） */
 function highPass(f, rate) {
@@ -267,20 +267,21 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   if (!spec.batter) return new Float32Array(size); // 打面に張りが無い
   const model = modelOf(spec, rate);
   const [top, bottom] = model.heads.map((modes) => bank(modes, rate));
+  model.heads[1].forEach((mode, i) => { bottom.mic[i] *= under(mode.f, R); });
   const shell = bank(model.shell, rate), hoop = bank(model.hoop, rate), stick = bank(STICK, rate);
   const air = model.cavity.map((c) => ({ ...c, a1: 0, z: 0, old: 0 }));
   // 胴の中で跳ね返る音の減り: 壁ぎわの空気の粘りと熱（境界層）= 計算、+1 は空気穴などの漏れ = 推定
   const walls = 0.37 * sqrt(3e-5) * (2 / R + 2 / spec.depth); // 1.47 / 4、空気の動粘性 1.5e-5 の2倍
   for (const c of air) if (c.w > 0) { const decay = exp(-(1 + walls * sqrt(c.w)) * dt); c.a1 = 2 * decay * cos(c.w * dt); c.a2 = -decay * decay; }
 
-  /* スティック */
+  /* スティック。重さは、ヘッドに当たる所の実効値。当たる時間と力の実測（Wagner, KTH 2006: 3〜4.5ms・約100N）に合う値 */
   const onHead = how !== 'rim', onRim = how !== 'head';
   const r = how === 'rimshot' ? min(0.75, max(0.1, at)) : min(0.93, max(0, at));
   const hard = max(0, min(1, force));
   const speed = 0.7 + 6 * hard;
   const where = model.shape[0](r, 0.3, 0.004);
   const stickState = { x: 0, v: speed, on: onHead, rim: onRim, y: 0, u: speed * (how === 'rim' ? 0.55 : 0.8) };
-  const STICK_MASS = 0.035, HEAD_K = 4e6, RIM_K = 6e7;
+  const STICK_MASS = 0.018, HEAD_K = 4e6, RIM_K = 6e7;
 
   /* 響き線 */
   const wires = spec.wires && bottom.n ? model.wirePoints : [];
@@ -306,6 +307,8 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   // 膜の振動として解いた高さより上だけを、当たる力から足す。スティックと響き線で、解いた高さが違う
   const [tapHigh, wireHigh] = [model.tops[0], WIRE_TOP].map((f) => highPass(f, rate));
 
+  const lag = max(1, Math.round((spec.depth + R / 2) * cos(MIC) / C * rate)), late = new Float64Array(lag); // 上下の音源の間の道のり（modelOf の apart と同じ）を、聞く向きへ映した分
+  let turn = 0;
   const wiresUntil = Math.round(rate * 0.65); // これより後は、響き線の当たりは聞こえないほど小さい
   for (let i = -settle; i < size; i++) {
     if (i > 0 && i % 512 === 0) { // 60dB より静まった振動は、そこから計算しない
@@ -400,10 +403,11 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
       for (let n = 0; n < low; n++) bottom.f[n] += i < 0 ? pushed[n] : (pushed[n] - pushStatic[n]) * fade; // 打った後は、押し付けたままの力は音にしない
     }
 
-    const sound = step(top, rate2, -1) + step(bottom, rate2, UNDER) + step(shell, rate2, 1) + step(hoop, rate2, 1) + step(stick, rate2, 1);
-    if (i >= 0) {
-      pa[i] = sound + tapHigh(tapPush) + wireHigh(wirePush) * min(1, max(0, (wiresUntil - i) / (rate * 0.08)));
-    }
+    // 裏面の音は、胴を回り込む道のりの分だけ遅れて届く。遅れが無いと、2枚が同じ向きに動く一番低い音が打ち消されすぎ、逆向きに動く音（約360Hz）が強く出すぎる
+    const below = step(bottom, rate2, 1) + wireHigh(wirePush) * min(1, max(0, (wiresUntil - i) / (rate * 0.08)));
+    const sound = step(top, rate2, -1) + late[turn] + step(shell, rate2, 1) + step(hoop, rate2, 1) + step(stick, rate2, 1);
+    late[turn] = below; turn = (turn + 1) % lag;
+    if (i >= 0) pa[i] = sound + tapHigh(tapPush);
   }
 
   /* 20Hz より下を切り、大きすぎる山はなめらかに抑える */
