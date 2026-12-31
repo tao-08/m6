@@ -20,7 +20,7 @@ import { jackWell, cupJack, longJack, plateJack, sideJack, faceJack, socket } fr
 import { clearKnob, realKnob, knurledKnob, shapedKnob, printedKnob, flutedKnob, rimmedKnob, FULL, LINED } from './guitar_knob.js';
 import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
-import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
+import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
 import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
@@ -89,6 +89,9 @@ function stringed(p, bass, detail = 1) {
   const skinOf = (i) => stringSkin(p, bass, i);
   const skins = p.real || p.skins; // 面を質感ごとに分け、木目・加工・ピックガードの柄を材質が描く。skins だけならデフォルメの形のまま
   const b = builder(null, 0, skins ? finishOf : null, Boolean(p.making));
+  /* フレットの線。0 普通, 1 フレットレス（打たない）, 2 オイルスリック, 3 黒, 4 金, 5 銀 */
+  const fret = [METAL, null, OIL, '#2a2a30', '#d2ab4c', '#f2f5fa'][p[`${bass ? 'ba' : 'gt'}Fret`] || 0];
+  const fretLook = fret === METAL || fret === OIL ? undefined : { finish: 'metal' };
   if (!skins) { // 材質が色を付けないときは、頂点の色で塗り分ける
     const { add } = b;
     b.add = (geo, hex, o = {}) => add(geo, hex, isOil(hex) && !o.tint && !o.paint && !o.vertex ? { ...o, tint: oilTint(hex) } : o);
@@ -1509,7 +1512,7 @@ function stringed(p, bass, detail = 1) {
     if (p.real) b.crown(boardFrom, front + 0.015, width * BOARD_ROUND);
     if (grey) for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, top - foot - 0.004, 0.0002, V(dx, (top + foot) / 2, front + 0.015)), '#6f6158');
     b.part('fret');
-    for (let i = 1; i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0014, detail).translate(0, y, front + 0.015), '#c3c8d2'); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), '#c3c8d2'); }
+    for (let i = 1; fret && i <= real.frets; i++) { const y = top - span * fretAt(i); if (p.real) b.add(fretWire(wide(y) - 0.0014, detail).translate(0, y, front + 0.015), fret, fretLook); else b.add(box(wide(y) - 0.001, 0.003, 0.003, V(0, y, front + 0.016)), fret, fretLook); }
     b.part('inlay');
     if (inlay) fretMarks(b, { ...body.curves, frets: real.frets }, inlay, { top, length: reach, front, width: wide(top - span / 2), dot: span * 0.005, half: (y) => wide(y) / 2 - (boardEdge ? BOARD_BIND : 0.0005) });
     b.part('board');
@@ -1526,9 +1529,9 @@ function stringed(p, bass, detail = 1) {
       for (const dx of [-0.016, -0.007, 0.005, 0.014]) b.add(box(0.0022, length + over - 0.004, 0.0002, V(dx, base + (length - over) / 2, front + 0.015)), '#6f6158');
     }
     const frets = bass ? 8 : 6;
-    for (let i = 1; i <= frets; i++) {
+    for (let i = 1; fret && i <= frets; i++) {
       const y = top - (top - start) * i / (frets + 1);
-      b.add(p.real ? fretWire(width - 0.004, detail).translate(0, y, front + 0.015) : box(width - 0.004, 0.005, 0.003, V(0, y, front + 0.016)), '#c3c8d2');
+      b.add(p.real ? fretWire(width - 0.004, detail).translate(0, y, front + 0.015) : box(width - 0.004, 0.005, 0.003, V(0, y, front + 0.016)), fret, fretLook);
     }
     if (inlay) fretMarks(b, body.curves, inlay, { top, length: top - start, front, width }); // SG は指板が短いぶん、インレイとフレットも詰める
   }

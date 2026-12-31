@@ -11,7 +11,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { BODY_WOOD_NAMES, CURVE_NAMES, DENSE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
-import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts } from './guitar_rules.js';
+import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
 import { isOil } from './guitar_paint.js';
@@ -436,6 +436,7 @@ const THUMB_KEYS = {
   Inlay: ['Neck', 'InlayColor'],
   BodyFinish: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Age'],
   NeckFinish: ['Neck', 'Wood', 'Color', 'NeckGrain'],
+  Fret: ['Neck'],
   Guard: ['Color', 'GuardColor', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
   Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
@@ -644,7 +645,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1073,7 +1074,7 @@ function renderTabs() {
 function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = (i) => i, pick = (i) => setParts({ [key]: to(i) })) {
   const ids = order || list.map((_, i) => i);
   const standard = of(standardOf(key));
-  return el('section', { class: 'isim-group' },
+  const group = el('section', { class: 'isim-group' },
     el('h2', { class: 'isim-group__title', text: title }),
     el('div', { class: 'isim-swatches' }, ...ids.map((i) => el('button', {
       type: 'button',
@@ -1084,6 +1085,21 @@ function swatchGroup(title, key, list, names, order = null, of = (v) => v, to = 
       on: { click: () => pick(i) },
     }, el('span', { class: 'isim-swatch__dot', style: `background:${isOil(list[i]) ? OIL_SWATCH : list[i]}` }))))
   );
+  if (names[ids[0]] === 'ボディと同じ') group.querySelector('.isim-swatch').after(el('span', { class: 'isim-swatches__rule', 'aria-hidden': 'true' }));
+  return group;
+}
+
+/** 組み立てのネックの色。塗装なし（bare = ネックの木の番号）も選べる。塗り直すと艶は形の標準に戻す */
+function neckPaint(pre, necksOf, bare) {
+  const key = `${pre}Wood`;
+  const none = parts[key] === bare && parts[`${pre}NeckFinish`] === 3;
+  const [group] = neckGroups(pre, necksOf, (i) => setParts({ [key]: i, ...(parts[`${pre}NeckFinish`] === 3 ? { [`${pre}NeckFinish`]: 0 } : {}) })).neck;
+  if (none) for (const swatch of group.querySelectorAll('[aria-pressed="true"]')) swatch.setAttribute('aria-pressed', 'false');
+  const button = el('button', { type: 'button', class: 'isim-swatch', 'aria-label': 'ネック: 塗装なし', title: '塗装なし', 'aria-pressed': String(none), on: { click: () => setParts({ [key]: bare, [`${pre}NeckFinish`]: 3 }) } },
+    el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.NECK_COLORS[bare] || '#d9ae72'}` }));
+  const rule = group.querySelector('.isim-swatches__rule');
+  if (rule) rule.after(button); else group.querySelector('.isim-swatches').prepend(button);
+  return group;
 }
 
 /** PRS の胴の裏の色。0 は表と同じ、n は色 n-1 */
@@ -1203,6 +1219,12 @@ function optionGroup(title, key, names, focus, order = null, ...rest) {
   const group = thumbGroup(title, key, names, (i) => optionThumb(key, i, typeof focus === 'function' ? focus(i) : focus), order, ...rest);
   group.classList.add('isim-small');
   return group;
+}
+
+/** 艶の欄。0（形の標準）は出さず、標準にあたる番号を選んだ形にする */
+function finishGroup(title, key, names, focus, standard) {
+  const [, max] = FaceParts.FIELDS[key];
+  return optionGroup(title, key, names, focus, Array.from({ length: max }, (_, i) => i + 1), parts[key] || standard, undefined, standard, parts[key]);
 }
 
 /** シェイプの欄の中身。モデル違いがある形を選んでいるときは、その行の下に名前だけの選択を出す */
@@ -1401,7 +1423,7 @@ function bodyGroups(pre) {
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
     grain: [grain, ...(parts[`${pre}Grain`] ? [depthGroup(pre)] : [])],
-    finish: [optionGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5])],
+    finish: [finishGroup('ボディの塗装', `${pre}BodyFinish`, BODY_FINISH_NAMES, ['body', 0.3, 0, 0.5], bodyFinishStandard({ ...parts, [`${pre}BodyFinish`]: 0 }, pre))],
     age: [optionGroup('加工', `${pre}Age`, AGE_NAMES, ['body', 0.48], AGE_ORDER)],
     bind: [
       binding,
@@ -1460,12 +1482,14 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
   ], inlay: [
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
+  ], fret: [
+    optionGroup('フレット', `${pre}Fret`, ['普通', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
   ], neck: [
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order.filter(necksOf), undefined, undefined, pick),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, NECK_KINDS[neckHex] || NECK_KIND, new THREE.Color(neckHex), cuts.neck),
   ], finish: [
     // 艶の出る裏を斜めから写す
-    optionGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6]),
+    finishGroup('ネックの塗装', `${pre}NeckFinish`, NECK_FINISH_NAMES, ['neck', 0.06, 0, 3.6], neckFinishOf({ ...parts, [`${pre}NeckFinish`]: 0 }, pre)),
     ...(noHead(pre) ? [] : [swatchGroup('ヘッド', `${pre}Head`, heads.list, heads.names, heads.order)]),
   ] };
 }
@@ -1680,11 +1704,12 @@ const stepGroups = {
   glitter: () => optionGroup('ラメ', `${instrument}Age`, AGE_NAMES, ['body', 0.48], [0, GLITTER]),
   board: () => neckGroups(instrument).board,
   inlay: () => neckGroups(instrument).inlay,
-  neckWood: (necksOf, pick) => neckGroups(instrument, necksOf, pick).neck,
+  fret: () => neckGroups(instrument).fret,
+  neckPaint: (necksOf, bare) => neckPaint(instrument, necksOf, bare),
   neckFinish: () => neckGroups(instrument).finish,
   screws: (part) => screwGroups(instrument, part),
   /** 塗装。bare = 胴の木材、paint(色)・strip() = 塗る・塗装なしに戻す、necks = 一緒に塗るネックの色（別々に塗る形は null） */
-  paint({ painted, bare, paint, strip, necks }) {
+  paint({ painted, bare, paint, strip, necks, bareNeck }) {
     const pre = instrument;
     const { finish } = bodyGroups(pre);
     const key = `${pre}Color`;
@@ -1695,7 +1720,7 @@ const stepGroups = {
     color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック')));
     const neck = necks && neckGroups(pre, necks);
     for (const group of finish) group.classList.add('isim-glance'); // 艶は、光が映る角度から見る
-    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neck.neck[0], ...neck.finish] : [])];
+    return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neckPaint(pre, necks, bareNeck), ...neck.finish] : [])];
   },
   pegs: () => offGroups(['Peg'], pegGroups(instrument)),
   metal: () => metalGroup(instrument),

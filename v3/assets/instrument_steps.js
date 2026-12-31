@@ -28,7 +28,7 @@ const WOODS = [
   { name: 'アルダー', color: 19, grain: 2 }, { name: 'アッシュ', color: 25, grain: 3 }, { name: 'メイプル', color: 18, grain: 2 },
   { name: 'マホガニー', color: 26, grain: 2 }, { name: 'ウォルナット', color: 27, grain: 2 }, { name: 'ローズウッド', color: 28, grain: 2 },
 ];
-const NECK_PAINTS = [6, 7, 8, 11]; // gtWood・baWood の塗装。残りは木
+const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
 const STEPS = [
@@ -418,15 +418,15 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
-        necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'),
+        necks: apart() ? null : (i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), bareNeck: neckAt(),
       });
       case 'age': return g.age();
       case 'neck': return g.neckWoods(neckAt(), (i) => { own.neck[p] = i; sim.setParts({ [`${p}Wood`]: i }); });
       case 'board': return g.boardWoods();
       case 'inlay': return g.inlay();
-      case 'fret': return [];
+      case 'fret': return g.fret();
       case 'varnish': return [
-        g.neckWood((i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), (i) => sim.setParts({ [`${p}Wood`]: i }))[0],
+        g.neckPaint((i) => NECK_PAINTS.includes(i) || i === neckAt() || i === value('Wood'), neckAt()),
         ...g.neckFinish(),
       ];
       case 'join': return [...g.plate(), ...g.screws('neck')];
@@ -695,10 +695,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       } else if (flying.length === 1 && flying[0] === 'bind') {
         sound.wake();
         mover.play([{ effect: binding }], { change, sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
-      } else if (current().id === 'inlay' && names.some((name) => name === 'Inlay' || name === 'InlayColor')) { // 選んだ貝を埋め直して見せる
+      } else if ((current().id === 'inlay' && names.some((name) => name === 'Inlay' || name === 'InlayColor')) || (current().id === 'fret' && names.includes('Fret') && sim.parts()[`${pre()}Fret`] !== 1)) { // 選んだ貝やフレットを打ち直して見せる
         change();
         sound.wake();
-        mover.play(effectsOn.enter('inlay').map((effect) => ({ effect })), { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf('inlay') });
+        mover.play(effectsOn.enter(current().id).map((effect) => ({ effect })), { sim, painted: Boolean(own.painted[pre()]), from: { ...sim.parts() }, home: keep || viewOf(current().id) });
       } else if (flying.length) {
         change();
         // 替えた部品のある側へ回る

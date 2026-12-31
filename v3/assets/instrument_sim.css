@@ -166,6 +166,7 @@
 .isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
 .isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.isim-swatches__rule { align-self: stretch; width: 1px; margin: 2px; background: var(--border); }
 .isim-swatch {
   width: 40px;
   height: 40px;
