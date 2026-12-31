@@ -52,6 +52,7 @@
 .room__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .room__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: none; }
 .room__stage.is-knob, .room__stage.is-string { cursor: pointer; }
+.room__stage.is-arm { cursor: grab; }
 .room:is([data-see="amp"], [data-see="jacks"]) .room__stage > canvas { visibility: hidden; pointer-events: none; }
 .room__front, .room__front .isim-front { position: absolute; inset: 0; aspect-ratio: auto; max-height: none; border-radius: 0; background: none; }
 .room__front[hidden] { display: none; }

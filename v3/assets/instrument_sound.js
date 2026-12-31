@@ -11,18 +11,21 @@ import { realNeck } from './guitar_neck.js';
 import { pickupPlaces, pickupSlots, pickupSpot, bassPlaces, BASS_SLOTS } from './guitar_pickup.js';
 import { BOARD_KINDS, NECK_KIND, NECK_THICK, RICKS, GRETSCHES, ES_335, SPECIALS, LES_PAUL } from './guitar_rules.js';
 import { wiringOf } from './guitar_wiring.js';
+import { BOXES, BOX_AT } from './instrument_box_data.js';
 import { mostTurns, pitch, PICKUPS, WIRES } from './instrument_voice.js';
 
 const { PI } = Math;
 /*
  * gtTone・baTone: 音だけに効く項目を、10進数の1桁ずつにまとめた番号（見た目は変わらない）。0 はどれも標準。
- * 1の位から Body（ボディの木）・Type（弦の種類）・Gauge（弦の太さ）・Turns（ピックアップの巻き数）・Wire（巻き線の太さ）・Pot（トーンの可変抵抗器）・Curve（その効き方）
+ * 1の位から Body（ボディの木）・Type（弦の種類）・Gauge（弦の太さ）・Turns（ピックアップの巻き数）・Wire（巻き線の太さ）・Pot（トーンの可変抵抗器）・Curve（その効き方）・Dense（ボディの木の重さ）・NeckDense（ネックの木の重さ）
  */
-const TONES = ['Body', 'Type', 'Gauge', 'Turns', 'Wire', 'Pot', 'Curve'];
+const TONES = ['Body', 'Type', 'Gauge', 'Turns', 'Wire', 'Pot', 'Curve', 'Dense', 'NeckDense'];
 export const toneOf = (value, name) => Math.floor((value || 0) / 10 ** TONES.indexOf(name)) % 10;
 export const withTone = (value, name, pick) => (value || 0) + (pick - toneOf(value, name)) * 10 ** TONES.indexOf(name);
 const BODY_WOODS = [null, 'alder', 'ash', 'mahogany', 'basswood', 'maple', 'walnut', 'rosewood'];
 export const BODY_WOOD_NAMES = ['', 'アルダー', 'アッシュ', 'マホガニー', 'バスウッド', 'メイプル', 'ウォルナット', 'ローズウッド'];
+export const DENSE_NAMES = ['標準', '軽い', '重い'];
+const DENSE = [1, 0.8, 1.2]; // 平均との比。標準偏差（10%）の2つ分で、ほとんどの木がこの間に入る
 export const GAUGE_NAMES = ['標準', '細い', '太い'];
 export const TURNS = [1, 0.6, 0.75, 0.9, 1.1, 1.2, 1.5, 1.9]; // 元の巻き数を 1 とした割合
 export const TURNS_NAMES = TURNS.map((v) => (v === 1 ? '標準' : `${Math.round(v * 100)}%`));
@@ -153,8 +156,11 @@ export function soundOf(parts, pre) {
     neck: NECK_WOODS[p[`${pre}Wood`]] || own,
     board: BOARD_WOODS[BOARD_KINDS[p[`${pre}Neck`]] ?? NECK_KIND],
   };
+  const hollow = (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null);
+  const rows = hollow && hollow !== 'box' ? BOXES[`${pre}${bass ? FIVE_OF[shape] ?? shape : shape}`] : null; // 箱物の胴の揺れ。5弦は4弦と同じ形
   const u = neck.string / scale; // 1mm が絵でいくつか
-  const frame = { ...woods, bass, scale: scale / 1000, hollow: (!bass && (HOLLOW[shape] || (p.gtFHole ? 'semi' : null))) || (bass && p.baFHole ? 'semi' : null), headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
+  const denseOf = (name) => DENSE[toneOf(p[`${pre}Tone`], name)] || 1;
+  const frame = { ...woods, dense: { body: denseOf('Dense'), neck: denseOf('NeckDense') }, bass, scale: scale / 1000, hollow, box: rows ? { rows, at: BOX_AT, from: BODY_WOODS[standardBodyWood(p, pre)] } : null, headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] } : { choices: choicesOf(pickups), thins: [] };
   const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;

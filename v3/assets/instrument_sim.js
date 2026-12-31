@@ -10,7 +10,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
-import { BODY_WOOD_NAMES, CURVE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
+import { BODY_WOOD_NAMES, CURVE_NAMES, DENSE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { NECK_KIND, NECK_KINDS, BOARD_KINDS, GLITTER, woodCuts } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt } from './guitar_choice.js';
 import { screwColorOf, withScrewColor } from './guitar_screws.js';
@@ -23,6 +23,7 @@ import { isOff, isStringless, takeOff, withOff } from './instrument_stage.js';
 import { xray } from './instrument_xray.js';
 import { createTurner } from './instrument_turn.js';
 import { createStrings } from './instrument_strings.js';
+import { createArm } from './instrument_arm.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_COLORS, PICKGUARD_NAMES, PICKGUARD_ORDER,
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
@@ -127,7 +128,7 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   render();
 }, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note), touchable: () => playing && !steps?.on });
 let playing = false; // 操作の切り替えがプレイか
-let turner = null, strings = null; // 3D のつまみと切り替え、弦
+let turner = null, arm = null, strings = null; // 3D のつまみと切り替え、アーム、弦
 function rebuildMesh() {
   xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
   xrayBtn.classList.toggle('is-active', seesInside());
@@ -141,9 +142,11 @@ function rebuildMesh() {
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
   turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
+  arm ||= createArm({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
   strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render,
     beside: (e) => playing && !pointers.size && !stickerAt(e), onGrab: (id) => { pointers.delete(id); } });
   turner.sync();
+  arm.sync();
   if (steps?.on) { // 見る所は工程が決める
     steps.dress(currentObj);
     render();
@@ -1302,9 +1305,11 @@ function soundSections(pre) {
   const winding = isStringless(parts, pre) ? null : windingOf(parts, pre);
   const types = stringTypeNames(parts, pre);
   const tip = '実物と同じく、木による音の違いはわずかです';
-  const wood = toneGroup(pre, isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材', 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre));
-  wood.firstChild.append(' ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': tip, 'data-tip': tip, text: 'info' }));
-  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), wood, ...(winding ? [
+  const noted = (group, text) => { group.firstChild.append(' ', el('span', { class: 'icon icon--sm isim-tip', role: 'img', 'aria-label': text, 'data-tip': text, text: 'info' })); return group; };
+  const bodyName = isAcoustic(parts, pre) ? 'サイド・バックの木材' : 'ボディの木材', dense = '同じ種類の木でも、密度は1本ごとに約20%まで違います';
+  const wood = toneGroup(pre, bodyName, 'Body', BODY_WOOD_NAMES, [1, 2, 3, 4, 5, 6, 7], standardBodyWood(parts, pre));
+  return [...player.groups(), toneGroup(pre, '弦の種類', 'Type', types, types.map((_, i) => i)), toneGroup(pre, '弦の太さ', 'Gauge', GAUGE_NAMES, [1, 0, 2]), noted(wood, tip),
+    noted(toneGroup(pre, `${bodyName}の重さ`, 'Dense', DENSE_NAMES, [1, 0, 2]), dense), toneGroup(pre, 'ネックの木材の重さ', 'NeckDense', DENSE_NAMES, [1, 0, 2]), ...(winding ? [
     toneGroup(pre, 'ピックアップの巻き数', 'Turns', TURNS_NAMES, [1, 2, 3, 0, 4, 5, 6, 7], 0, winding),
     toneGroup(pre, '巻き線の太さ', 'Wire', WIRE_NAMES, winding.wire ? [1, 2, 3] : [0, 1, 2, 3], winding.wire),
     toneGroup(pre, 'トーンの抵抗', 'Pot', POT_NAMES, [1, 2, 3], winding.pot),

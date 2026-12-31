@@ -110,6 +110,16 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   }
   /** いまの頂点の数。shift に渡して、そこから後に足した分を指す */
   const size = () => position.length / 3;
+  const moves = []; // アームと一緒に動く頂点の範囲（instrument_arm.js）
+  /**
+   * draw が足す頂点を、アームと一緒に動く所として覚える。role = arm アーム（軸のまわりにも回る）, rock 弦留めと一緒に傾く部品, spring 下の端が止まったままのばね
+   * z = 足したときの高さ。後で胴の丸みに合わせて持ち上げた分を知るため
+   */
+  const moving = (role, draw) => {
+    const from = size(), made = draw();
+    if (size() > from) moves.push({ role, from, to: size(), z: position[from * 3 + 2] });
+    return made;
+  };
   /** from より後（to があればその手前まで）の頂点を、位置に応じて奥へ dz(y, z, x)、下へ dy(y, z, x) ずらす。どちらもずらす前の位置で決める */
   function shift(from, dz, to = size(), dy = null) {
     for (let i = from * 3; i < to * 3; i += 3) {
@@ -178,7 +188,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { add, part, partNow: () => names[current], weld, crown, build, size, shift, refine };
+  return { moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine };
 }
 
 /* ----- 形の道具 ----- */

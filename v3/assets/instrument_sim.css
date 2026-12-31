@@ -276,6 +276,7 @@
 .isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
 .isim-turn[hidden] { display: none; }
 .is-knob, .is-string { cursor: pointer; }
+.is-arm { cursor: grab; }
 /* 弾く物。実物の見た目で選ぶ */
 .isim-hands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .isim-hand { display: grid; justify-items: center; gap: 4px; padding: 8px 2px 6px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: inherit; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }

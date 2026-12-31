@@ -75,7 +75,8 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
     t.turned([[[7.9, high - 0.7], [7.3, high - 0.1], [6.9, high]]]);
     t.bowl(6.9, 5.4, high, 3);
   }
-  const axis = (tip === 'metal' ? V(-0.04, 0.08, 1) : nut === 'round' ? V(-0.2, 0.12, 1) : V(-0.06, 0.16, 1)).normalize();
+  // グレッチは弦と直角に動く。外側がフロント、内側がリア（Gretsch の取扱説明書 Basic Controls Guide）
+  const axis = (tip === 'metal' ? V(-0.23, 0, 1) : nut === 'round' ? V(-0.2, 0.12, 1) : V(-0.06, 0.16, 1)).normalize();
   const moving = { from: b.size?.(), axis };
   if (head?.none) { // 先を付けない。ねじの切ってある棒だけが立つ
     t.turned([[[1.5, 2.6], [1.7, 5.6], [1.7, 12.6], [1.3, 13.2]], [[1.3, 13.2], [0, 13.2]]], { axis });
