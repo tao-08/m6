@@ -1,6 +1,6 @@
 /* 楽器の3D: アームの付く弦留め（ビグスビー・マエストロ・ムスタング）。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box } from './face_shapes.js';
+import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box, mixColor } from './face_shapes.js';
 import { roundPlate, finer, smoothExtrude, smoothNormals } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
@@ -15,7 +15,7 @@ import { curveShape } from './guitar_shapes.js';
 export function mustangVibrato(b, c, { u, front, metal, detail, step, count, hw }) {
   const t = bridgeTools(b, metal);
   const end = -c.tailEnd * u;
-  const bright = FaceParts.mix(metal, '#ffffff', 0.25);
+  const bright = mixColor(metal, '#ffffff', 0.25);
   t.add(smoothExtrude(curveShape(c.vibrato, c.scale), { depth: 0.002, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: detail > 2 ? 10 : 4 }).translate(0, 0, front));
   // 板の中のくぼみ。角の丸い縁で囲む
   const half = 0.036;
@@ -90,7 +90,7 @@ const ARM_BENDS = [7, 9]; // その間の角の丸み（mm）
 /** 角の丸い棒のアーム。真っすぐな所は1区切りで描き、面を増やさない。tip は先にかぶせる、中ほどの太い持ち手の色 */
 export function drawBentArm(b, points, metal, tip, detail) {
   const fine = detail > 1;
-  const tone = FaceParts.mix(metal, '#000000', 0.18); // 丸い棒は照明の帯を拾って白く見えるので、板の金具より暗い色にする
+  const tone = mixColor(metal, '#000000', 0.18); // 丸い棒は照明の帯を拾って白く見えるので、板の金具より暗い色にする
   const [r, sides] = [0.0029, fine ? 10 : 6];
   const pipe = (curve, steps) => b.add(new THREE.TubeGeometry(curve, steps, r, sides, false), tone, { finish: 'metal' });
   const toward = (a, c, far) => a.clone().add(c.clone().sub(a).normalize().multiplyScalar(far));
@@ -403,7 +403,7 @@ export function bigsbySidePlate(b, { x, z, wallAt, bright, metal, detail }) {
  * long = false は胴に載る短い形、true は胴の端の蝶番まで板が伸びる形。文字は入れず、黒い地だけ描く。戻り値は弦を留める軸と、弦を押さえる軸の高さ
  */
 export function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.0105 }) {
-  const bright = FaceParts.mix(metal, '#ffffff', 0.3); // ピックガードと重なる所が見分けられるように、少し明るくする
+  const bright = mixColor(metal, '#ffffff', 0.3); // ピックガードと重なる所が見分けられるように、少し明るくする
   const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
   const fine = detail > 2;
   const k = Math.min(1, Math.max(0.6, (bridge - low - 0.006) / (long ? 0.11 : 0.095))); // 胴の下の端が近い形は縦に詰める
@@ -469,7 +469,7 @@ export function bigsby(b, { long, bridge, low, front, metal, detail, step = 0.01
  * ふたは箱形で竪琴の彫りが入り、両脇のネジで留まる。文字は入れない。戻り値は弦を掛ける段の高さ
  */
 export function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, arm: px = 0.059 }) { // arm = アームの軸の x
-  const bright = FaceParts.mix(metal, '#ffffff', 0.3);
+  const bright = mixColor(metal, '#ffffff', 0.3);
   const add = (geo, hex = bright) => b.add(geo, hex, { finish: 'metal' });
   const fine = detail > 2;
   const k = Math.min(1, (bridge - low) / 0.125); // 胴の下の端が近い形は縦に詰める

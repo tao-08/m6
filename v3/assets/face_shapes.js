@@ -27,6 +27,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   const position = [];
   const normal = [];
   const color = [];
+  const others = []; // 色の枠の2色目から後ろの、頂点の色
   const skin = [];
   const index = [];
   const faces = new Map(); // 質感の名前 → 面
@@ -41,6 +42,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     return before;
   };
   const c = new THREE.Color();
+  const made = { colors: 0 }; // colors = 色の枠の数。0 は枠を使わない
   /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ finishOf が色から決める） */
   function add(geo, hex, o = {}) {
     let g = geo;
@@ -53,7 +55,10 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     const bone = bones ? bones.indexOf(o.bone) : 0;
     const at = V();
     const same = !o.vertex && !o.tint && !o.paint; // 全部の頂点が同じ色なら、色の変換は1回
-    if (same) c.set(hex);
+    const count = made.colors || 1;
+    const varies = count > 1 && slots.has(hex); // 色の枠でなければ、どの色の頂点も同じ
+    while (others.length < count - 1) others.push(color.slice());
+    const flats = same ? Array.from({ length: varies ? count : 1 }, (_, k) => c.set(real(hex, k)).clone()) : null; // 色が無いときは、前の色のまま
     const warm = SHADE_TINT.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     for (let i = 0; i < p.count; i++) {
       const k = o.scale || 1;
@@ -63,15 +68,23 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
         const f = i - (i % 3);
         at.set((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3);
       }
-      if (!same) c.set(o.vertex ? o.vertex(i) : o.tint ? o.tint(at.fromBufferAttribute(p, i)) : o.paint(at));
       const t = o.shade && deep ? Math.min(1, o.shade(p.getX(i), p.getY(i), p.getZ(i)) * deep) : 0;
-      color.push(c.r * lerp(1, warm[0], t), c.g * lerp(1, warm[1], t), c.b * lerp(1, warm[2], t));
+      const [w0, w1, w2] = [lerp(1, warm[0], t), lerp(1, warm[1], t), lerp(1, warm[2], t)];
+      for (slot = varies ? count - 1 : 0; slot >= 0; slot--) {
+        if (same) c.copy(flats[slot]);
+        else c.set(real(o.vertex ? o.vertex(i) : o.tint ? o.tint(at.fromBufferAttribute(p, i)) : o.paint(at)));
+        if (slot) others[slot - 1].push(c.r * w0, c.g * w1, c.b * w2);
+        else if (varies) color.push(c.r * w0, c.g * w1, c.b * w2);
+        else { color.push(c.r * w0, c.g * w1, c.b * w2); for (const list of others) list.push(c.r * w0, c.g * w1, c.b * w2); }
+      }
+      slot = 0;
       skin.push(bone);
       if (parts) owner.push(current);
     }
     let into = index;
     if (finishOf) {
-      const name = finishOf(hex, o.finish);
+      const name = finishOf(real(hex, 0), o.finish);
+      for (let k = 1; k < count; k++) if (finishOf(real(hex, k), o.finish) !== name) broken = true;
       if (!faces.has(name)) faces.set(name, []);
       into = faces.get(name);
     }
@@ -93,6 +106,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    if (others.length) g.userData.colorSlots = [color, ...others].map((list) => new Float32Array(list));
     if (bones) {
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.flatMap((b) => [b, 0, 0, 0]), 4));
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.flatMap(() => [1, 0, 0, 0]), 4));
@@ -164,7 +178,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     const middle = (i, j) => {
       const key = i < j ? `${i}:${j}` : `${j}:${i}`;
       if (!middles.has(key)) {
-        for (const [list, n] of [[position, 3], [normal, 3], [color, 3]]) for (let k = 0; k < n; k++) list.push((list[i * n + k] + list[j * n + k]) / 2);
+        for (const [list, n] of [[position, 3], [normal, 3], [color, 3], ...others.map((list) => [list, 3])]) for (let k = 0; k < n; k++) list.push((list[i * n + k] + list[j * n + k]) / 2);
         skin.push(skin[i]);
         if (parts) owner.push(owner[i]);
         middles.set(key, size() - 1);
@@ -190,7 +204,8 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
       for (let i = 0; i < old.length; i += 3) split(list, old[i], old[i + 1], old[i + 2]);
     }
   }
-  return { moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+  return {
+    slots: (n) => { made.colors = n; }, moves, moving, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */
@@ -214,7 +229,48 @@ export const lathe = (profile, sides = 18, depth = 1, start = 0, length = PI * 2
 export const tube = (points, radius, closed = false, segments = 16) =>
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), segments * fine, radius, 4 * fine, closed);
 export const box = (x, y, z, at = V()) => new THREE.BoxGeometry(x, y, z).translate(at.x, at.y, at.z);
-export const darker = (hex, t = 0.2) => FaceParts.mix(hex, '#2a140e', t);
+/*
+ * ----- 色の枠 -----
+ * 金具の色だけ違う見本を、1回の組み立てで全色撮る（楽器シミュレーター）。
+ * perColor で作る目印の色を部品に塗ると、builder が色ごとの頂点の色を作り、geometry.userData.colorSlots に並べる。
+ * 色から別の色や形を決める所は forColor・mixColor・darker を通し、頂点ごとに色を作る関数の中では real で実際の色にする。
+ * 色によって形や質感が変わるときは作れないので、slotsBroken() が true になる
+ */
+const slots = new Map(); // 目印の色 → 色ごとの実際の色
+const marks = new Map(); // 色の並び → 目印の色
+let slot = 0;
+let broken = false;
+export function perColor(hexes) {
+  if (hexes.every((h) => h === hexes[0])) return hexes[0];
+  const key = hexes.join();
+  if (!marks.has(key)) {
+    const mark = `#${(0x01fd00 + marks.size).toString(16).padStart(6, '0')}`;
+    marks.set(key, mark);
+    slots.set(mark, hexes);
+  }
+  return marks.get(key);
+}
+export const real = (hex, i = slot) => slots.get(hex)?.[i] ?? hex;
+export function forColor(hex, make) {
+  if (!slots.has(hex)) return make(hex);
+  const out = slots.get(hex).map(make);
+  if (out.every((v) => v === out[0])) return out[0];
+  if (out.every((v) => typeof v === 'string' && v[0] === '#')) return perColor(out);
+  broken = true;
+  return out[0];
+}
+/** 2つの色が同じか。色によって答えが違うときは、作れないことにする */
+export function sameColor(a, b) {
+  const list = slots.get(a) || slots.get(b);
+  if (!list) return a === b;
+  const out = list.map((_, i) => real(a, i) === real(b, i));
+  if (!out.every((v) => v === out[0])) broken = true;
+  return out[0];
+}
+export const startSlots = () => { broken = false; };
+export const slotsBroken = () => broken;
+export const mixColor = (hex, to, t) => forColor(hex, (h) => FaceParts.mix(h, to, t));
+export const darker = (hex, t = 0.2) => mixColor(hex, '#2a140e', t);
 
 /** 格子の点から面を作る。point(u, v)（0〜1） */
 export const grid = (nu, nv, point, uv = null) => {

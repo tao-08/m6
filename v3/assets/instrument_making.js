@@ -90,9 +90,10 @@ export function createMover({ canvas, render, look }) {
   /** frame(経過ミリ秒) を length の間くり返し、最後に done() */
   function run(length, frame, done) {
     let handle = 0;
-    const start = performance.now();
+    let start = null; // 最初のコマから数える。直前の組み立てで画面が止まった分を、動きから削らない
     const end = () => { cancelAnimationFrame(handle); finish = null; done(); };
     const tick = () => {
+      start ??= performance.now();
       const t = performance.now() - start;
       if (t >= length) { end(); return; }
       frame(t);
@@ -179,5 +180,5 @@ export function createMover({ canvas, render, look }) {
     return () => cancelAnimationFrame(handle);
   }
 
-  return { attach, turnTo, play, skip, after };
+  return { attach, turnTo, play, skip, after, busy: () => Boolean(finish) };
 }
