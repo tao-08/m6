@@ -241,7 +241,8 @@ function carve(holes, wood) {
     const [cx, cy] = centreOf(ring);
     const level = hole.level ?? face(cx, cy) - side * deep; // 底の高さ
     if (!hole.inside) topFace(set.mask, hole.mouth || ring, group === 'hollow' ? 0.006 : 0.012, (x, y) => face(x, y) + side * LIFT * (group === 'hollow' ? 2 : 1), () => tone(1), 'matte');
-    if (!hole.through) topFace(set.walls, ring, 0.006, () => level, (x, y) => tone((0.34 + 0.24 * Math.min(1, toEdge(ring, x, y) / 0.012)) * (deep > 0.03 ? 0.85 : 1) * dark), 'matte', null, inner ? [inner] : []);
+    const cuts = !hole.inside ? [] : holes.filter((h) => h.pierce && h.ring.every(([x, y]) => underLine(ring, x, y) && toEdge(ring, x, y) > 0.5 * MM)).map((h) => h.ring); // 表から抜けてくる穴の分は、天井を開ける
+    if (!hole.through) topFace(set.walls, ring, 0.006, () => level, (x, y) => tone((0.34 + 0.24 * Math.min(1, toEdge(ring, x, y) / 0.012)) * (deep > 0.03 ? 0.85 : 1) * dark), 'matte', null, inner ? [inner] : cuts);
     const line = finely(ring, 0.0016);
     const [position, colors, index, normal] = [[], [], [], []];
     const turned = line.map(([x, y], i) => { // 辺の向き。ゆるい角では隣とならして、曲がった壁に縦の筋を出さない
@@ -273,6 +274,13 @@ function carve(holes, wood) {
       normal.push(...start1, ...end1, ...start1, ...end1);
       index.push(n, n + 1, n + 3, n, n + 3, n + 2);
     });
+    for (const spots of hole.mouths || []) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3));
+      g.setIndex(spots.map((_, i) => i));
+      g.computeVertexNormals();
+      set.walls.add(g, '#ffffff', { vertex: () => tone(0.06) });
+    }
     if (!position.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -634,7 +642,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   }
   if (seat?.kind === 'trem') for (const lid of lids) if (lid.spring) rearHole(lid, 16 * MM); // バネの穴
   // 裏から掘る形の、表に抜ける軸の穴
-  if (!hollow) for (const v of rear) add('route', roundRect(v.x, v.y, 10 * MM, 10 * MM, 5 * MM, 0, 6), surf(v.x, v.y) - roof + 2 * MM, { dark: 0.3 });
+  if (!hollow) for (const v of rear) add('route', roundRect(v.x, v.y, 10 * MM, 10 * MM, 5 * MM, 0, 6), surf(v.x, v.y) - roof + 2 * MM, { dark: 0.3, pierce: true });
   // ブリッジを留める所
   if (seat) {
     const hole = (x, y, r, deep = 24) => add('bridge', roundRect(x * MM, y, r * 2 * MM, r * 2 * MM, r * MM, 0, r > 3 ? 6 : 3), deep * MM, { dark: 0.3 });
@@ -648,7 +656,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
   const socketRing = jack?.ring; // 表に付く差し込み口の穴
-  if (!hollow && socket) add('route', socketRing || roundRect(socket.x, socket.y, (shared ? 12.7 : 24) * MM, (shared ? 12.7 : 24) * MM, (shared ? 6.35 : 12) * MM, 0, 9), rear.length ? surf(jack.at.x, jack.at.y) - roof + 2 * MM : 34 * MM);
+  if (!hollow && socket) add('route', socketRing || roundRect(socket.x, socket.y, (shared ? 12.7 : 24) * MM, (shared ? 12.7 : 24) * MM, (shared ? 6.35 : 12) * MM, 0, 9), rear.length ? surf(jack.at.x, jack.at.y) - roof + 2 * MM : 34 * MM, rear.length && !socketRing ? { dark: 0.3, pierce: true } : {});
 
   // 中が空洞の形。表の板を外して見せる
   if (hollow) {
@@ -855,8 +863,12 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     if (role) road(role, line, { back, used });
   });
   b.part(before);
+  const drill = jack && jackDrill(jack, holes, surf, back); // 差し込み口から電装の穴まで通すドリルの穴
   const made = carve(holes, wood);
-  if (jack?.bored) made.bore = boreHole(jack, poly, wood); // 胴の横から掘る、差し込み口の穴
+  if (jack?.bored) {
+    made.bore = boreHole(jack, poly, wood, drill); // 胴の横から掘る、差し込み口の穴
+    made.bore.mask.userData.long = drill?.long ?? 0; // 電装の穴までの長さ。0 = 届いていない
+  }
   if (holes.frame) made.hollow.frame = holes.frame;
   if (flow) {
     made.flow = roads;
@@ -1006,9 +1018,54 @@ function burrow(poly, wall, rooms, gaps = []) {
   return route;
 }
 
-/** 胴の横から掘る穴。mask = 穴の口（曲がった側面に沿わせ、少し外に浮かせた円）、walls = 壁と底 */
-function boreHole({ at, way }, poly, wood) {
-  const [R, DEEP, STEPS] = [11.8 * MM, 26 * MM, 48];
+/**
+ * 差し込み口から電装の穴までの、ドリルの穴。通った先の穴（と、表に付く差し込み口の穴）の壁に、口 mouths を足す。carve が描く
+ * 向きは差し込み口の軸のまま。その先に電装の穴が無い形は、いちばん近い所へ斜めに通す。返り値 { way 進む向き, long 口までの長さ }。もとから同じ穴の中なら null
+ */
+function jackDrill({ at, way, bored }, holes, surf, back) {
+  const own = bored ? null : holes.find((h) => h.group === 'route' && underLine(h.ring, at.x, at.y));
+  const rooms = holes.filter((h) => h !== own && (h.inside && h.deep > 25 * MM || h.group === 'route' && h.deep > 25 * MM || h.group === 'hollow'));
+  if (!rooms.length || rooms.some((h) => underLine(h.ring, at.x, at.y)) || !bored && !own) return null;
+  /** (x, y) から (dx, dy) へ進んで、輪郭に当たるまでの長さ */
+  const reach = (ring, x, y, dx, dy) => Math.min(Infinity, ...ring.map(([ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length], [ex, ey] = [bx - ax, by - ay], d = dx * ey - dy * ex;
+    if (Math.abs(d) < 1e-12) return Infinity;
+    const t = ((ax - x) * ey - (ay - y) * ex) / d, s = ((ax - x) * dy - (ay - y) * dx) / d;
+    return t > 0 && s >= 0 && s <= 1 ? t : Infinity;
+  }));
+  const r = (bored ? 11.8 : 6) * MM; // 横の穴は 15/16 インチ（StewMac のレスポール用の刃）。表の差し込み口から先の細い穴は推定
+  let to = [-way.x, -way.y], room = bored && rooms.map((h) => [h, reach(h.ring, at.x, at.y, ...to)]).sort((p, q) => p[1] - q[1])[0];
+  if (!room || room[1] > 90 * MM) { // 軸の先に無い
+    const near = rooms.flatMap((h) => h.ring.map(([x, y]) => [h, Math.hypot(x - at.x, y - at.y), x, y])).sort((p, q) => p[1] - q[1])[0], [cx, cy] = centreOf(near[0].ring);
+    const aim = [near[2] + (cx - near[2]) * 0.12 - at.x, near[3] + (cy - near[3]) * 0.12 - at.y], l = Math.hypot(...aim);
+    to = aim.map((v) => v / l);
+    room = [near[0], reach(near[0].ring, at.x, at.y, ...to)];
+  }
+  if (!Number.isFinite(room[1])) return null;
+  const level = bored ? at.z : surf(at.x, at.y) - Math.min(own.deep, room[0].deep) * 0.6;
+  const mouth = (hole, sign) => { // 壁に沿わせた口。縦の帯を並べ、角をまたぐ所（奥行きが急に変わる所）はつながない。sign = 1 なら奥の穴へ出る側、-1 なら差し込み口の側
+    const top = surf(at.x, at.y), low = (hole.side === 1 && hole.group !== 'hollow' ? top - hole.deep : back) + 0.6 * MM, high = (hole.side === 1 ? top : back + hole.deep) - 0.6 * MM;
+    const lines = Array.from({ length: 41 }, (_, i) => {
+      const s = -r * Math.cos(i / 40 * PI), [x, y] = [at.x - to[1] * s, at.y + to[0] * s], tall = Math.sqrt(Math.max(0, r * r - s * s));
+      const long = reach(hole.ring, x, y, ...to);
+      if (!Number.isFinite(long) || Math.abs(long - (sign > 0 ? room[1] : reach(hole.ring, at.x, at.y, ...to))) > r * 2) return null;
+      const far = long + sign * 0.4 * MM; // 壁から少しだけ浮かせる
+      return { far, ends: [-tall, tall].map((z) => [x + to[0] * far, y + to[1] * far, Math.max(low, Math.min(high, level + z))]) };
+    });
+    (hole.mouths ??= []).push(lines.slice(1).flatMap((q, i) => {
+      const p = lines[i];
+      return p && q && Math.abs(p.far - q.far) < 2.5 * MM ? [p.ends[0], q.ends[0], q.ends[1], p.ends[0], q.ends[1], p.ends[1]] : [];
+    }));
+  };
+  mouth(room[0], 1);
+  if (own) mouth(own, -1);
+  const near = [-1, -0.5, 0, 0.5, 1].map((k) => reach(room[0].ring, at.x - to[1] * r * k, at.y + to[0] * r * k, ...to)).filter((l) => l > room[1] - r * 2);
+  return { way: to, long: Math.min(...near, room[1]) - 0.5 * MM }; // 斜めの壁では、いちばん手前に当たる所まで
+}
+
+/** 胴の横から掘る穴。drill があれば、その長さまで通して奥を暗くする。mask = 穴の口（曲がった側面に沿わせ、少し外に浮かせた円）、walls = 壁と底 */
+function boreHole({ at, way }, poly, wood, drill) {
+  const straight = drill && drill.way[0] * -way.x + drill.way[1] * -way.y > 0.99, [R, DEEP, STEPS] = [11.8 * MM, straight ? drill.long : 26 * MM, 48];
   /** 穴の中心から輪郭に沿って s 離れた所の、側面の出っ張り */
   const bulge = (s) => {
     const hits = poly.map(([ax, ay], i) => {
@@ -1038,7 +1095,7 @@ function boreHole({ at, way }, poly, wood) {
     b.add(g, '#ffffff', { vertex: (i) => colors[i], finish: 'matte' });
     return b.build();
   };
-  return { mask: sheet([[R, 0], [R * 0.75, 0], [R * 0.5, 0], [R * 0.25, 0], [0, 0]], [1, 1, 1, 1, 1], 0.8 * MM), walls: sheet([[R, 0], [R, 6 * MM], [R, DEEP], [R, DEEP], [0, DEEP]], [0.85, 0.6, 0.4, 0.3, 0.42], 0.1 * MM) }; // 壁は胴の面から出さない。横から見たときに縁がはみ出る
+  return { mask: sheet([[R, 0], [R * 0.75, 0], [R * 0.5, 0], [R * 0.25, 0], [0, 0]], [1, 1, 1, 1, 1], 2 * MM), walls: sheet([[R, 0], [R, Math.min(6 * MM, DEEP * 0.5)], [R, DEEP], [R, DEEP], ...(drill && !straight ? [[R * 0.62, DEEP - 0.1 * MM], [R * 0.6, DEEP - 0.1 * MM]] : []), [0, DEEP]], drill ? (straight ? [0.85, 0.6, 0.34, 0.06, 0.04] : [0.85, 0.6, 0.4, 0.3, 0.36, 0.06, 0.04]) : [0.85, 0.6, 0.4, 0.3, 0.42], 0.1 * MM) }; // 壁は胴の面から出さない。横から見たときに縁がはみ出る
 }
 
 /** 空洞の中の木。kind = 'block'（ES-335 の中央の太い木）か 'trestle'・'ml'（グレッチの2本の橋。BRIDGE_FEET）か 'rick'（リッケンバッカーの、下の端につながる塊） */
