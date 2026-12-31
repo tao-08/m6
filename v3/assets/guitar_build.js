@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -854,6 +854,7 @@ function stringed(p, bass, detail = 1) {
   // 細かい部品は数が多いので、厚みのない面で置く（スマートフォンでも重くしない）
   const flatBox = ([x, y, w, h], z, hex) => b.add(new THREE.PlaneGeometry(w * u, h * u).translate((x + w / 2) * u, -(y + h / 2) * u, z), hex);
   // ネジは楽器シミュレーターで選んだときだけ。保存する項目ではない
+  const guardScrews = []; // 浮かせた板の上のネジ。板と一緒に持ち上げる
   for (let [x, y, raw, holdsPickup] of p.screws && detail > 1 ? screwsOf(p, bass, detail) : []) {
     if (hw && raw === SCREW_Z.bridge) continue; // 駒の台のネジは、ブリッジと一緒に描く
     b.part(holdsPickup || [SCREW_Z.pickup, SCREW_Z.pickupLow, SCREW_Z.ring].includes(raw) ? 'pscrew' : [SCREW_Z.tail, SCREW_Z.bridge, SCREW_Z.bridgePlate].includes(raw) ? 'bridge' : raw === SCREW_Z.jack ? 'jack' : 'screw'); // 板を留めるネジは、板を胴に載せたあとに締める
@@ -863,6 +864,7 @@ function stringed(p, bass, detail = 1) {
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
+    if (raw === SCREW_Z.guard) guardScrews.push([x * u, -y * u]);
     if (c?.ringScrews && !c.crossScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
       const small = c?.crossScrews || raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
@@ -1684,6 +1686,7 @@ function stringed(p, bass, detail = 1) {
   b.part('lid');
   if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal }));
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
+  let guardRise = () => 0; // 板をさらに持ち上げる高さ
   const tailTop = bridge - 0.015; // ここから下が弦留めの側。ブリッジは途中で分けない
   const along = (y) => (y < tailTop ? archAt(0, y) : arched);
   // ネックとヘッドを胴へ沈める。胴の中の裏側は動かさない
@@ -1693,14 +1696,24 @@ function stringed(p, bass, detail = 1) {
     const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y, z) : 0), to);
     // 部品の底は胴の面まで届かせて、ドームとの間にすき間を作らない
     const seated = (x, y, z) => (z - front < 0.003 ? archAt(x, y) : arched);
-    lift(guardFrom, knobsFrom, draped ? (x, y) => archAt(x, y) : () => guardLift);
+    // グレッチの板は、ピックアップの枠の耳の上に載る。ネックの角度に沿って駒の側を高くし、耳とネジの一番高い所より上に置く
+    let guardLow = FLOAT_GAP[p.gtShape] ?? FLOAT_GAP_BASE;
+    if (floating && neckSlope && GRETSCHES.includes(p.gtShape)) {
+      b.shift(pickupFrom, (y, z, x) => {
+        const beside = pickups.every(([, py, px = 0, w, h]) => Math.abs(x - px) > w / 2 - 0.0028 || Math.abs(y - py) > h / 2); // カバーは板の切り欠きに入る
+        if (beside && overGuard(x, y)) guardLow = Math.max(guardLow, Math.min(GUARD_OVER_RING, z - front - neckSlope * (pivot - y) + 0.0008));
+        return 0;
+      }, moatFrom);
+      guardRise = (y) => guardLow - (FLOAT_GAP[p.gtShape] ?? FLOAT_GAP_BASE) + neckSlope * (pivot - y);
+    }
+    lift(guardFrom, knobsFrom, draped ? (x, y) => archAt(x, y) : (x, y) => guardLift + guardRise(y));
     knobSpans.forEach(([from, by], i) => lift(from, knobSpans[i + 1]?.[0] ?? knobsTo, () => by));
     lift(screwsTo, onGuardFrom, seated); // ピックアップ
     lift(pickupFrom, moatFrom, () => arched);
-    const high = (x, y) => (overGuard(x, y) && !draped ? guardLift : archAt(x, y));
+    const high = (x, y) => (overGuard(x, y) && !draped ? guardLift + guardRise(y) : archAt(x, y));
     lift(moatFrom, moatOnGuard, archAt);
     lift(moatOnGuard, onGuardFrom, high);
-    lift(onGuardFrom, screwsTo, () => arched);
+    lift(onGuardFrom, screwsTo, (x, y) => arched + (guardScrews.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 0.004) ? guardRise(y) : 0));
     lift(screwsTo, switchesFrom, high);
     switchSpans.forEach(([from, by], i) => lift(from, switchSpans[i + 1]?.[0] ?? switchesTo, by));
     lift(switchesTo, hardwareFrom, high);
@@ -1710,7 +1723,7 @@ function stringed(p, bass, detail = 1) {
     b.shift(neckFrom, (y, z) => -along(y) * Math.max(Math.max(0, Math.min(1, (z + rim) / rim)), smooth((y - topY) / 0.05)), backFrom);
   }
   b.part('guard');
-  if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: front - 0.0015 + guardLift, rim, metal, line: guard === 1 && c?.bracket?.map(([x, y]) => [x * u, -y * u]) });
+  if (floating) guardBracket(b, { area: guardArea, poly, wall: flare, under: (y) => front - 0.0015 + guardLift + guardRise(y), rim, metal, line: guard === 1 && c?.bracket?.map(([x, y]) => [x * u, -y * u]) });
   // レスポールと ES-335 は、胴の下半分を表へ緩やかに厚くする。部品と弦も一緒に持ち上げる（裏は動かさない）
   if (thickBottom) {
     const band = rim - 17 * MM; // 側面はここまでで伸ばす。横のジャックの穴と板は、形を変えずに動かす
