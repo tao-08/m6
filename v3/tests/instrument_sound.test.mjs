@@ -256,5 +256,7 @@ console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値�
   const far = spans.filter(({ role }) => role === 'arm').flatMap(({ from, to }) => Array.from({ length: to - from }, (_, i) => new Vector3().fromBufferAttribute(at, from + i).sub(root))).reduce((a, b) => (b.length() > a.length() ? b : a));
   const rise = (turn) => { const v = far.clone().applyAxisAngle(new Vector3(0, -Math.sin(tilt), Math.cos(tilt)), turn); return Math.atan2(v.z, Math.hypot(v.x, v.y)) * 180 / Math.PI; };
   assert.ok(rise(0) > 10 && rise(0) < 16 && Math.abs(rise(-2.6)) < 3, `アームの先の角度: 前 ${rise(0)}、後ろ ${rise(-2.6)}`);
-  console.log(`  ok   音: ビグスビーのアームは斜めの軸で回る（先の浮く角度 前 ${rise(0).toFixed(1)}°、後ろ ${rise(-2.6).toFixed(1)}°）`);
+  const [back, front] = guitar.userData.arm.turn.map((v) => v * 180 / Math.PI);
+  assert.ok(front < 10 && back > -240 && back < -205, `アームが爪で止まる角度: ${back} 〜 ${front}（実物の写真では、後ろへ約 -227）`);
+  console.log(`  ok   音: ビグスビーのアームは斜めの軸で回る（先の浮く角度 前 ${rise(0).toFixed(1)}°、後ろ ${rise(-2.6).toFixed(1)}°。爪で止まるまで後ろへ ${-back.toFixed(0)}°）`);
 }
