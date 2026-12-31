@@ -43,11 +43,20 @@ const ROADS = [
   { ch: 0, color: 'lead', tube: false, points: [[248, 463, E], [243, 405, H], [232, 357, E]] }, // 68k
   { ch: 0, color: 'cloth', tube: false, points: [[232, 357, U], [232, 210, U], [238, 175, H], [240, 150, T]] }, // 基板の裏 → V1
   { ch: 1, color: 'cloth', points: [[257, 126, T], [280, 150, H], [285, 193, E]] },
-  { ch: 1, color: 'lead', points: [[285, 193, E], [277, 238, C], [277, 382, C], [279, 463, E], [383, 462, E]] }, // 0.02µF
-  { ch: 1, color: 'cloth', points: [[383, 462, E], [420, 494, H], [560, 494, H], [628, 478, P]] }, // → 音量（Normal）
+  { ch: 1, color: 'lead', points: [[285, 193, E], [277, 238, C], [277, 382, C], [279, 463, E]] }, // 0.02µF
+  { ch: 1, color: 'cloth', points: [[279, 463, E], [330, 494, H], [560, 494, H], [628, 478, P]] }, // → 音量（Normal）
   { ch: 1, color: 'cloth', points: [[628, 478, P], [590, 502, -0.8], [470, 502, -0.8], [424, 463, E]] },
   { ch: 1, color: 'lead', points: [[424, 463, E], [429, 418, H], [445, 357, E]] }, // 270k
-  { ch: 1, color: 'cloth', points: [[445, 357, U], [445, 215, U], [462, 165, H], [527, 150, T]] }, // → V2
+  { ch: 1, other: { bright: 10 }, color: 'cloth', points: [[445, 357, U], [445, 215, U], [462, 165, H], [527, 150, T]] }, // → V2
+  /* Bright の列。V1 のもう半分から、270k で Normal と混ざるまで */
+  { ch: 9, color: 'cloth', tube: false, points: [[460, 486, -1.05], [410, 478, -0.85], [352, 465, E]] },
+  { ch: 9, color: 'lead', tube: false, points: [[352, 465, E], [345, 405, H], [335, 357, E]] }, // 68k
+  { ch: 9, color: 'cloth', tube: false, points: [[335, 357, U], [330, 215, U], [300, 176, H], [262, 152, T]] },
+  { ch: 10, color: 'cloth', points: [[264, 138, T], [320, 162, H], [386, 193, E]] },
+  { ch: 10, color: 'lead', points: [[386, 193, E], [382, 238, C], [382, 382, C], [383, 462, E]] }, // 0.02µF
+  { ch: 10, color: 'cloth', points: [[383, 462, E], [440, 500, H], [730, 500, H], [790, 478, P]] }, // → 音量（Bright）
+  { ch: 10, color: 'cloth', points: [[790, 478, P], [740, 508, -0.8], [520, 508, -0.8], [462, 463, E]] },
+  { ch: 10, color: 'lead', points: [[462, 463, E], [454, 415, H], [445, 357, E]] }, // 270k
   { ch: 2, color: 'lead', points: [[532, 128, T], [544, 142, -0.42], [557, 134, T]] }, // V2 の中で、増幅からカソードフォロワへ
   { ch: 3, color: 'cloth', points: [[560, 150, T], [552, 172, H], [541, 193, E]] },
   { ch: 3, color: 'lead', points: [[541, 193, E], [542, 265, H], [542, 352, H], [560, 467, E]] }, // 250pF
@@ -79,7 +88,7 @@ export const SPACE_BASSMAN = {
   px: 133.5, mid: [1206, 309], walls: [45, 2368, 75, 542], deep: 2.28, socket: '#4a2c20', floor: '#b7b6ab', panel: '#c9ccd0', cone: 8, jack: 1026,
   wires: { cloth: '#a8803c', lead: '#d3d5cf', brown: '#6b3f22', blue: '#2c4c86', green: '#2c6a48' },
   valves: [
-    { at: [181, 128], size: [22, 49, 0], type: '12AY7', name: 'V1', cells: [[1, 0], [1, 0, true]] },
+    { at: [181, 128], size: [22, 49, 0], type: '12AY7', name: 'V1', cells: [[1, 0], [10, 0]] },
     { at: [491, 128], size: [22, 49, 0], type: '12AX7', name: 'V2', cells: [[2, 0], [3, 0]] },
     { at: [799, 128], size: [22, 49, 0], type: '12AX7', name: 'V3', cells: [[4, 0], [5, 1]] },
     { at: [1438, 150], size: [36, 74, 16], type: '5881', name: 'V4', cells: [[6, 0]] },
@@ -95,9 +104,9 @@ export const SPACE_BASSMAN = {
     { kind: 'block', at: [1610, 400], size: [40, 40, 45], color: '#cfd1cc' },
     { kind: 'box', at: [800, 392], size: [135, 62, 32], color: '#aeb1b3' }, // 大きいコンデンサ4本の箱
   ],
-  pots: [582, 756, 931, 1108, 1283, 1458], names: ['ゲイン', '', '高音', '低音', '中音', 'プレゼンス'], potSize: 0.4, potY: -1.1,
+  pots: [582, 756, 931, 1108, 1283, 1458], names: ['ゲイン', 'ゲイン', '高音', '低音', '中音', 'プレゼンス'], potSize: 0.4, potY: -1.1,
   roads: ROADS.map((road) => ({ ...road, points: road.points.map(at) })), height: () => E,
-  strip: [['V1', [[1, 0]]], ['V2', [[2, 0], [3, 0]]], ['V3', [[4, 0], [5, 1]]], ['V4', [[6, 0]]], ['V5', [[7, 1]]], ['スピーカー', [[8, 0]]]],
+  strip: [['V1', [[1, 0], [10, 0]]], ['V2', [[2, 0], [3, 0]]], ['V3', [[4, 0], [5, 1]]], ['V4', [[6, 0]]], ['V5', [[7, 1]]], ['スピーカー', [[8, 0]]]],
   build({ X, Z, rod, metal, black, rear, face }) {
     const chrome = metal('#c9ccd0', 0.3);
     for (const x of [1026, 1200]) for (const y of [-0.6, -1.5]) { rod(0.17, 0.5, chrome, X(x), y, rear - 0.25, 'z'); rod(0.2, 0.14, chrome, X(x), y, rear + 0.08, 'z'); } // スピーカー端子4つ

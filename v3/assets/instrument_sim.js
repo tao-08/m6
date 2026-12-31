@@ -1702,6 +1702,24 @@ let lastPinch = 0;
 let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
 const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 let dragged = null; // 動かしているステッカー
+/** 操作の切り替え。ビューは回す・拡大・移動だけ、プレイはステッカーも動かせる */
+const MODES = { view: 'ビュー', play: 'プレイ' };
+let mode = 'view';
+const modeBtn = root.querySelector('[data-act="mode"]');
+const modePop = root.querySelector('[data-mode-pop]');
+let popTimer = 0;
+function setMode(next) {
+  mode = next;
+  modeBtn.dataset.mode = next;
+  modeBtn.setAttribute('aria-label', `モード: ${MODES[next]}`);
+  modeBtn.title = `モード: ${MODES[next]}`;
+  modeBtn.querySelector('.icon').textContent = next === 'view' ? 'visibility' : 'touch_app';
+  modePop.textContent = MODES[next];
+  modePop.hidden = false;
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => { modePop.hidden = true; }, 1200);
+  dragged = null;
+}
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   const panning = e.button === 1 || e.button === 2 || e.shiftKey;
@@ -1711,7 +1729,7 @@ stageEl.addEventListener('pointerdown', (e) => {
   dragged = null;
   if (pointers.size > 1) pinched = true;
   if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
-  if (canStick() && !steps?.skip() && (!steps?.on || steps.stickable) && pointers.size === 1 && !panning) {
+  if (mode === 'play' && canStick() && !steps?.skip() && (!steps?.on || steps.stickable) && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
@@ -1855,6 +1873,7 @@ root.addEventListener('click', (e) => {
   }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
+  if (act === 'mode') setMode(mode === 'view' ? 'play' : 'view');
 });
 
 new ResizeObserver(resize).observe(stageEl);

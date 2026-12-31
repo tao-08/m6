@@ -572,12 +572,14 @@ export function boxed(cab, back) {
 }
 /*
  * 入力のジャック。jack = 初めのジャック（中の絵に描いてある道）、jacks = { id: { name 実物の印字（同じ印字が並ぶ所は番号や列を足した）, knobs 効くつまみ, ohm ギターから見た抵抗, wiring この回路だけ違う所（m = 元の値） } }
- * wiring の quiet = 中の絵の道のうち、音が来ない真空管の数。hidden = 代わりに音が通る、絵に無い真空管の数。scale = 入口の抵抗で小さくなる割合、mix = ほかの列と混ぜる抵抗で小さくなる割合
+ * aside = 初めのジャックとは別の真空管を通る列（中の絵で、その列の道に使う値を後ろに足す）。wiring の quiet = 中の絵の道のうち、音が来ない真空管の数。hidden = 代わりに音が通る、絵に無い真空管の数。scale = 入口の抵抗で小さくなる割合、mix = ほかの列と混ぜる抵抗で小さくなる割合
  * Fender・AC30 の2つ組は、1 = 1MΩ で受けて 68kΩ 2本が並列（34kΩ）、2 = 68kΩ どうしで分けて半分
  */
 const HIGH = { stop: 34e3, leak: 1e8 };
-const jacks = (first, list, knobs) => ({ jack: first, jacks: Object.fromEntries(Object.entries(list).map(([id, one]) => [id, { knobs, ...one }])) });
+const jacks = (first, list, knobs, aside = []) => ({ jack: first, aside, jacks: Object.fromEntries(Object.entries(list).map(([id, one]) => [id, { knobs, ...one }])) });
 const pair = (id, wiring = {}, knobs = undefined, name = id.toUpperCase()) => Object.fromEntries([1, 2].map((n) => [id + n, { name: `${name} ${n}`, ohm: n === 1 ? 1e6 : 136e3, ...(knobs && { knobs }), wiring: (m) => ({ ...(typeof wiring === 'function' ? wiring(m) : wiring), scale: n === 1 ? 1 : 0.5 }) }]));
+/** ジャックの列の名前（normal1 → normal、ch1high → ch1。SVT は番号が列なので、bright2 → ch2） */
+export const columnOf = (kind, jack) => (kind === 'svt' ? `ch${jack.at(-1)}` : jack.replace(/(.)(high|low|[12])$/, '$1'));
 /** そのジャックに挿したときの回路の値 */
 function plugged(kind, jack) {
   const model = AMPS[kind], own = model.jacks[jack]?.wiring;
@@ -592,7 +594,7 @@ export const AMPS = {
     mix: 0.54, // Normal の列と 220kΩ どうしで混ぜる
     ...jacks('vibrato1', {
       ...pair('normal', { quiet: 3, hidden: 2, mix: 0.52, stages: [{}, { b: 410, rk: 1640, ck: 12.5e-6, cc: 47e-9, rl: 460e3, pot: 1e6, stop: 1e3 }] }), ...pair('vibrato'),
-    }, ['gain', 'bass', 'mid', 'treble', 'master']),
+    }, ['gain', 'bass', 'mid', 'treble', 'master'], ['normal1']),
     splitter: { from: 125e3, tube: '12AT7', b: 450, cin: 1e-9, nfb: 820, foot: 100, tail: 22e3, bias: -52 },
     power: { tube: '6L6GC', pairs: 2, b: 460, screen: 458, bias: -52, raa: 2000, flux: 0.9, sag: { r: 60, c: 100e-6 } },
     level: 0.704,
@@ -602,7 +604,7 @@ export const AMPS = {
     input: { rk: 2.7e3, ck: 0.68e-6, b: 330, leak: 1e8 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 33e3, ct: 500e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
     stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 330, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320, follow: 100e3 }],
     // LOW は1段目を通らず、GAIN の手前の 470kΩ へ直接入る
-    ...jacks('high', { high: { name: 'HIGH', ohm: 1e6 }, low: { name: 'LOW', ohm: 1.47e6, wiring: (m) => ({ quiet: 1, input: m.stages[1], stages: m.stages.slice(1) }) } }, ['gain', 'bass', 'mid', 'treble', 'master', 'presence']),
+    ...jacks('high', { high: { name: 'HIGH', ohm: 1e6 }, low: { name: 'LOW', ohm: 1.47e6, wiring: (m) => ({ quiet: 1, input: m.stages[1], stages: m.stages.slice(1) }) } }, ['gain', 'bass', 'mid', 'treble', 'master', 'presence'], ['low']),
     splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
     power: { tube: 'EL34', pairs: 2, b: 482, screen: 478, bias: -40, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
     level: 0.117,
@@ -631,7 +633,7 @@ export const AMPS = {
     input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3, rk: 3e3, ck: 12.5e-6, ...HIGH }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9, load: 360e3 }, toneAfter: 1, mix: 0.5,
     ...jacks('brilliant1', {
       ...pair('vib', { front: voxVibrato, quiet: 3, hidden: 4, mix: 1 }, ['gain', 'master', 'cut'], 'VIB-TREM'), ...pair('normal', { front: voxNormal, quiet: 3, hidden: 1, mix: 1 }, ['gain', 'master', 'cut']), ...pair('brilliant'),
-    }, ['gain', 'bass', 'treble', 'master', 'cut']),
+    }, ['gain', 'bass', 'treble', 'master', 'cut'], ['normal1', 'vib1']),
     stages: [{}, { rk: 1.5e3, ck: 0, b: 275, cc: 1e-6, pot: 500e3, potBright: 100e-12, stop: 1e3, follow: 56e3 }],
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
     splitter: { from: 110e3, b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10, cut: 250e3 },
@@ -640,7 +642,7 @@ export const AMPS = {
   },
   jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1 }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
-    ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master']),
+    ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master'], ['ch1high']),
     level: 0.054,
   },
   svt: {
@@ -656,7 +658,7 @@ export const AMPS = {
         input: { ...m.input, ...(id === 'bright' && { stop: 100e3, bright: 4.7e-9 }) },
         ...(n === 2 && { quiet: 5, hidden: 2, mix: 0.5, tone: { james: true, load: 200e3, src: 45e3 }, stages: [{}, { rk: 3.3e3, ck: 0, cc: 0.1e-6, pot: 1e6, linear: true, series: 10e6, seriesBright: 1e-9, stop: 1e3 }] }),
       }),
-    }]))), ['gain', 'bass', 'mid', 'treble', 'master']),
+    }]))), ['gain', 'bass', 'mid', 'treble', 'master'], ['normal2']),
     stages: [{}, { rp: 47e3, rk: 4.7e3, ck: 0, cc: 10e-9, pot: 1e6, linear: true, stop: 1e3 }, { middle: true }],
     splitter: { svt: true },
     power: { tube: '6550', pairs: 3, b: 660, screen: 350, bias: -47, raa: 1900, flux: 3, sag: { r: 25, c: 80e-6 } },
@@ -675,7 +677,7 @@ export const AMPS = {
     input: { tube: '12AY7', rk: 1640, ck: 125e-6, b: 325, cc: 20e-9, ...HIGH }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 56e3, ct: 250e-12, cb: 20e-9, cm: 20e-9 }, toneAfter: 1,
     stages: [{}, { rk: 820, ck: 0, b: 325, pot: 1e6, stop: 270e3, leak: 270e3, follow: 100e3 }],
     // Bright は、音量のつまみに 100pF が付くだけの違い
-    ...jacks('normal1', { ...pair('bright', (m) => ({ quiet: 1, hidden: 1, stages: [{}, { ...m.stages[1], potBright: 100e-12 }] })), ...pair('normal') }, ['gain', 'bass', 'mid', 'treble', 'master', 'presence']),
+    ...jacks('normal1', { ...pair('bright', (m) => ({ quiet: 1, hidden: 1, stages: [{}, { ...m.stages[1], potBright: 100e-12 }] })), ...pair('normal') }, ['gain', 'bass', 'mid', 'treble', 'master', 'presence'], ['bright1']),
     splitter: { b: 385, cin: 20e-9, nfb: 27e3, foot: 5e3, tap: true, tail: 10e3, bias: -48 },
     power: { tube: '6L6GC', pairs: 1, b: 432, screen: 430, bias: -48, raa: 4000, flux: 1.4, sag: { r: 120, c: 40e-6 } },
     level: 0.783,
@@ -1065,13 +1067,29 @@ const lowPass = (rate, f) => { const a = exp(-2 * PI * f / rate); let y = 0; ret
 /** 初めのつまみ。モードのあるアンプは、チャンネルごとに違う */
 export const knobsAt = (kind, mode = AMPS[kind].mode) => ({ ...AMPS[kind].knobs, ...AMPS[kind].modes?.[mode], ...(AMPS[kind].modes && { mode }), jack: AMPS[kind].jack });
 
+/** 真空管の前段 */
+const laterStages = (rate, model) => model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })));
+const stagesOf = (rate, model) => (model.front ? [model.front(rate, model.input)] : [gainStage(rate, model.input), ...laterStages(rate, model)]);
+/** 真空管の板の電流を読む所の並び。[並び, 位置] */
+const platesOf = (circuits) => circuits.flatMap((c) => c.devices.filter((d) => d.t).map((d) => [c.i, d.at + 1]));
+/** 別の列の値を読む関数。挿してある列は今の値、ほかの列は音が無いときの値。live = 挿してある列の、電流を読む所の並び */
+function asides(rate, kind, jack, live) {
+  const read = AMPS[kind].aside.map((id) => {
+    if (columnOf(kind, id) === columnOf(kind, jack)) return (v) => [v, ...live.map(([i, at]) => i[at])];
+    const model = plugged(kind, id), still = (model.solid ? ONE(jcPreamp(rate, model.tone, model)) : platesOf(stagesOf(rate, model).map((s) => s.circuit)).slice(0, model.hidden || 0)).map(([i, at]) => i[at]);
+    return () => [0, ...still];
+  });
+  return (v) => read.flatMap((one) => one(v));
+}
+const ONE = ({ front }) => [[front.i, 1], [front.i, 3]]; // JC の CH1 の FET 2つ
+
 /** 1つのアンプ。run(入力の電圧) → 音。rate は回路を解く速さ */
 export function createAmp(kind, knobs, rate) {
   openArena();
   const k = { ...knobsAt(kind, knobs?.mode), ...knobs }, model = plugged(kind, k.jack), { scale = 1, mix = 1, quiet = 0, hidden = 0 } = model;
   const cab = CAB[kind], back = k.back || cab.back, speaker = boxed(cab, back), sound = cabinet(rate, cab, back);
   const { mode } = k, chips = model.chips && hartkeAmp(rate, { cab, speaker, sound, level: model.level });
-  const stages = chips ? [chips] : model.solid ? [] : model.front ? [model.front(rate, model.input)] : [...(mode ? [dslFront(rate, mode), dslMiddle(rate, mode)] : model.orange ? [orangeFront(rate, model.input)] : [gainStage(rate, model.input)]), ...model.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: model.tone })))];
+  const stages = chips ? [chips] : model.solid ? [] : mode ? [dslFront(rate, mode), dslMiddle(rate, mode), ...laterStages(rate, model)] : model.orange ? [orangeFront(rate, model.input)] : stagesOf(rate, model);
   // カソードフォロワのある形は、トーン回路がその段の中にある
   const inside = stages.find((s) => s.knobs), tone = inside || (model.orange || model.front || chips ? { knobs() {} } : model.solid ? jcPreamp(rate, model.tone, model) : model.tone.james ? jamesStack(rate, model.tone) : toneStack(rate, model.tone));
   const split = model.solid || chips ? null : model.splitter.svt ? svtDriver(rate) : model.orange ? orangeDriver(rate, model.splitter) : splitter(rate, model.splitter);
@@ -1099,10 +1117,11 @@ export function createAmp(kind, knobs, rate) {
     const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }); // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
     const { front, back: rear, rest, one } = tone, dc = highPass(rate, 2), mix = highPass(rate, 31), soft = lowPass(rate, 15.6e3);
     let current = 0;
+    const aside = asides(rate, kind, k.jack, one ? ONE(tone) : []), usual = one && jcPreamp(rate, model.tone), still = one && [0, usual.front.i[1], usual.back.i[4], 0, usual.back.i[1]]; // CH1 のとき、CH2 の FET は同じ電流が流れ続ける
     return {
       turn, preamp: tone,
       /** 絵に出す値: 入力の電圧, 入口・歪みの FET の電流, ダイオードの電流, 後の FET の電流, 出力の上と下のトランジスタの電流（押す側と引く側が交代で流す）, コーンの位置 */
-      probe: (v) => (one ? [v, front.i[1], 0, 0, front.i[3]] : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([ max(0, current), max(0, -current), load.spring.i]),
+      probe: (v) => (one ? still : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([ max(0, current), max(0, -current), load.spring.i, ...aside(v)]),
       run(v) {
         glide();
         // 1 + 68k/4.7k 倍 → ほかの音と混ぜる抵抗で 1/3 → 出力段は 1 + 68k/3.3k 倍（±36V で頭打ち。電源の電圧は図に無く、推定）
@@ -1122,16 +1141,16 @@ export function createAmp(kind, knobs, rate) {
   const power = powerAmp(rate, { ...model.power, speaker });
   let fed = 0; // スピーカーの端子の電圧（帰還の見当）
   const circuits = [...stages.map((s) => s.circuit), ...(split.head ? [split.head, ...split.halves.map((h) => h.c)] : [split.circuit])];
-  const plates = circuits.flatMap((c) => c.devices.filter((d) => d.t).map((d) => [c.i, d.at + 1]));
+  const plates = platesOf(circuits), aside = asides(rate, kind, k.jack, plates.slice(0, hidden));
   if (mode && !mode.startsWith('lead')) plates.splice(1, 0, [[IDLE], 0]); // CLASSIC の側では、V1 のもう片側は音が来ず、同じ電流が流れ続ける
   if (quiet) { // 絵にある真空管のうち、音が来ない物は、同じ電流が流れ続ける
-    const usual = AMPS[kind], still = [gainStage(rate, usual.input), ...usual.stages.slice(1).map((s) => (s.middle ? svtMiddle(rate) : gainStage(rate, { ...s, tone: usual.tone })))];
-    plates.splice(0, hidden, ...still.flatMap(({ circuit: c }) => c.devices.filter((d) => d.t).map((d) => [[c.i[d.at + 1]], 0])).slice(0, quiet));
+    const still = platesOf(stagesOf(rate, AMPS[kind]).map((c) => c.circuit)).slice(0, quiet).map(([i, at]) => [[i[at]], 0]);
+    plates.splice(0, hidden, ...still);
   }
   return {
     turn,
-    /** 絵に出す値: 入力の電圧, 小さい真空管の板の電流（信号の順）, 出力管の2つの側の電流, スピーカーのコーンの位置 */
-    probe: (v) => [hidden ? 0 : v, ...plates.map(([i, at]) => i[at]), power.push2, power.push1, power.load.spring.i],
+    /** 絵に出す値: 入力の電圧, 小さい真空管の板の電流（信号の順）, 出力管の2つの側の電流, スピーカーのコーンの位置。その後ろに、別の列ごとの入力の電圧と電流 */
+    probe: (v) => [quiet ? 0 : v, ...plates.map(([i, at]) => i[at]), power.push2, power.push1, power.load.spring.i, ...aside(v)],
     power, circuits,
     run(v) {
       glide();
