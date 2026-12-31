@@ -142,6 +142,12 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
     if (name !== 'Arm') assert.ok(list.includes(0), `${pre}${shape} ${name}: 標準が出ない`);
   }
 }
+// ピックガードの金・銀は、パーツの色を変えても変わらない。「パーツと同じ」だけが変わる
+{
+  const { METALS, PICKGUARDS, guardFinish } = await import('../assets/guitar_paint.js');
+  assert.deepEqual([14, 22, 23].map((i) => [PICKGUARDS[i], guardFinish(i)]), [[null, 'metal'], [METALS[1], 'metal'], [METALS[0], 'metal']]);
+  for (const i of [0, 1, 2]) assert.deepEqual([meta.guardSwatches(i)[14], meta.guardSwatches(i)[22], meta.guardSwatches(i)[23]], [meta.METALS[i][0], meta.METALS[1][0], meta.METALS[0][0]]);
+}
 // オイルスリック。選んだ部品だけが専用の質感になり、暗くした色も含めて、ほかの色を取り違えない
 {
   const { OIL, isOil } = await import('../assets/guitar_paint.js');
@@ -150,7 +156,7 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
   assert.deepEqual([oily('gt', {}), oily('ba', {})], [0, 0]);
   const keys = { gt: { gtMetal: 4, gtTail: 5, gtPegColor: 9, gtTip: 9, gtGuardColor: 21 }, ba: { baMetal: 4, baPegColor: 9, baGuardColor: 21 } };
   for (const [pre, list] of Object.entries(keys)) for (const [key, v] of Object.entries(list)) {
-    assert.equal(v, range(key), `${key}: オイルスリックは最後の番号`);
+    if (!key.endsWith('GuardColor')) assert.equal(v, range(key), `${key}: オイルスリックは最後の番号`);
     assert.ok(oily(pre, { [key]: v }) > 20, `${key}: オイルスリックにならない`);
   }
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);

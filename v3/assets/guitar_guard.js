@@ -40,7 +40,7 @@ export function guardBracket(b, { area, poly, wall, under, rim, metal, line }) {
   const [wide, thick] = [0.011, 0.0018];
   const inset = 0.012; // ピックガードの下へ入る長さ
   const out = edge.d + wall + thick / 2; // 側面の外側まで
-  const top = under - thick / 2;
+  const top = under(spot.y) - thick / 2;
   const end = line ? rim - 0.02 : rim - 0.022 - wide / 2; // 丸い先
   // 1枚の帯を、縁の角で丸く曲げて側面へ下ろす。[線の上の距離, 高さ, 面の向き]
   // 向きの決まった形（グレッチ）は、胴の縁のすぐ上の角から、ピックガードの下へ斜めに上がる（ユーザーの実物の写真）

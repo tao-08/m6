@@ -47,6 +47,7 @@ export const ARCH_RAMP = { 12: 0.07, 23: 0.07, 24: 0.07 }; // 縁からこの幅
 export const FLOAT_GUARD = [LES_PAUL, 5, ...GRETSCHES]; // gtShape。ピックガードを胴から浮かせて、金具で支える形
 export const FLOAT_GAP = { [LES_PAUL]: 0.002, 5: 0.002, 12: 0.002, 23: 0.002, 24: 0.002 }; // 胴の中央でのすき間。縁へ向かって広がる。並びは gtShape。レスポール・ES-335・グレッチは、低くした指板とピックアップの枠より上に出ない高さ（目測）
 export const FLOAT_GAP_BASE = 0.0055; // ほかの形（約5mm）
+export const GUARD_OVER_RING = 0.0008; // グレッチの板を、枠の耳のネジの頂点から浮かせる量（板の下の面は 0.0005 低い）
 export const PACIFICA = 15; // gtShape
 export const RICKS = [16, 17, 18, 19]; // gtShape。リッケンバッカー
 export const BLOCK_HEEL = [9, ...RICKS]; // gtShape。ネックの裏から段になって出る、塊のヒール
