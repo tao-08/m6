@@ -79,7 +79,7 @@ check('顔: もとのインレイは PHP と JS で同じ', [$inlays, $il[2][0] 
 $inlay = static function (array $in): array { $p = face_parts_clean($in); return [$p['gtInlay'], $p['gtInlayColor']]; };
 check('顔: インレイの項目が無ければ形の初期値、選んだ値が勝つ', [$inlay(['gtShape' => 0]), $inlay(['gtShape' => 2]), $inlay(['gtShape' => 2, 'gtInlay' => 0, 'gtInlayColor' => 3])], [[1, 1], [2, 0], [0, 3]]);
 check('顔: フチの項目が無ければ形の初期値', [$bound['gtBind'], $bound['baBind'], face_parts_clean(['gtShape' => 2, 'gtBind' => 0])['gtBind'], face_parts_clean(['gtBind' => 50])], [2, 0, 0, null]);
-check('顔: バインディングは種類と色をまとめた番号で、色の無い番号は断る', [face_parts_clean(['gtBind' => 22, 'baBind' => 31])['gtBind'], face_parts_clean(['gtBind' => 20]), face_parts_clean(['baBind' => 10])], [22, null, null]);
+check('顔: バインディングは種類と色をまとめた番号で、色の無い番号は断る', [face_parts_clean(['gtBind' => 22, 'baBind' => 31])['gtBind'], face_parts_clean(['gtBind' => 59])['gtBind'], face_parts_clean(['gtBind' => 60]), face_parts_clean(['gtBind' => 20]), face_parts_clean(['baBind' => 10])], [22, 59, null, null, null]);
 preg_match('/const F_HOLES = \{ gtShape: (\[[0-9, ]*\]), baShape: (\[[0-9, ]*\]) \};/', $js, $fh);
 preg_match('/FHole: (\[[0-9, ]*\])\.includes\(i\) \? 1 : 0/', $js, $fd);
 check('顔: f字孔を付け外しできる形と初期値は PHP と JS で同じ', [['gtShape' => json_decode($fh[1] ?? ''), 'baShape' => json_decode($fh[2] ?? '')], json_decode($fd[1] ?? '')], [FACE_F_HOLES, FACE_F_HOLE_GT]);

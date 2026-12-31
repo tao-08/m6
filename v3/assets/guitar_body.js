@@ -266,9 +266,10 @@ export function tongueOutline(points, tongue, grow) {
  * gentle = 縁の丸みを小さくする形の [輪郭より内側へ入る幅, 高さ]
  * notch = { points, z }。裏から切り欠く所。points は outlinePoints と1点ずつ対応し、高さ z から裏は、この輪郭にする
  * bareBack = 平らな裏の面を張らない。戻り値の back がその輪郭
+ * lip = 表の縁の丸みの高さを、裏（thick）と変えるとき
  * backPoints = 裏の面の輪郭（outlinePoints と1点ずつ対応）。違う所は、slantFrom の高さから裏の面まで斜めにつなぐ
  */
-export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel, open, cut = [], side, backPoints, slantFrom = rim, front, flatten, raise, crispBack, gentle, notch, bareBack }) {
+export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, rim, drop, segments, color, belly, backColor, heel, open, cut = [], side, backPoints, slantFrom = rim, front, flatten, raise, crispBack, gentle, notch, bareBack, lip = thick }) {
   const behind = backPoints && new Map(outlinePoints.map((p, i) => [p, backPoints[i]]));
   const cutIn = notch && new Map(outlinePoints.map((p, i) => [p, notch.points[i]]));
   let pts = outlinePoints.filter((p, i) => p.distanceTo(outlinePoints[(i + outlinePoints.length - 1) % outlinePoints.length]) > 1e-5);
@@ -338,7 +339,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
   // 表の縁の丸み（フチ）は、斜めにつなぐ所（コンター）でも表の色のまま
   } else for (let k = 0; k <= segments; k++) {
     const t = (k / segments) * PI / 2;
-    ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => depth / 2 + thick * Math.cos(t) - (drop ? drop(p.x, p.y) : 0) + (flatten ? thick * (1 - Math.cos(t)) * 0.65 * Math.min(1, drop(p.x, p.y) / flatten) : 0), (p) => {
+    ring((p) => flare * soft(p) * Math.sin(t), (x, y, p) => rim - lip + lip * Math.cos(t) - (drop ? drop(p.x, p.y) : 0) + (flatten ? thick * (1 - Math.cos(t)) * 0.65 * Math.min(1, drop(p.x, p.y) / flatten) : 0), (p) => {
       if (!flatten) return [Math.sin(t) / flare, Math.cos(t) / thick];
       const from = 0.49 * Math.min(1, drop(p.x, p.y) / flatten); // 斜面の傾きから始めて、折れ目の影を出さない
       return [Math.sin(lerp(from, PI / 2, k / segments)), Math.cos(lerp(from, PI / 2, k / segments))];
@@ -360,6 +361,7 @@ export function shell(b, outlinePoints, { finish = 'body', flare, thick, depth, 
     ring(wide, level, () => [1, 0]);
   }
   if (behind && backColor) ring(flare, () => depth / 2, () => [1, 0], backColor); // 裏だけ別の色のときは、側面も裏の色にして、表の縁で色を分ける
+  if (behind && lip !== thick) ring(flare, () => slantFrom, () => [1, 0], backColor || undefined); // 側面のフチの下まで、まっすぐ下ろす
   const round = belly || front ? segments * 2 : segments;
   // 腹の削りの深さは、丸みの終わり（内側の面とつながる所）で測る。輪郭の点で測ると、内側の面と高さがずれて隙間になる
   const sunk = belly && new Map(pts.map((p, i) => [p, belly(p.x - miters[i].x * dip(p), p.y - miters[i].y * dip(p))]));

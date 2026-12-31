@@ -753,6 +753,37 @@ export function splitStripes(geo, cuts, colors = null) {
   });
 }
 /**
+ * 胴の側面だけを回る帯。points は胴の押し出しと同じ点、out は輪郭から側面までの幅、high〜low は帯の上下の端の高さ。
+ * 上下の端は胴へ折り込み、浮いた隙間を見せない
+ */
+export function sideTrim(points, out, high, low, lift) {
+  const pts = points.filter((p, i) => p.distanceTo(points[(i + points.length - 1) % points.length]) > 1e-6);
+  const n = pts.length;
+  const turn = THREE.ShapeUtils.area(pts) > 0 ? 1 : -1;
+  const normals = pts.map((a, i) => { const d = pts[(i + 1) % n].clone().sub(a).normalize(); return [d.y * turn, -d.x * turn]; }); // 辺の外向き
+  const miters = normals.map((b, i) => {
+    const a = normals[(i + n - 1) % n];
+    const v = new THREE.Vector2(a[0] + b[0], a[1] + b[1]).divideScalar(Math.max(0.05, 1 + a[0] * b[0] + a[1] * b[1]));
+    if (v.lengthSq() > 2) v.multiplyScalar(Math.sqrt(2 / v.lengthSq())); // とがった角は伸ばしすぎない（胴と同じ）
+    return v;
+  });
+  const list = [];
+  const normal = [];
+  const rows = [[[out - 0.0004, high], [out + lift, high - lift], 1], [[out + lift, high - lift], [out + lift, low + lift], 0], [[out + lift, low + lift], [out - 0.0004, low], -1]];
+  for (const [upper, lower, up] of rows) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const at = (k, [off, z]) => [pts[k].x + miters[k].x * off, pts[k].y + miters[k].y * off, z];
+    const tilt = (other) => { const [x, y] = blend(normals, i, other); return V(x, y, up).normalize().toArray(); };
+    const [a, b] = [tilt((i + n - 1) % n), tilt(j)];
+    const quad = [[at(i, upper), a], [at(i, lower), a], [at(j, lower), b], [at(j, upper), b]];
+    for (const k of turn > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { list.push(...quad[k][0]); normal.push(...quad[k][1]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  return g;
+}
+/**
  * 胴のフチから、ネックが入る所を切り落とす。half = ネックの半分の幅、side = 舌の脇の x。
  * 胴の輪郭 points がネックと並んで立ち上がる所から先も切る（残すと、ネックの横に細い帯が立つ）
  */

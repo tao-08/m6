@@ -1532,7 +1532,8 @@ function bindTypeGroup(pre, color) {
   const key = `${pre}Bind`;
   const values = BIND_TYPE_NAMES.map((_, i) => i * 10 + color);
   const names = Object.fromEntries(values.map((v, i) => [v, BIND_TYPE_NAMES[i]]));
-  return optionGroup('バインディングの種類', key, names, ['edge', 0.03], values, parts[key], undefined, FaceParts.bindOf(standardOf(key)).type * 10 + color);
+  const focus = (v) => (BIND_TYPE_NAMES[FaceParts.bindOf(v).type] === 'サイド' ? ['edge', 0.05, 0, 1] : ['edge', 0.03]); // サイドは正面から見えないので、横へ回して写す
+  return optionGroup('バインディングの種類', key, names, focus, values, parts[key], undefined, FaceParts.bindOf(standardOf(key)).type * 10 + color);
 }
 
 function depthGroup(pre) {
