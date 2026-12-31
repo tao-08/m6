@@ -206,7 +206,7 @@ const trainNakano = (() => {
         for (const [x, d] of [[x0, 1], [x1, -1]]) tube('fine', [[q, x, 5.9], [q, x + d * 1.2, 7]], 0.05, c, 4);
         tracks.forEach((x) => hang(q, x, 0, 6.95));
       };
-      each(-3870, -2920, 42, (q) => { portal(q, -2.7, (R(q) + E(q)) / 2, [0, R(q)]); portal(q + 0.4, (R(q) + E(q)) / 2 + 0.5, W(q) + 2.6, [E(q), W(q)]); });
+      each(-3870, -2920, 42, (q) => { portal(q, -2.7, (R(q) + E(q)) / 2 - 0.15, [0, R(q)]); portal(q + 0.4, (R(q) + E(q)) / 2 + 0.25, W(q) + 2.6, [E(q), W(q)]); });
       each(-2790, -870, 42, (q) => {
         portal(q, -2.7, (R(q) + E(q)) / 2 - 0.3, [0, R(q)]);
         if (!(q > -2800 && q < -2540) && !(q > -1415 && q < -1175)) portal(q + 3, (R(q) + E(q)) / 2 + 0.3, W(q) + 2.6, [E(q), W(q)]);
@@ -350,9 +350,9 @@ const trainNakano = (() => {
       for (const [q, x] of [[-822, 2.2], [-806, 2.4], [-790, 6.9], [-800, -5.4], [-816, -9.4], [-792, 12.4]]) if (on(q, q + 1.6)) box('concrete', q, q + 1.6, x - 0.65, x + 0.65, GROUND - 0.6, YH(q) - 1.5, '#b7b3a8', { u: 4, v: 6, skip: 'tuB' });
       each(-900, -530, 46, (q) => { for (const f of [xl, xr]) box('flat', q, q + 0.3, f(q) - 0.15, f(q) + 0.15, YH(q), YH(q) + 7.4, '#a3b0b6', { skip: 'uB' }); for (const y of [6.7, 7.3]) box('flat', q, q + 0.12, xl(q), xr(q), YH(q) + y, YH(q) + y + 0.12, '#a3b0b6', { skip: 'uB', step: 1 }); });
       // 手前の左の、水色の板を張った窓のない建物
-      box('flat', -896, -848, -22, -5.4, -2, 17, '#c6ced0', { step: 48, skip: 'u', topColor: '#b9bfbf' });
+      box('flat', -896, -848, -18, -5.4, -2, 17, '#c6ced0', { step: 48, skip: 'u', topColor: '#b9bfbf' });
       for (let y = 0; y < 17; y += 2.1) for (let q = -896, i = 0; q < -848; q += 6, i++) if (Math.round(y / 2.1) % 3 === 0 || rand(i + y * 3) < 0.16) box('flat', q, q + 6, -5.4, -5.34, y, y + 2.1, '#9fbccb', { skip: 'uB' });
-      for (let y = 0; y < 17; y += 2.1) { box('fine', -896, -848, -5.42, -5.36, y, y + 0.1, '#eef3f4', { skip: 'uB', step: 48 }); box('flat', -896.1, -896, -22, -5.4, y, y + 0.12, '#eef3f4', { skip: 'uB' }); }
+      for (let y = 0; y < 17; y += 2.1) { box('fine', -896, -848, -5.42, -5.36, y, y + 0.1, '#eef3f4', { skip: 'uB', step: 48 }); box('flat', -896.1, -896, -18, -5.4, y, y + 0.12, '#eef3f4', { skip: 'uB' }); }
       // くぐった先の左の、コンクリートの低い壁と柵
       rib('concrete', -790, -650, [-3.2, GROUND], [-3.2, 1.3], rgb('#c4c0b4'), { ul: 8 });
       fence(-790, -650, () => -3.2, () => 1.3, 1.2, '#e3e6e2');

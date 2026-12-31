@@ -7,7 +7,7 @@ import { floydRose, wrapBar } from './guitar_floyd.js';
 import { roundPlate, circle, smoothNormals, smoothExtrude } from './guitar_geometry.js';
 import { diamondBand } from './guitar_knob.js';
 import { DARK, METALS } from './guitar_paint.js';
-import { FLOYD_SHAPES, MM, PACIFICA } from './guitar_rules.js';
+import { FLOYD_SHAPES, MM, PACIFICA, TREMOLO, tremoloOf } from './guitar_rules.js';
 import { rickBassBridge } from './guitar_rick_bass.js';
 import { bridgeTools, BRASS, headStud, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
@@ -48,6 +48,14 @@ export function strandTail(b, x, path, front, wide, thick = 0.002, round, skin) 
     const len = Math.hypot(y1 - y0, z1 - z0);
     b.add((round ? new THREE.CylinderGeometry(wide / 2, wide / 2, len + wide * 0.5, 6, 1, true) : box(wide, len + 0.0012, thick)).rotateX(Math.atan2(z0 - z1, y0 - y1)).translate(x, (y0 + y1) / 2, front + (z0 + z1) / 2), skin.hex, { finish: skin.finish });
   }
+}
+/** トレモロの台を胴に留め、支点になるネジ。台が傾いても動かない。頭は、傾いた台に埋もれない高さ。z = 台の上の面 */
+function pivotScrew(b, x, y, z, r, hex, turn) {
+  b.still(() => heldScrew(b, () => {
+    const color = fastener(b, hex), head = [[r, -0.009], [r, 0.0008], [r * 0.86, 0.00135]]; // 上の面は slotScrew の円
+    b.add(new THREE.LatheGeometry(head.map(([w, h]) => new THREE.Vector2(w, h)), 18).rotateX(PI / 2).translate(x, y, z), color, { finish: 'metal' });
+    slotScrew(b, x, y, z + 0.0014, r * 0.86, color, turn, 18);
+  }));
 }
 /** 角に丸みを付けた下の板と、丸く曲げ起こした後ろの立ち上がり */
 function vintagePlate(t, { w, top, low, wall, f }) {
@@ -97,7 +105,7 @@ function channelBridge(b, t, { y, f, low, thick, high }) {
     t.add(smoothExtrude(side, { depth: wall - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelOffset: -soft, bevelSegments: 1, curveSegments: 12 }).rotateX(PI / 2).translate(0, out - soft, f + low + thick * 0.5));
   }
   for (const d of [-1, 1]) {
-    t.stud(0.0058, d * post, y, f, f + low - 0.0004, t.dim(0.06), 24); // 胴に埋めた受けの筒
+    b.still(() => t.stud(0.0058, d * post, y, f, f + low - 0.0004, t.dim(0.06), 24)); // 胴に埋めた受けの筒
     t.stud(0.0034, d * post, y, f, f + low + thick + 0.0003, t.dim(0.12), 20); // 高さを合わせる柱
     b.add(new THREE.CircleGeometry(0.0019, 6).translate(d * post, y, f + low + thick + 0.0004), DARK);
   }
@@ -387,12 +395,13 @@ export function detailedBridge(b, kind, c, p, at) {
   }
   if (kind === 'fiber') return fiberBridge(b, t, xs, c, { y, f, metal, top: TOP, screws: at.screws });
   if (kind === 'rickBass') return rickBassBridge(b, c, p, { f, metal, xs, top: TOP, detail: 3 });
-  if (kind === 'floyd') return floydRose(t, xs, { y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
+  if (kind === 'floyd') return floydRose(t, xs, { still: b.still, y, f, step, stagger: STAGGER, top: TOP, lefty: p.lefty });
   if (kind === 'trem' || kind === 'hard') { // 6つの駒。頂点の先の長い穴へ弦が落ちる
     const block = p.gtShape === 13;
     const w = s ? s.w : span + 0.022;
     const long = kind === 'hard' && c?.bridgeLip; // テレキャスターの6連サドルは、ピックアップまで1枚の板
-    const top = long ? s.y + s.h / 2 : y + 0.022;
+    const { front, pivot } = tremoloOf('trem', p);
+    const top = long ? s.y + s.h / 2 : y + front * MM;
     const low = Math.min(s ? s.y - s.h / 2 : y, y - 0.0255);
     t.plate(w, top - low, 0.003, 0, (top + low) / 2, f, f + 0.009);
     t.block(w - 0.004, 0.0028, 0, low + 0.0014, f + 0.009, f + 0.0185);
@@ -415,14 +424,16 @@ export function detailedBridge(b, kind, c, p, at) {
       t.screw(x, back - 0.0005, low - 0.0008, f + 0.0135);
     }
     if (block) for (const d of [-1, 1]) { // 両端の2本の柱で支える
-      t.stud(0.0046, d * (w / 2 - 0.006), top - 0.0055, f + 0.009, f + 0.0125);
-      t.dot(0.0018, d * (w / 2 - 0.006), top - 0.0055, f + 0.0127, DARK);
-    } else if (at.screws && !long) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) heldScrew(b, () => slotScrew(b, x * span / 2, top - 0.0045, f + 0.0093, 0.0024, fastener(b, t.dim(0.18)), x * 3));
+      b.still(() => {
+        t.stud(0.0046, d * (w / 2 - 0.006), y + pivot * MM, f, f + 0.0125);
+        t.dot(0.0018, d * (w / 2 - 0.006), y + pivot * MM, f + 0.0127, DARK);
+      });
+    } else if (at.screws && !long) for (const x of [-1.08, -0.65, -0.22, 0.22, 0.65, 1.08]) pivotScrew(b, x * span / 2, y + pivot * MM, f + 0.009, 0.0026, t.dim(0.18), x * 3);
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.0035, 0.0205], [y + STAGGER[i] - 0.0095, 0.0098]]);
   }
   if (kind === 'prs') { // 鍵穴の形の穴に弦が入る、背の高い駒。横と後ろは立ち上がりで囲む
     const w = span + 0.021;
-    const top = y + 0.0155;
+    const top = y + TREMOLO.prs.front * MM;
     const low = y - 0.0255;
     t.plate(w, top - low, 0.0015, 0, (top + low) / 2, f, f + 0.0085);
     t.plate(0.018, 0.016, 0.003, w / 2 + 0.004, low + 0.011, f, f + 0.0085); // アームの受け
@@ -440,7 +451,7 @@ export function detailedBridge(b, kind, c, p, at) {
       b.add(circle(wide * 0.27, x, yi - 0.0085, f + 0.0207, 14), DARK);
       for (const d of [-0.34, 0.34]) t.dot(0.0012, x + d * wide, yi - 0.0012, f + 0.0233, DARK);
       t.screw(x, yi - 0.0135, low - 0.0008, f + 0.0135);
-      slotScrew(b, x, top - 0.0042, f + 0.0088, 0.0031, t.dim(0.16), x * 90);
+      pivotScrew(b, x, y + TREMOLO.prs.pivot * MM, f + 0.0085, 0.0031, t.dim(0.16), x * 90);
     }
     return xs.map((_, i) => [[y + STAGGER[i], TOP], [y + STAGGER[i] - 0.003, 0.0228], [y + STAGGER[i] - 0.0095, 0.0195]]);
   }

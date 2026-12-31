@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, poleHalf, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -67,6 +67,7 @@ function screwsOf(p, bass, detail) {
 const BURST_GAP = 0.025; // 平らな面のぼかしの、頂点の間をまっすぐつないだ色とのずれの上限。暗い色の差も拾うよう、平方根で比べる
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
 const SHEER_ORANGE = 14; // 木が透ける橙（gtColor）。貼り合わせたネックの濃い木が見える
+const BUTT_GAP = 1.6 * MM; // ピックガードの縁と金属の板が、これより近ければ突き合わせとみなす
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** 空洞の奥の紙に書く型番 */
@@ -491,7 +492,11 @@ function stringed(p, bass, detail = 1) {
     // 大きなピックガードのべっ甲は、面の数を抑えるため材質で描く
     const pattern = plain ? null : { [TORTOISE]: tortoise, [TORTOISE_PLAIN]: tortoise, ...(skins ? {} : { [PEARL]: pearl, [AURORA]: aurora, 16: marble(16), 17: marble(17), ...(bursts ? { [CLEAR_GUARD]: (x, y) => burstAt(x, y).lerp(new THREE.Color('#ffffff'), 0.3) } : {}) }) }[guardIdx]; // 質感を分けたときは材質が描く
     if (beveled && floating) b.add(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front - 0.0015), plies[0][1] || guardPaint, { finish: 'guard' }); // 胴から浮く板だけ、裏が見える
-    const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015);
+    // 隣に付く金属の板（ジャガー・ムスタング・ジャズベース）。写真では、突き合わせる縁に白や黒の層が見えない
+    const { controlPath, plates = [], vibrato } = { ...body.curves, ...(guard === 1 && body.curves?.smallGuard) };
+    const beside = p.real ? [...[controlPath, ...plates].map((d) => [d, BUTT_GAP]), [vibrato, 4 * MM]].filter(([d]) => d).map(([d, gap]) => [curveShape(d, body.curves.scale).getPoints(12).map((v) => [v.x, v.y]), gap]) : []; // ムスタングの揺れる板は角が丸く、縁から少し離れる
+    const butt = beside.length ? (x, y) => beside.some(([area, gap]) => toEdge(area, x, y) < gap) : null;
+    const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015, butt);
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
       topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(split(detail > 1 ? 10 : 5)).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
@@ -503,7 +508,7 @@ function stringed(p, bass, detail = 1) {
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = !pattern && plainGuard(guardIdx) && guardPaint.toLowerCase() !== '#f4f2ee'
       && (guardPaint.toLowerCase() === color.toLowerCase() || (!bursts && COLORS[index]?.toLowerCase() === guardPaint.toLowerCase()));
-    if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114), body.curves?.guardLine || '#f4f2ee');
+    if (!beveled && ((body.curves?.guardLine && guardIdx === 1) || (sameGuard && !plexi))) b.add(band(rimline(), 0.0028, front + 0.0114, false, butt), body.curves?.guardLine || '#f4f2ee');
     if (body.curves?.guardPly && guardIdx === 1) for (const d of body.curves.guardPly) guardPlies(b, cut(d).getPoints(split(detail > 1 ? 12 : 6)).map((v) => [v.x, v.y]), front + 0.0112, -1);
     if (guardIdx === TORTOISE && !beveled) flatPlies(b, rimline(), front + 0.0118, glued ? GLUED_PLIES : GUARD_PLIES, 0.0001);
     if (guardIdx === CLEAR_GUARD) b.add(band(rimline(), 0.0016, front + 0.0118), '#f7fbfd', { finish: 'plastic' }); // 光る縁
@@ -1144,16 +1149,18 @@ function stringed(p, bass, detail = 1) {
     if (!bass && c?.bridgeLip && !['tele', 'hard'].includes(hw)) {
       const { x, y, w, h } = bridgeSize;
       const under = p.gtArm === 1; // ビグスビーは、駒もこの板に載る。下の角は大きく丸める
-      const [top, low] = [y + h / 2, under ? Math.min(y - h / 2, bridge - 0.016) : bridge + 0.0235]; // 短い板は、替えた駒の手前まで
+      const [top, low] = [y + h / 2, under ? Math.min(y - h / 2, bridge - 0.016) : bridge + (tremoloOf(hw, p)?.front ?? 20.2) * MM + 0.0015]; // 短い板は、替えた駒の手前まで
       const [half, small, big] = [w / 2, 0.003, under ? 0.017 : 0.003];
       const shape = new THREE.Shape().moveTo(x - half, top - small).quadraticCurveTo(x - half, top, x - half + small, top).lineTo(x + half - small, top).quadraticCurveTo(x + half, top, x + half, top - small)
         .lineTo(x + half, low + big).quadraticCurveTo(x + half, low, x + half - big, low).lineTo(x - half + big, low).quadraticCurveTo(x - half, low, x - half, low + big);
       bridgeTools(b, tailMetal).add(new THREE.ExtrudeGeometry(shape, { depth: 0.009, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, front));
     }
     const bridgeFrom = b.size();
-    const tilts = !bass && ['trem', 'prs', 'floyd'].includes(hw) && FaceParts.hasArm(p); // 台ごと傾くトレモロ
-    if (tilts) b.hinge = { kind: hw === 'floyd' ? 'floyd' : 'trem', y: bridge + (hw === 'floyd' ? 7.9 : 9.6) * MM, z: front + (hw === 'floyd' ? 10.7 : 6) * MM }; // 2本の柱に掛かる所。フロイドは図面、ほかはストラトの実測（instrument_arm.js）
-    paths = tilts ? b.moving('rock', () => detailedBridge(b, hw, c, p, at)) : detailedBridge(b, hw, c, p, at);
+    const tremolo = tremoloOf(hw, p), tilts = !bass && ['trem', 'prs', 'floyd'].includes(hw) && FaceParts.hasArm(p); // 台ごと傾くトレモロ
+    if (tilts) b.hinge = { kind: hw, y: bridge + tremolo.pivot * MM, z: front + (hw === 'floyd' ? 10.7 * MM : 0.0085) }; // 台を留めるネジか柱の列の、台の上の面。フロイドは図面の、柱に掛かる刃の高さ（instrument_arm.js）
+    const sways = !bass && hw === 'offset' && c?.tailplate && FaceParts.hasArm(p); // 弦と一緒に前後へ揺れるブリッジ
+    if (sways) b.sway = { y: bridge - 0.001, z: front - SWAY_DEEP * MM };
+    paths = tilts || sways ? b.moving(tilts ? 'rock' : 'sway', () => detailedBridge(b, hw, c, p, at)) : detailedBridge(b, hw, c, p, at);
     if (hw === 'wrap' && c?.wrapPlain) { // 棒を斜めに置く。弦を掛ける所も一緒にずらす
       const slope = Math.tan(c.wrapPlain * PI / 180);
       b.shift(bridgeFrom, () => 0, undefined, (y, z, x) => -x * slope);
@@ -1266,12 +1273,12 @@ function stringed(p, bass, detail = 1) {
     } else { // 駒の高い弦の側の受けに差す。胴からほぼ直角に立ち上がり、折れてネックの側へ伸びる
       const floyd = hw === 'floyd'; // 受けは台の上にある
       const [x0, y0] = floyd ? floydSocket(bridge, spacing * (count - 1)) : [(bridgeSize?.w ?? spacing * (count - 1) + 0.022) / 2 + 0.005, bridge - 0.015];
-      if (!floyd) {
+      if (!floyd) b.moving('rock', () => { // 台の一部なので、一緒に傾く
         b.add(box(0.012, 0.012, 0.009, V(x0 - 0.005, y0, front + 0.0045)), tailMetal);
         b.add(cylinder(0.0052, 0.0052, 0.012, V(), 14).rotateX(PI / 2).translate(x0, y0, front + 0.008), darker(tailMetal, 0.18));
-      }
+      });
       const line = ARM_PATH.map(([x, y, z]) => V(x0 + x * MM, y0 + y * MM, front + z * MM));
-      b.hinge = { kind: 'trem', y: bridge + 9.6 * MM, z: front + 6 * MM, ...b.hinge, pin: [x0, y0] };
+      b.hinge = { kind: 'trem', y: bridge + TREMOLO.trem.pivot * MM, z: front + 0.0085, ...b.hinge, pin: [x0, y0] };
       b.moving('arm', () => drawBentArm(b, line, tailMetal, p.gtShape <= 1 || p.gtShape === PACIFICA ? '#f2f0ea' : null, detail)); // ストラトとテレは白い持ち手
     }
   }
@@ -1322,6 +1329,24 @@ function stringed(p, bass, detail = 1) {
     const [heldFrom, heldTo] = held || [b.size(), b.size()];
     b.shift(hardwareFrom, (y, z, x) => z - lifted(z, x), heldFrom);
     b.shift(heldTo, (y, z, x) => z - lifted(z, x));
+    if (TREMOLO[b.hinge?.kind]) { // 支点も、台と一緒に上げ下げする
+      b.hinge.z = lifted(b.hinge.z, 0);
+      const { rear = 0, float = 0 } = tremoloOf(hw, p), { y: axis, pin } = b.hinge, slope = rear / 33; // 台の後ろの縁は、支点から約33mm
+      const up = (y) => float * MM + slope * (axis - y);
+      /** 台を浮かせる高さ。駒は低くして、弦の高さを変えない */
+      const rise = (y, z, x) => {
+        const [plate, crest] = [0.009, 0.024].map((h) => lifted(front + h, x)), saddle = Math.max(0, Math.min(1, (z - plate) / (crest - plate)));
+        return up(y) - saddle * up(Math.max(bridge - 3.5 * MM, Math.min(bridge, y)));
+      };
+      for (const v of b.moves) { // 胴に近い頂点は、胴の丸みに沿って下がるので、高い所で測る
+        const { at, x, y, z } = v.peak, high = lifted(z, x), arm = v.role === 'arm';
+        Object.assign(v, { at, z: high + (arm ? up(pin[1]) : rise(y, high, x)) });
+        b.shift(v.from, (y2, z2, x2) => -(arm ? up(pin[1]) : rise(y2, z2, x2)), v.to); // アームは、受けと一緒に上がるだけ
+        if (!arm && slope) b.lean(v.from, v.to, Math.atan(slope));
+      }
+      if (float) for (const [from, to] of b.stays) b.shift(from, () => -float * MM, to);
+      b.hinge.z += float * MM;
+    }
     // ピックアップは、弦に当たらない高さまで低くする
     const lineAt = (y, x) => lerp(saddleLow + tilt(x), nutLow, Math.max(0, y - bridge) / (top - bridge));
     const reachX = (bass ? 0.04 : 0.032);
@@ -1907,7 +1932,7 @@ function stringed(p, bass, detail = 1) {
     const post = 37 * MM;
     const tail = body.tail?.w && !p.gtArm ? body.tail.y : null; // 柱で留める弦留め
     const seat = bass || p.gtShape === FaceParts.ACOUSTIC ? null
-      : ['trem', 'prs', 'floyd'].includes(hw) ? { kind: 'trem', top: hw === 'floyd' ? bridge + 0.012 : bridge + 0.022 }
+      : ['trem', 'prs', 'floyd'].includes(hw) ? { kind: 'trem', top: bridge + tremoloOf(hw, p).front * MM, pivot: bridge + tremoloOf(hw, p).pivot * MM, block: hw === 'floyd' ? 29 : 19 }
         : hw === 'tele' || hw === 'hard' ? { kind: 'tele' }
           : hw === 'mustang' ? { kind: 'slots', posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
           : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
@@ -2027,15 +2052,22 @@ function stringed(p, bass, detail = 1) {
   return m;
 }
 /**
- * アームの動く所（instrument_arm.js）。{ kind, y・z = 傾く軸, pin = アームの軸が通る点 [x, y, z]（z は省ける）, tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
+ * アームの動く所（instrument_arm.js）。sway = 弦と一緒に揺れるブリッジの支点と割合。{ kind, y・z = 傾く軸, pin = アームの軸が通る点 [x, y, z]（z は省ける）, tilt = その軸のエンド側への傾き, spans = 動く頂点, strings = 弦ごとの頂点と、ナットから巻く所までの長さ peg }
  * lines = lines3d、posts = 糸巻きの軸（ナットで弦を締める形は null）
  */
 function armOf(position, b, lines, posts, oneSide) {
-  const { hinge, moves } = b, raised = position.getZ(moves[0].from) - moves[0].z; // 胴の丸みに合わせて持ち上げた分
+  const { hinge, moves } = b, first = moves.find((v) => v.role !== 'sway'), raised = position.getZ(first.at) - first.z; // 胴の丸みに合わせて持ち上げた分
   const near = (a, c) => a[1] - c[1], inLine = posts && (oneSide || [...posts].sort(near).every(([x], i, list) => !i || x > list[i - 1][0])); // 片側に並ぶヘッド
   const order = posts && (inLine ? [...posts].sort(near) : [...posts.filter(([x]) => x < 0).sort(near), ...posts.filter(([x]) => x >= 0).sort(near).reverse()]); // 低い弦から
   const [px, py, pz = hinge.z] = hinge.pin;
-  return { ...hinge, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: moves.map(({ role, from, to }) => ({ role, from, to })), strings: lines.map(({ from, to, nut }, i) => ({ from, to, peg: order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0 })) };
+  const tails = hinge.anchor ? lines.map(({ from, to, low, nut }) => ({ role: 'rope', from, to, low: [low[0], ...hinge.anchor], mid: low, nut })) : []; // 弦留めだけが動く形の弦。mid = ブリッジの上
+  const pegs = lines.map(({ nut }, i) => (order?.[i] ? Math.hypot(order[i][0] - nut[0], order[i][1] - nut[1]) : 0));
+  // 弦はサドルの上を滑らないので、弦留めからブリッジまでの長さと、残りの長さで動きを分け合う。turn = 弦留めが 1rad 傾いたときの、ブリッジの傾き
+  const sway = b.sway && hinge.anchor && (() => {
+    const { low, nut } = lines[0], long = nut[1] - low[1] + pegs.reduce((sum, v) => sum + v, 0) / pegs.length;
+    return { ...b.sway, turn: (hinge.anchor[1] - hinge.z) * long / (long + low[1] - hinge.anchor[0]) / (low[2] - b.sway.z) };
+  })();
+  return { ...hinge, sway, pin: [px, py, pz + raised], tilt: hinge.tilt || 0, z: hinge.z + raised, spans: [...moves.map(({ role, from, to, low, nut }) => ({ role, from, to, low, nut })), ...tails], strings: lines.map(({ from, to }, i) => ({ from, to, peg: pegs[i] })) };
 }
 /** 選んだ形とピックガードに、描けるネジがあるか */
 export const hasScrews = (p, bass = false) => screwsOf(p, bass).length > 0 || (!bass && (

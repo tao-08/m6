@@ -208,21 +208,31 @@ export function flatPlies(b, poly, z, plies, step) {
  * 斜めに削った縁。poly の外側の高さ low から、内側の高さ top まで。削り残った上の面の輪郭を返す。
  * base = 外側の壁の下の高さ。板の裏は胴に付いて見えないので描かない。
  * 内へ寄せた点が反対側の縁を追い越す所（とがった角の先）は、手前の点に寄せてつぶす。face = 一番上の層の { hex 色, finish 質感, vertex(x, y) 場所ごとの色 }
+ * butt(x, y) = 金属の板と突き合わせる所か。そこはまっすぐ切ってあり、下の層は見えない
  */
-export function bevelPlies(b, poly, low, top, plies, face, base = low) {
+export function bevelPlies(b, poly, low, top, plies, face, base = low, butt = null) {
   const pts = poly.filter(([x, y], i) => { const [px, py] = poly.at(i - 1); return Math.hypot(x - px, y - py) > 1e-4; });
   const n = pts.length;
   const turn = Math.sign(THREE.ShapeUtils.area(pts.map(([x, y]) => new THREE.Vector2(x, y)))) || 1;
   const sides = pts.map(([x, y], i) => { const [cx, cy] = pts[(i + 1) % n]; const l = Math.hypot(cx - x, cy - y); return [-(cy - y) / l * turn, (cx - x) / l * turn]; }); // 辺の内向き
+  const square = pts.map(([x, y], i) => { const [cx, cy] = pts[(i + 1) % n]; return Boolean(butt) && [0, 0.5, 1].every((t) => butt(x + (cx - x) * t, y + (cy - y) * t)); });
   const total = plies.reduce((sum, [w]) => sum + w, 0);
   const tilt = Math.hypot(total, top - low);
   const ring = (d) => {
     const moved = pts.map(([x, y], i) => {
       const [a, c] = [sides.at(i - 1), sides[i]];
+      const [sa, sc] = [square.at(i - 1), square[i]];
+      if (sa && sc) return [x, y];
+      if (sa || sc) { // まっすぐな辺に沿って、斜めの辺の分だけ寄せる
+        const [out, along] = sa ? [c, [a[1], -a[0]]] : [a, [c[1], -c[0]]];
+        const across = out[0] * along[0] + out[1] * along[1];
+        const k = Math.abs(across) > 0.3 ? d / across : 0;
+        return [x + along[0] * k, y + along[1] * k];
+      }
       const k = d / Math.max(0.3, 1 + a[0] * c[0] + a[1] * c[1]); // 角でも辺からの距離をそろえる
       return [x + (a[0] + c[0]) * k, y + (a[1] + c[1]) * k];
     });
-    const good = moved.map(([x, y]) => d === 0 || (inside(pts, x, y) && toEdge(pts, x, y) > d * 0.97));
+    const good = moved.map(([x, y], i) => d === 0 || square.at(i - 1) || square[i] || (inside(pts, x, y) && toEdge(pts, x, y) > d * 0.97));
     let last = moved[good.lastIndexOf(true)] || moved[0];
     return moved.map((q, i) => (good[i] ? (last = q) : last));
   };
@@ -237,6 +247,7 @@ export function bevelPlies(b, poly, low, top, plies, face, base = low) {
     };
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
+      if (square[i]) continue;
       const [ni, nj] = [blend(sides, i, (i + n - 1) % n), blend(sides, i, j)].map(([x, y]) => [-x * (top - low) / tilt, -y * (top - low) / tilt, total / tilt]);
       quad([...outer[i], z0], [...outer[j], z0], [...inner[i], z1], [...inner[j], z1], ni, nj);
       const side = [-sides[i][0], -sides[i][1], 0];
@@ -248,6 +259,18 @@ export function bevelPlies(b, poly, low, top, plies, face, base = low) {
     if (hex) b.add(g, hex, { finish: 'guard' });
     else b.add(g, face.hex, { finish: face.finish, ...(face.vertex && { vertex: (i) => face.vertex(position[i * 3], position[i * 3 + 1]) }) });
     [from, outer] = [from + w, inner];
+  }
+  const wall = [];
+  square.forEach((on, i) => {
+    if (!on) return;
+    const [p, q] = turn > 0 ? [outer[i], outer[(i + 1) % n]] : [outer[(i + 1) % n], outer[i]];
+    wall.push(...p, base, ...q, base, ...q, top, ...p, base, ...q, top, ...p, top);
+  });
+  if (wall.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(wall, 3));
+    g.computeVertexNormals();
+    b.add(g, face.hex, { finish: face.finish, ...(face.vertex && { vertex: (i) => face.vertex(wall[i * 3], wall[i * 3 + 1]) }) });
   }
   return outer.filter(([x, y], i) => { const [px, py] = outer.at(i - 1); return Math.hypot(x - px, y - py) > 1e-5; });
 }

@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, lerp, darker, box, V, rod, outline } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, guardFinish } from './guitar_paint.js';
-import { MM } from './guitar_rules.js';
+import { MM, TREMOLO } from './guitar_rules.js';
 import { domeScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
@@ -63,13 +63,13 @@ function fitOf(body, y0) {
 export function springBay(body, detail) {
   if (!body.curves?.bridge) return null;
   const u = body.curves.scale / 1000;
-  const { y0, x0, sx, sy } = fitOf(body, -body.curves.bridge[1] * u - 13 * MM); // ブロックの弦の穴の列。板のネックの側の縁から 13mm
+  const { y0, x0, sx, sy } = fitOf(body, body.bridge + (TREMOLO.trem.front - 13) * MM); // ブロックの弦の穴の列。板のネックの側の縁から 13mm
   const fit = (x, y) => [x0 + x * sx, y0 + (y - y0) * sy];
   const [b, p] = [BAY, POCKET];
   const ring = rounded([[p.left, p.bottom, 7], [p.right, p.bottom, 7], [p.right, p.top, 6], [b.right, p.top, 1.2], [b.right, b.top, 7], [b.left, b.top, 7], [b.left, p.top, 1.2], [p.left, p.top, 2.5]], detail > 2 ? 6 : 3);
   const out = outward(ring);
   const at = ([x, y]) => fit(x * MM, y0 + y * MM);
-  const frame = [[-36.5, -20.5], [44, -20.5], [44, 106.5], [-36.5, 106.5]].map(at);
+  const frame = [[-36.5, -20.5], [44, -20.5], [44, 109], [-36.5, 109]].map(at);
   return { y0, x0, sx, sy, fit, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
 }
 
@@ -150,7 +150,11 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   const seat = rounded([[BLOCK.left, BLOCK.bottom, 5], [BLOCK.right, BLOCK.bottom, 5], [BLOCK.right, BLOCK.top, 5], [BLOCK.left, BLOCK.top, 5]], fine ? 5 : 3);
   const facing = outward(seat);
   const steel = new THREE.Color('#9fa1a0');
+  // トレモロの台に付いたブロックは台と一緒に傾き、スプリングは、ツメの側が止まったまま端が引かれる
+  const tilts = Boolean(TREMOLO[target.hinge?.kind]);
+  const moving = (role, draw, more) => (tilts ? target.moving(role, draw, more) : draw());
   const tall = bare ? Math.min(BLOCK.high, (front - back) / MM - BLOCK.face) : 24;
+  moving('rock', () => {
   if (!shut) sheet((bare ? [[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.9], [0, tall, 0, 0.8]] : [[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.5], [0, 10, 0, 0.15], [0, tall, 0, 0.05]]).map(([grow, more, tilt, dim]) => seat.map(([x, y], i) => ({
     at: at(x + facing[i][0] * grow, y + facing[i][1] * grow, BLOCK.face + more), n: [facing[i][0] * Math.cos(tilt), facing[i][1] * Math.cos(tilt), -Math.sin(tilt)], c: shade(steel, dim),
   }))), 'metal', true, true);
@@ -166,6 +170,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
     const ball = [[1.2, -1.6], [1.8, -1.1], [1.1, 0], [1.8, 1.1], [1.2, 1.6]].map(([w, h]) => new THREE.Vector2(w * MM, h * MM)); // 弦の玉。糸巻きの形
     b.add(new THREE.LatheGeometry(ball, fine ? 8 : 5).rotateZ(PI / 2).translate(x * MM, bay.y0, back + (BLOCK.face + 2.4) * MM), '#c79a4a', { finish: 'metal' });
   }
+  });
 
   if (lid) b.part('lid');
   if (lid) drawLid(b, bay.y0, back, lid, metal, detail);
@@ -197,7 +202,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   const { axis, r, wire, turns } = COIL;
   const round = fine ? 7 : 5; // 見える側（手前の 250 度）の分け方
   const pitch = (COIL.to - COIL.from) / turns;
-  for (const x of LANES) {
+  for (const x of LANES) moving('line', () => {
     for (let k = 0; k < turns; k++) {
       sheet([-1.25, 0, 1.25].map((phi) => Array.from({ length: round + 1 }, (_, i) => {
         const a = (i / round - 0.5) * (250 / 180) * PI; // 0 = 手前
@@ -212,7 +217,7 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
     b.add(ring.translate(x * MM, bay.y0 + 65.2 * MM, back + axis * MM), NICKEL, { finish: 'metal' }); // 舌に掛かる輪
     pipe([[x + 2.9, 7.4, axis - 2.4], [x + 2.1, 4.6, 4.3], [x + 0.7, 2.5, 3.9], [x, 1.9, 4.6], [x, 1.8, 7]], wire, fine ? 7 : 5, NICKEL, 'metal'); // ブロックの穴へ折れて入る先
     b.add(circle(1.15 * MM, 0, 0, 0, 10).rotateX(PI).translate(x * MM, bay.y0 + 1.8 * MM, back + (BLOCK.face - 0.05) * MM), '#0a0808');
-  }
+  }, { low: [x * MM * sx + x0, bay.fit(0, bay.y0 + COIL.from * MM)[1], back + axis * MM], nut: [0, bay.fit(0, bay.y0 + 65.2 * MM)[1], 0] });
 
   // ツメを引く長い木ネジ。頭はスプリングの側を向く
   const depth = 6.4;

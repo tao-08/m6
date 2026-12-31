@@ -54,7 +54,7 @@ render_header('大富豪', 'tools');
 <link rel="stylesheet" href="<?= asset_url('assets/game_end.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/daifugo.css') ?>">
 <?php if ($roomId): ?><link rel="stylesheet" href="<?= asset_url('assets/versus_chat.css') ?>"><?php endif; ?>
-<h1 class="<?= $roomId ? 'dfg-sr' : 'display display--sm' ?>">大富豪<?php if (!$roomId): ?> <span class="tag label-inline">ベータ版</span><?php endif; ?></h1>
+<h1 class="<?= $roomId ? 'dfg-sr' : 'display display--sm' ?>">大富豪<?php if (!$roomId): ?><?php endif; ?></h1>
 
 <div class="dfg-offline" id="dfg-offline" role="status" hidden><?= icon('cloud_off') ?> 通信できません</div>
 <div id="dfg" class="dfg-app" data-room="<?= $roomId ?>" data-rules="<?= h(json_encode($rules, JSON_UNESCAPED_UNICODE)) ?>">

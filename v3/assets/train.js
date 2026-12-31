@@ -234,15 +234,16 @@ const TrainSim = (() => {
   const REACH = 150;    // 喚呼と警笛ができる手前の距離
   const GAUGE_M = 100;  // 停止位置の目盛りを出し始める距離
   const GAUGE_CM = 1;   // これより近いと、cm の目盛りに切り替える
+  const GAUGE_SPAN = 30; // cm より手前の目盛りで、◀ から上に映る長さ(m)
 
   /**
    * 停止位置の目盛りの縮尺。自分の ◀ は固定で、目盛りが上から流れてくる。
    * span = ◀ から上の長さ(px)。left = 停止位置まで(m、負は超過)。
-   * 縮尺は固定で、◀ から上が 10m。停止位置の前後 1m だけは 100cm に替える
+   * 縮尺は固定で、◀ から上が 30m。停止位置の前後 1m だけは 100cm に替える
    */
   function gaugeScale(left, span) {
     const cm = Math.abs(left) < GAUGE_CM + 0.005;
-    return cm ? { cm, px: span, minor: 0.1, major: 0.2 } : { cm, px: span / 10, minor: 1, major: 5 };
+    return cm ? { cm, px: span, minor: 0.1, major: 0.2 } : { cm, px: span / GAUGE_SPAN, minor: 1, major: 5 };
   }
   const create = (door = 0, line = LINE) => ({ line, t: 0, pos: line.start, v: 0, notch: -4, brake: 0.6, eb: false, over: 0, shock: false, done: null,
     door, kept: 0, early: false, bonus: 0, life: 100, ats: false, jolt: 0, used: new Set(), events: [] });
