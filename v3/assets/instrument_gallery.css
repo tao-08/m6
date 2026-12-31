@@ -53,11 +53,11 @@
 .room__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: none; }
 .room__stage.is-knob, .room__stage.is-string { cursor: pointer; }
 .room__stage.is-arm { cursor: grab; }
-.room:is([data-see="amp"], [data-see="jacks"], [data-see="pedal"]) .room__stage > canvas { visibility: hidden; pointer-events: none; }
+.room:is([data-see="amp"], [data-see="jacks"], [data-see="pedal"], [data-see="view"]) .room__stage > canvas { visibility: hidden; pointer-events: none; }
 .room__front, .room__front .isim-front { position: absolute; inset: 0; aspect-ratio: auto; max-height: none; border-radius: 0; background: none; }
 .room__front[hidden] { display: none; }
 .room__front .isim-front canvas { touch-action: none; }
-.room:not([data-see="amp"]) .room__front { pointer-events: none; }
+.room:not([data-see="amp"], [data-see="view"]) .room__front { pointer-events: none; }
 .room:is([data-see="guitar"], [data-see="pedal"]) .room__front { visibility: hidden; }
 .room__pedal { position: absolute; touch-action: none; cursor: pointer; }
 .room__pedal canvas { display: block; width: 100%; height: 100%; }
@@ -84,7 +84,7 @@
 .room__panels { display: contents; }
 .room__dock { position: absolute; z-index: 2; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); transform: translateX(-50%); }
 .room__dock > .isim-variant { width: 100%; }
-.room[data-see="jacks"] .room__dock { display: none; }
+.room:is([data-see="jacks"], [data-see="view"]) .room__dock { display: none; }
 .room__panel { display: none; grid-auto-rows: max-content; position: absolute; z-index: 1; align-content: start; gap: 12px; grid-template-columns: minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); }
 .room[data-see="guitar"] .room__panel[data-panel="guitar"], .room[data-see="amp"] .room__panel[data-panel="amp"], .room[data-see="pedal"] .room__panel[data-panel="pedal"] { display: grid; }
 @media (orientation: portrait) {
@@ -110,7 +110,7 @@
 .room__bar .icon-btn { width: 44px; height: 44px; }
 .room:not([data-see="guitar"], [data-see="amp"], [data-see="pedal"]) .room__bar { left: 50%; top: 8px; clip-path: inset(50%); pointer-events: none; }
 .room[data-see="home"] .room__bar:has(:focus-visible) { clip-path: none; transform: translateX(-50%); }
-.room[data-see="jacks"] .room__bar { display: none; }
+.room:is([data-see="jacks"], [data-see="view"]) .room__bar { display: none; }
 .room__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .room__split { display: none; }
 .room button, .room label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }

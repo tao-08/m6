@@ -22,7 +22,7 @@ export const INNARDS = ['pot', 'coil', 'wire']; // ふたをしたら見えな�
 export function missing(p, pre) {
   const off = (name) => isOff(p[`${pre}Off`], name);
   return {
-    hide: [off('Peg') && 'peg', off('Bridge') && 'bridge', (off('Peg') || off('Bridge') || off('String')) && 'string', off('Pin') && 'pin'].filter(Boolean),
+    hide: [off('Peg') && ['peg', 'gscrew'], off('Bridge') && ['bridge', 'bscrew'], (off('Peg') || off('Bridge') || off('String')) && 'string', off('Pin') && ['pin', 'ascrew']].filter(Boolean).flat(),
     cavity: [off('Peg') && 'head', off('Bridge') && 'bridge', off('Guard') && 'route'].filter(Boolean),
   };
 }
@@ -306,7 +306,7 @@ export function piecesOf(geometry, name, apart = SPLIT.includes(name)) {
   });
   return parts.reverse(); // 上から順に付ける
 }
-const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'switch', 'shaft', 'stem', 'pin', 'lid', 'screw'];
+const SPLIT = ['peg', 'knob', 'tip', 'pickup', 'pot', 'switch', 'shaft', 'stem', 'pin', 'lid', 'screw', 'nscrew', 'gscrew', 'bscrew', 'ascrew'];
 
 /** 途中の姿をやめて、元の1つの形に戻す */
 export function unstage(obj) {

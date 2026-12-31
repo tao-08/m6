@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { BRASS, bridgeTools, domeScrew, slotScrew, fastener } from './guitar_screws.js';
+import { BRASS, bridgeTools, domeScrew, slotScrew, fastener, heldScrew } from './guitar_screws.js';
 
 export const TAIL = { TRAPEZE: 12, THROUGH: 13, SHORT_VIBROLA: 14, V_PLATE: 15, FINE: 16, LES_TREM: 17, SIDEWAYS: 18, FREQUENSATOR: 19, RICK_R: 20 };
 
@@ -69,7 +69,7 @@ function tailKit(b, { bridge, low, front, metal, detail, m, on }) {
       const end = kit.end;
       kit.folded([[from, high], [end - 1, high], [end + 0.9, high - 1], [end + 1.4, high - 3], [end + 1.4, -30]], 1.6, -wide / 2, wide / 2);
       const face = low - 2.2 * m;
-      for (const [x, h] of [[-wide * 0.32, -9], [wide * 0.32, -9], [wide * 0.32, -24], [-wide * 0.32, -24]]) t.add(sphere(V(x * m, face, front + h * m), 2.6 * m, 1 * m, 2.6 * m, fine ? 10 : 6, 6), fastener(b, metal));
+      for (const [x, h] of [[-wide * 0.32, -9], [wide * 0.32, -9], [wide * 0.32, -24], [-wide * 0.32, -24]]) heldScrew(b, () => t.add(sphere(V(x * m, face, front + h * m), 2.6 * m, 1 * m, 2.6 * m, fine ? 10 : 6, 6), fastener(b, metal)));
     },
   };
   return kit;

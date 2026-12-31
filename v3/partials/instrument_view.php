@@ -26,6 +26,7 @@
             <a class="icon-btn room__btn room__edit" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?> aria-label="編集" title="編集"><?= icon('edit') ?></a>
             <button type="button" class="icon-btn room__btn" data-room-xray aria-pressed="false" aria-label="中の配線" title="中の配線" hidden><?= icon('cable') ?></button>
             <button type="button" class="icon-btn room__btn" data-room-jack aria-label="ジャックを替える" title="ジャックを替える" hidden><?= icon('cable') ?></button>
+            <button type="button" class="icon-btn room__btn" data-room-view aria-pressed="false" aria-label="ビュー" title="ビュー" hidden><?= icon('visibility') ?></button>
         </div>
     </div>
     <div data-room-body></div>
