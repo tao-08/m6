@@ -144,7 +144,7 @@ float grain(vec3 p) {
   float dark = gPores(vec2(s, y), vec2(0.0009, 0.010), 0.25 + 0.7 * band);
   return 1.04 - 0.3 * band - 0.1 * gCloud(vec2(s * 150.0, y * 12.0)) - dark * (0.14 + 0.55 * band);
 #elif GRAIN_KIND == 14
-  return alderGrain(vec2(s, y), 70.0, 0.0, 0.13);
+  return alderGrain(vec2(s, y), 70.0, 0.0, 0.16);
 #elif GRAIN_KIND == 15
   return alderGrain(vec2(s, y), 85.0, 9.0, 0.27);
 #elif GRAIN_KIND == 16
