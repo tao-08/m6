@@ -90,13 +90,21 @@ for (const kind of Object.keys(PEDALS)) {
 }
 console.log('  ok   ペダル: つまみ・歪み・踏んでいないとき・無音・強い音');
 
-/* JC-120 につなぐ: 歪みを切ったペダルのボリュームを上げると、歪まずに音が大きくなる。電圧は、実測のコードの山（0.5V）と演奏画面の倍率 */
+/* JC-120 につなぐ: 歪みを切ったペダルのボリュームを上げると、歪まずに音が大きくなる。電圧は、実測のコードの山（0.5V）と演奏画面の倍率。アンプの音量は 1 */
 {
   const { AMPS, knobsAt, createProcessor: createAmp } = await import('../assets/instrument_amp.js');
   assert.match(String(file('instrument_play.js')), /VOLTS = \{ gt: 0\.75,/, 'ギターの電圧は実測（sound-au.com）に合わせた値');
-  const through = (level, volts) => { const y = level === null ? play('bd2', {}, volts, 220, { on: false }) : play('bd2', { drive: 0, level }, volts), z = new Float32Array(y.length); createAmp('jc', knobsAt('jc'), RATE).process(y, z); return z; };
+  const through = (level, volts) => { const y = level === null ? play('bd2', {}, volts, 220, { on: false }) : play('bd2', { drive: 0, level }, volts), z = new Float32Array(y.length); createAmp('jc', { ...knobsAt('jc'), master: 0.1 }, RATE).process(y, z); return z; };
   assert.ok(AMPS.jc && bent(through(null, 0.5), 220) < 0.02, `JC: ペダルなしのコードで歪む ${bent(through(null, 0.5), 220)}`);
   for (const level of [0.5, 0.7]) assert.ok(bent(through(level, 0.2), 220) < 0.03, `JC: ボリューム ${level * 10} の単音で歪む ${bent(through(level, 0.2), 220)}`);
   assert.ok(level(through(0.7, 0.2), 220) > 1.8 * level(through(0.5, 0.2), 220), 'JC: ボリュームを上げても音が大きくならない');
+  /* 図の印字: 1kHz、音量と EQ は最大で、HIGH の 69.3mVpp がスピーカーで 61.8Vpp（892倍）。CH1 も CH2 も同じ */
+  const { createAmp: build } = await import('../assets/instrument_amp.js');
+  for (const jack of ['ch1high', 'ch2high']) {
+    const amp = build('jc', { ...knobsAt('jc'), jack, master: 1, bass: 1, mid: 1, treble: 1 }, FAST), at = amp.probe(0).length;
+    let most = 0;
+    for (let i = 0; i < FAST * 0.4; i++) { amp.run(0.0005 * Math.sin(2 * Math.PI * 1000 * i / FAST)); if (i > FAST * 0.2) most = Math.max(most, Math.abs(amp.volts())); }
+    assert.ok(at > 0 && Math.abs(most / 0.0005 / 892 - 1) < 0.06, `JC ${jack}: 増幅が図の印字と違う ${most / 0.0005}`);
+  }
   console.log('  ok   ペダル: JC-120 では、ボリュームを上げると歪まずに大きくなる');
 }

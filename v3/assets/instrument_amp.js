@@ -648,7 +648,7 @@ export const AMPS = {
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.535,
   },
-  jc: { name: 'JC-120', bass: false, solid: true, labels: { speed: 'ビブラートスピード', depth: 'ビブラートデプス' }, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
+  jc: { name: 'JC-120', bass: false, solid: true, labels: { speed: 'ビブラートスピード', depth: 'ビブラートデプス' }, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.2, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
     ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master', 'bright'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'sway', 'bright'], ['ch1high']),
     level: 0.138,
@@ -788,14 +788,16 @@ function jcOne(rate, tone, from) {
     run(v) { input.v = v; c.step(); return c.x[16]; },
   };
 }
+/** CH2 のトーン回路の後の大きさ。図の印字（1kHz、音量と EQ は最大）は 69.3mVpp → スピーカーで 61.8Vpp の 892倍。部品の値だけで解くと 1.5倍ほど大きく、差が出るのはトーン回路の所（印字は -20dB、計算は -15dB） */
+const JC_TONE = 0.67;
 /** from = ジャックの所の抵抗 */
 export function jcPreamp(rate, tone, { from = 22.2e3, one = false } = {}) {
   if (one) { const front = jcOne(rate, tone, from); return { front: front.circuit, rest: front.rest, one, knobs: (k) => front.knobs(k), run: (v) => front.run(v) }; }
-  const front = jcFront(rate, tone, from), back = jcBack(rate, front.circuit.x[15]);
+  const front = jcFront(rate, tone, from), calm = front.circuit.x[15], back = jcBack(rate, calm);
   return {
     front: front.circuit, back: back.circuit, rest: back.circuit.x[7],
     knobs(k) { front.knobs(k); back.knobs(k); },
-    run: (v) => back.run(front.run(v)),
+    run: (v) => back.run(calm + (front.run(v) - calm) * JC_TONE),
   };
 }
 
@@ -1337,27 +1339,27 @@ export function createAmp(kind, knobs, rate) {
   if (chips) return { turn, chips, circuits: chips.circuits, load: chips.load, probe: chips.probe, run(v) { glide(); return chips.run(v * scale); } };
 
   if (model.solid) {
-    const side = () => { const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }), tight = highPass(rate, 31), sound = cabinet(rate, cab, back); return { load, tight, sound, current: 0 }; }; // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
+    const side = () => { const load = outputLoad(rate, { raa: 4 * cab.ohm, leak: 1e-6, ...speaker }), tight = highPass(rate, 31), sound = cabinet(rate, cab, back); return { load, tight, sound, current: 0, out: 0 }; }; // raa = 4 × ohm は、巻き数の比が 1（トランスなし）
     const { front, back: rear, rest, one } = tone, dc = highPass(rate, 2), soft = lowPass(rate, 15.6e3), left = side(), right = side(), chorus = !one && jcChorus(rate), reverb = !one && jcReverb(rate), { load } = left;
     const aside = asides(rate, kind, k.jack, one ? ONE(tone) : []), usual = one && jcPreamp(rate, model.tone), still = one && [0, usual.front.i[1], usual.back.i[4], 0, usual.back.i[1]]; // CH1 のとき、CH2 の FET は同じ電流が流れ続ける
     const play = (way, x) => {
-      const out = rails(way.tight(x * 0.32) * 0.909 * 21.6, 36), free = way.load.free();
-      way.current = (out - free) / way.load.z; // 端子の電圧が out になるように電流を流す
+      const out = rails(way.tight(x * 0.32) * 0.909 * 21.6, 40), free = way.load.free();
+      way.out = out; way.current = (out - free) / way.load.z; // 端子の電圧が out になるように電流を流す
       way.load.push(way.current);
       return way.sound(way.load.mass.i) * model.level;
     };
     let held = 0;
     return {
-      turn, preamp: tone, chorus, wide: false, right: null, // right = 右のスピーカーの音。左と同じときは null
+      turn, preamp: tone, chorus, volts: () => left.out, wide: false, right: null, // volts = 左のスピーカーの端子の電圧、right = 右のスピーカーの音。左と同じときは null
       /** 絵に出す値: 入力の電圧, 入口・歪みの FET の電流, ダイオードの電流, 後の FET の電流, 出力の上と下のトランジスタの電流（押す側と引く側が交代で流す）, コーンの位置 */
       probe: (v) => (one ? still : [v, front.i[1], rear.i[4], rear.i[2], rear.i[1]]).concat([max(0, left.current), max(0, -left.current), load.spring.i, ...aside(v)]),
       run(v) {
         glide();
-        // 1 + 68k/4.7k 倍 → ほかの音と混ぜる抵抗で 1/3 → 出力段は 1 + 68k/3.3k 倍（±36V で頭打ち。電源の電圧は図に無く、推定）
+        // 14.1 倍（図の印字 693mVpp → 9.79Vpp）→ ほかの音と混ぜる抵抗で 1/3 → 出力段は 1 + 68k/3.3k 倍（±40V で頭打ち。電源は、同じ図の実機で音が無いとき +44V・-45V の実測（forums.syntaur.com の JC-120E）。出力のトランジスタで減る分は推定）
         // CH1 は、そのまま混ぜる所へ行く
         const y = dc(tone.run(v * scale) - rest);
         if (one) return play(left, y);
-        const wet = k.reverb > 0 ? k.reverb * reverb.run(y) : 0, dry = rails(soft(y) * 15.5, 8.3);
+        const wet = k.reverb > 0 ? k.reverb * reverb.run(y) : 0, dry = rails(soft(y) * 14.1, 8.3);
         if (k.sway) { held = 0.05 * rate; chorus.sway.turn(k); }
         this.wide = k.sway > 0;
         this.right = held-- > 0 ? play(right, chorus.run(y) + wet) : null; // 切った後も、左右が同じ音に戻るまで少し続ける
