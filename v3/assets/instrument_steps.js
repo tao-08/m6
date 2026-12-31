@@ -9,7 +9,7 @@
  *  3D の途中の姿と動きは instrument_making.js。選ぶ欄は instrument_sim.js の部品（sim.groups）を使う。
  * ===================================================================== */
 import { createMover } from './instrument_making.js';
-import { KNOB_SPOTS, knobAt, withKnobAt } from './guitar_choice.js';
+import { KNOB_SPOTS, knobAt, knobsWith } from './guitar_choice.js';
 import { INNARDS, LOADED, OFF, boundsOf, isOff, missing, slice, stage, unstage } from './instrument_stage.js';
 import { binding, effectOf, effectsOn, pegging, screwDrives, sound } from './instrument_effects.js';
 import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
@@ -18,8 +18,7 @@ import { RAW, SANDED } from './instrument_fx_sand.js';
 import { FITS, fitOf } from './guitar_choice.js';
 import { BOLT_ON, GLITTER, PRS } from './guitar_rules.js';
 import { FIVE_OF } from './guitar_shapes.js';
-import { knobName } from './guitar_wiring.js';
-import { soundOf } from './instrument_sound.js';
+import { knobNamesOf } from './instrument_sound.js';
 
 const { FaceParts } = window;
 
@@ -400,7 +399,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
   /** n か所目に kind のノブを付ける。軸の上へ落とす */
   function pickKnob(n, kind) {
     const p = pre();
-    const value = Array.from({ length: knobCount() }, (_, i) => i).reduce((v, i) => withKnobAt(v, i, i === n ? kind : knobAt(sim.parts(), p, i)), 0); // 前に全部まとめて選んだノブは、場所ごとに持ち直す
+    const value = knobsWith(sim.parts(), p, knobCount(), n, kind);
     const same = value === sim.parts()[`${p}Knobs`] && !sim.parts()[`${p}Knob`];
     (own.seated[p] ||= [])[n] = true;
     if (!same) sim.setParts({ [`${p}Knob`]: 0, [`${p}Knobs`]: value });
@@ -442,10 +441,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       case 'bind': return g.bind();
       case 'grain': return g.grain('杢目', (i) => NATURAL.includes(i));
       case 'figure': { // ラインは柄の欄の上に置く（下だとスクロールしないと見えない）
-        const [card] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
+        const [card, depth] = g.grain('柄', (i) => i === 0 || !NATURAL.includes(i), NATURAL.includes(value('Grain')) ? 0 : value('Grain'),
           (i) => sim.setParts({ [`${p}Grain`]: i || (own.chosen?.[p] ?? 0) })); // 「なし」は塗る前の木目に戻す
         for (const line of g.toggles(['Line'])) card.querySelector('.isim-group__title').after(line.querySelector('.isim-toggles'));
-        return [card];
+        return depth && !NATURAL.includes(value('Grain')) ? [card, depth] : [card];
       }
       case 'paint': return g.paint({
         painted: Boolean(own.painted[p]), bare: woodOf(), paint, strip,
@@ -495,12 +494,11 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     seat = Math.min(seat, count - 1);
     const n = seat;
     const group = sim.groups.knobAt(n, own.seated[pre()]?.[n], (kind) => pickKnob(n, kind));
-    const { knobs: roles, eq } = soundOf(sim.parts(), pre());
-    const nameAt = (i) => (roles[i] ? knobName(roles, roles[i], { eq }) : `ノブ ${i + 1}`);
+    const names = knobNamesOf(sim.parts(), pre(), count);
     if (count > 1) {
       group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
         type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), on: { click: () => pickSeat(i) },
-      }, nameAt(i)))));
+      }, names[i]))));
     }
     return [group];
   }

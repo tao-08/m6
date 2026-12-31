@@ -80,7 +80,8 @@ export const FEATURED_MAX = 5;
 /** 欄に最初から並べる番号。name = 部品の名前、all = 付けられる番号（並び順）、chosen = 選んでいる番号。全部で6つまでなら、すべて返す */
 export function featured(pre, shape, name, all, chosen) {
   if (all.length <= FEATURED_MAX + 1) return all;
-  const first = name === 'Arm' ? STANDARD_BRIDGES[shape] : [0, ...(FEATURED[pre].find(([shapes]) => shapes.includes(shape))?.[1][name] || [])];
+  const first = name === 'Arm' ? STANDARD_BRIDGES[shape] : name === 'Pickup' && pre === 'gt' ? [0, 7] // ジャズマスターのピックアップは、どの形でも出す
+    : [0, ...(FEATURED[pre].find(([shapes]) => shapes.includes(shape))?.[1][name] || [])];
   const same = SAME_AS_STANDARD[pre][shape]?.[name];
   const list = [...new Set([...first, ...all])].filter((i) => all.includes(i) && i !== same).slice(0, FEATURED_MAX);
   if (!list.includes(chosen)) list[FEATURED_MAX - 1] = chosen; // ほかから選んだ物は、最後の枠に出す
@@ -129,7 +130,7 @@ export const AGE_NAMES = ['なし', 'ウェザーチェック', 'エイジド・
 export const AGE_ORDER = [0, 5, 1, 2, 3, 4];
 export const BODY_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'マット'];
 export const NECK_FINISH_NAMES = ['標準', 'グロス', 'サテン', 'オイル'];
-export const GRAIN_DEPTH_NAMES = ['薄め', '標準', '濃いめ'];
+export const GRAIN_DEPTH_NAMES = ['薄め', '普通', '濃いめ'];
 /*
  * ネックとヘッドの選択肢（{ list 見本, names, order }）。neck = 今のネックの色
  * 標準が木（レスポールのリアル以外）のときは、標準とメイプルが同じ色なので1つにまとめる
