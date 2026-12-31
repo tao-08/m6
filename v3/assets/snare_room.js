@@ -5,7 +5,7 @@
  *  直接届く音は含まない。snare_voice.js が、計算した1打の音に畳み込んで足す。
  *    const [left, right] = studio(44100); // それぞれ { up, down }
  * ===================================================================== */
-const { cos, sin, exp, sqrt, hypot, ceil, PI } = Math;
+const { exp, sqrt, hypot, ceil, PI } = Math;
 const C = 343;
 /** 部屋の広さと、スネア・聞く所の場所（m）。小さなドラムブースを想定して選んだ値 */
 const ROOM = [5.0, 4.0, 2.7], DRUM = [2.1, 1.7, 0.75], EARS = 0.17;
@@ -17,10 +17,10 @@ const ROOM = [5.0, 4.0, 2.7], DRUM = [2.1, 1.7, 0.75], EARS = 0.17;
 const FLOOR = [0.16, 0.63, 0.72], WALL = [0, 1, 2].map((b) => 0.8 * [0.9, 0.97, 0.97][b] + 0.2 * [0.2, 0.045, 0.085][b]);
 const CUTS = [350, 1400]; // 低・中・高の境目（Hz）
 
-/** 左右の耳に届く反射 [{ up, down }, { up, down }]。up = スネアから上へ出た音の分、down = 下へ出た音の分。直接の音（1m）の大きさを 1 とし、直接の音が届いた時を 0 秒とする */
+/** 左右の耳に届く反射 [{ up, down }, { up, down }]。up = スネアから上へ出た音の分、down = 下へ出た音の分。スネアから 1m 先の音の大きさを 1 とし、直接の音が届いた時を 0 秒とする */
 export function studio(rate, seconds = 0.25) {
   const size = ceil(seconds * rate), far = 1 + seconds * C;
-  const mic = [DRUM[0] + sin(PI / 3), DRUM[1], DRUM[2] + cos(PI / 3)]; // snare_voice.js の聞く向き（真上から 60°、1m）
+  const mic = [DRUM[0] + 0.25, DRUM[1], DRUM[2] + 0.33], near = 0.35; // snare_voice.js のマイク（軸から 0.25m、打面から 0.25m 上）と、直接の音が届くまでの長さ
   const keep = [FLOOR, WALL].map((list) => list.map((a) => sqrt(1 - a)));
   return [-1, 1].map((ear) => {
     const at = [mic[0], mic[1] + ear * EARS / 2, mic[2]], taps = [0, 1].map(() => [0, 1, 2].map(() => new Float64Array(size)));
@@ -31,7 +31,7 @@ export function studio(rate, seconds = 0.25) {
       if (!walls && !low && !high) continue; // 直接の音
       const rise = at[2] - ((c ? -1 : 1) * DRUM[2] + 2 * z * ROOM[2]), bands = taps[rise * (c ? -1 : 1) < 0 ? 1 : 0]; // 床で折り返した音は、下へ出た音
       const way = hypot((a ? -1 : 1) * DRUM[0] + 2 * x * ROOM[0] - at[0], (b ? -1 : 1) * DRUM[1] + 2 * y * ROOM[1] - at[1], rise);
-      const spot = (way - 1) / C * rate, i = Math.floor(spot), part = spot - i;
+      const spot = (way - near) / C * rate, i = Math.floor(spot), part = spot - i;
       if (i + 1 >= size) continue;
       for (let k = 0; k < 3; k++) {
         const loud = keep[1][k] ** (walls + high) * keep[0][k] ** low / way;

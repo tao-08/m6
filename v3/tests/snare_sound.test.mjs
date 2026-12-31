@@ -66,11 +66,12 @@ const later = (wave) => quick(wave.slice(2205, 8820)); // 打った瞬間のス�
 assert.ok(later(base) > later(strike(soundOf('carbonply', { wires: 'off' }), hit)) * 4); // スナッピーのざわつきは、6dB 以上の差になる
 
 /* スナッピーを標準より強く張ると、打った瞬間の高い音が増え、その後は早く収まる。緩めても、標準より早くは収まらない */
-const rattle = (strain) => { const w = strike(soundOf('lm402', { strain }), hit); return quick(w.slice(11025, 15435)) / quick(w.slice(0, 1323)); };
-const [slack, usual, firm, tight] = [0.1, 0.5, 0.8, 0.95].map(rattle);
-assert.ok(slack > usual * 0.7 && usual > firm * 1.5 && firm > tight * 2, `${slack} ${usual} ${firm} ${tight}`);
-const snap = (strain) => quick(strike(soundOf('lm402', { strain }), hit).slice(0, 1323));
-assert.ok(snap(0.95) > snap(0.5) * 1.3, `${snap(0.95)} ${snap(0.5)}`);
+const some = [0.1, 0.25, 0.4].map((at) => ({ ...hit, at, seconds: 0.8 })); // 線は打つ所で跳ね方が変わるので、3か所の平均を比べる
+const pulled = (strain) => some.map((one) => strike(soundOf('lm402', { strain }), one)).map((w) => [quick(w.slice(0, 1323)), quick(w.slice(6615, 11025))]).reduce((a, b) => a.map((v, i) => v + b[i]));
+const rattle = ([hitting, after]) => after / hitting, ways = [0.1, 0.5, 0.8, 1].map(pulled);
+const [slack, usual, firm, tight] = ways.map(rattle);
+assert.ok(slack > usual * 0.5 && usual > firm * 1.2 && firm > tight * 3, `${slack} ${usual} ${firm} ${tight}`);
+assert.ok(ways[3][0] > ways[1][0] * 1.3, `${ways[3][0]} ${ways[1][0]}`);
 
 /* どの締め具合でも、鳴り続けて大きくならない */
 for (const [batter, reso] of [[0, 0], [0.3, 4], [4, 0.5], [4, 4]]) {
