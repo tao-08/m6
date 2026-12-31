@@ -13,7 +13,6 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/api.php';
-require_once __DIR__ . '/lib/ranking.php'; // game_name_save()
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -22,8 +21,18 @@ $body = api_body();
 if (!is_array($body) || !is_string($body['name'] ?? null)) {
     fail(400, '送信内容が正しくありません');
 }
-$name = game_name_save(db(), (int)$user['user_id'], (string)$user['name'], $body['name']);
-if ($name === null) {
-    fail(409, 'その名前はほかの人が使っています');
+$userId = (int)$user['user_id'];
+$real = (string)$user['name'];
+$name = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $body['name'])), 0, 30);
+$gameName = $name === '' || $name === $real ? null : $name;
+
+$pdo = db();
+if ($gameName !== null) {
+    $st = $pdo->prepare('SELECT 1 FROM user_account WHERE user_id <> ? AND (name = ? OR game_name = ?) LIMIT 1');
+    $st->execute([$userId, $gameName, $gameName]);
+    if ($st->fetchColumn()) {
+        fail(409, 'その名前はほかの人が使っています');
+    }
 }
-api_ok(['name' => $name]);
+$pdo->prepare('UPDATE user_account SET game_name = ? WHERE user_id = ?')->execute([$gameName, $userId]);
+api_ok(['name' => $gameName ?? $real]);

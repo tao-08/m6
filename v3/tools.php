@@ -7,7 +7,7 @@
  *    ・セッティングシート（白紙から）… setting_sheet.php を band なしで開く
  *  道具が増えたら、下の $tools に1行足すだけでカードが増える。
  *
- *  POST で受けるのは、見出しの横のニックネームだけ（対戦の通知のスイッチは api_push_subscribe.php が保存する）。
+ *  このページは POST を受けない（対戦の通知のスイッチは api_push_subscribe.php が、見出しの横のニックネームは api_game_name.php が保存する）。
  *  DB を読むのは、ニックネーム・回答を待っている日程のカード・対戦の「待機中・対戦中」・対戦の通知の設定。
  * =====================================================================
  */
@@ -16,22 +16,8 @@ require __DIR__ . '/lib/bootstrap.php';
 require_login();
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/instrument_modules.php'; // instrument_sound_open()
-require_once __DIR__ . '/lib/ranking.php'; // game_name_save()
-require_once __DIR__ . '/lib/autosave.php';
 
-// 見出しの横のニックネーム（自動保存。JS が動かないときは保存ボタン）
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verify_csrf();
-    $auto = autosave_requested($_SERVER);
-    $input = $_POST['game_name'] ?? null;
-    $saved = is_string($input) ? game_name_save(db(), (int)current_user()['user_id'], (string)current_user()['name'], $input) : null;
-    if ($saved === null) {
-        $auto ? autosave_fail('その名前はほかの人が使っています') : flash('その名前はほかの人が使っています', 'error');
-    } else {
-        $auto ? autosave_done() : flash('ニックネームを保存しました');
-    }
-    redirect('tools');
-}
+// 見出しの横のニックネーム（編集はランキングと同じ部品 = assets/ranking.js）
 $st = db()->prepare('SELECT game_name FROM user_account WHERE user_id = ?');
 $st->execute([(int)current_user()['user_id']]);
 $gameName = (string)$st->fetchColumn();
@@ -163,15 +149,13 @@ if (!isset($grouped[$tab])) {
 
 render_header('ツール', 'tools');
 ?>
+<link rel="stylesheet" href="<?= asset_url('assets/ranking.css') ?>">
+<script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <div class="tools-head">
     <h1 class="display display--sm">ツール</h1>
-    <form method="post" action="tools" class="tools-head__name" data-autoform data-autoform-blur>
-        <?= csrf_field() ?>
-        <label for="tools-game-name" class="muted small">ニックネーム</label>
-        <input type="text" id="tools-game-name" name="game_name" maxlength="30" autocomplete="off" value="<?= h($gameName) ?>" placeholder="<?= h((string)current_user()['name']) ?>">
-        <button type="button" class="info-tip" <?= tip_attr('ランキングや対戦、ギャラリーに表示される名前です。空欄は本名になります。') ?> aria-label="ニックネームの説明"><?= icon('info') ?></button>
-        <button type="submit" class="btn btn--sm" data-autoform-hide>保存</button>
-    </form>
+    <div class="tools-head__name muted" data-ranking data-real-name="<?= h((string)current_user()['name']) ?>">
+        <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="ニックネームを変更" title="ニックネームを変更"><span data-rank-my-name><?= h($gameName !== '' ? $gameName : (string)current_user()['name']) ?></span><?= icon('edit') ?></button>
+    </div>
 </div>
 <?php if ($answerCards): ?>
 <div class="tool-list">
