@@ -76,8 +76,14 @@ export const HEAD_ANGLES = {
 export const LP_HEEL = 0.06; // ヒールが胴から立ち上がる長さ
 export const GOLD_TOP = 20; // gtColor の番号
 export const ICE_METALLIC = 50; // gtColor・baColor の番号
-/** 「メタリック」の切り替えに関係なく、いつも金属の粉の塗装にする色。値は材質の種類（instrument_real.js の METALS_IN） */
-export const METAL_PAINTS = { [GOLD_TOP]: 2, [ICE_METALLIC]: 3 };
+export const METALLIC_DEEP = 1, METALLIC_LIGHT = 2; // gtMetallic・baMetallic の値。濃（照りと粒が強い）、薄（細かい粒で縁がにじんで光る）
+export const LIGHT_PAINT = 3; // 「薄」の材質の種類（instrument_real.js の METALS_IN）。1 は濃、2 はゴールドトップ
+/** 胴のメタリック塗装の材質の種類。0 = なし。アイスブルーメタリックは、選ばなくても薄 */
+export function metalPaintOf(p, pre) {
+  const [color, picked] = [p[`${pre}Color`], p[`${pre}Metallic`]];
+  if (color === GOLD_TOP) return 2;
+  return picked === METALLIC_LIGHT || (color === ICE_METALLIC && !picked) ? LIGHT_PAINT : picked || 0;
+}
 export const GLITTER = 5; // gtAge・baAge の「ラメ」
 export const MAHOGANY = '#85381a';
 // 指板の横のフチの色（リアル）。番号は gtShape。レスポール（Special と Double Cut も）・ES-335・SG・レブスターはクリーム、グレッチは型ごとの白、ほかは白。フライングVとエクスプローラーの実物にはフチが無い

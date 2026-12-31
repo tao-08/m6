@@ -27,9 +27,9 @@ const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対�
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 /** ゴールドトップ。金の粉は塗装より金属らしく、金色のまま映り込む */
 const GOLD = { metalness: 0.55, roughness: 0.42, clearcoatRoughness: 0.05 };
-/** アイスブルーメタリック。粉が細かく、下の層はぼんやり広く光る */
-const ICE = { metalness: 0.4, roughness: 0.46, clearcoatRoughness: 0.05 };
-const METALS_IN = [null, METALLIC, GOLD, ICE]; // 質感の名前の中の番号（guitar_rules.js の METAL_PAINTS）
+/** メタリック薄。粉が細かく、下の層はぼんやり広く光る */
+const LIGHT = { metalness: 0.4, roughness: 0.46, clearcoatRoughness: 0.05 };
+const METALS_IN = [null, METALLIC, GOLD, LIGHT]; // 質感の名前の中の番号（guitar_rules.js の metalPaintOf）
 
 /**
  * ジャックの穴（質感 'bore'）。平らな円の上で、視線が金属の筒の内側のどこに当たるかを計算し、奥行きのある筒と接点を描く。

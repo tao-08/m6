@@ -579,7 +579,7 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
   }
 #elif METALLIC == 3
   {
-    // アイスブルーメタリック。粉は細かく、寄ったときだけ淡いざらつきに見える。平らな面は沈み、縁の丸みが広くにじんで光る
+    // メタリック薄。粉は細かく、寄ったときだけ淡いざらつきに見える。平らな面は沈み、縁の丸みが広くにじんで光る
     float facing = clamp(dot(face, look), 0.0, 1.0);
     vec2 grit = (vWood.xy + vWood.z * 0.7) * 3000.0;
     float seed = gHash(floor(grit)), near = 1.0 - smoothstep(0.7, 2.2, max(fwidth(grit.x), fwidth(grit.y)));

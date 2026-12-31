@@ -103,7 +103,8 @@ assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの�
   // アイスブルーメタリックは、塗った所だけが専用の金属の粉になる
   const metals = (o) => createGuitar({ ...FaceParts.normalize({ gtShape: 3, ...o }), real: true, skins: true }, 1).geometry.userData.finishes.filter((f) => /^(body|wood):/.test(f) && f.split(':')[1].split('-')[4] === '3');
   assert.ok(metals({ gtColor: 50 }).length && metals({ gtColor: 3, gtHead: 61 }).length && metals({ gtColor: 3, gtWood: 77 }).length, 'アイスブルーメタリックが光らない');
-  assert.equal(metals({ gtColor: 17, gtMetallic: 1 }).length + metals({ gtColor: 20 }).length, 0, 'ほかの色まで変わった');
+  assert.equal(metals({ gtColor: 17, gtMetallic: 1 }).length + metals({ gtColor: 20 }).length + metals({ gtColor: 50, gtMetallic: 1 }).length, 0, 'メタリック濃とゴールドトップまで変わった');
+  assert.ok(metals({ gtColor: 3, gtMetallic: 2 }).length, 'メタリック薄がほかの色に付かない');
 }
 count++;
 console.log('  ok   ネックの色を選べる');
