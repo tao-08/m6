@@ -94,3 +94,8 @@ export function domeScrew(b, x, y, z, r, own, turn, detail, holds = true) { // h
   });
   b.add(flatMesh(cross), '#26262b', { finish: 'plastic' });
 }
+/** ネジ山の付いた軸の断面 [[半径, 深さ]…]（mm）。long = 頭の下からの長さ、sharp = 先のとがった木ネジ。山の間隔は実物の約2倍にして、面の数を抑える */
+export function threads(r, long, sharp = false, pitch = 1.06) {
+  const n = Math.max(1, Math.floor((long - (sharp ? 2.5 : 0.4)) / pitch)), low = r - 0.34;
+  return [[0, -long], [sharp ? 0.4 : low, sharp ? 0.4 - long : -long], ...Array.from({ length: n }, (_, i) => [[low, -(n - i) * pitch], [r, -(n - i - 0.5) * pitch]]).flat(), [low, 0]];
+}

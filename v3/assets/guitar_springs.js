@@ -12,12 +12,13 @@ import { domeScrew } from './guitar_screws.js';
  */
 const BAY = { left: -29, right: 27, top: 104, deep: 16.5 }; // スプリングの穴
 const POCKET = { left: -34.2, right: 41.6, top: 5.8, bottom: -18, deep: 30 }; // ブロックの入る深い穴。アームの側へ広い
-const BLOCK = { left: -31.3, right: 39.7, top: 3.5, bottom: -9.5, face: 5 };
+const BLOCK = { left: -31.3, right: 39.7, top: 3.5, bottom: -9.5, face: 5, high: 41.3 }; // high = 裏から表の板まで（Amplified Parts のビンテージ型の表記 1.625 インチ）
 const STEP = 10.5; // 弦の穴とスプリングの間隔
 const COIL = { from: 6.4, to: 62, axis: 8, r: 3.6, wire: 0.68, turns: 32 };
-const CLAW = { half: 22.7, from: 66, to: 84, deep: 11.6, thick: 1.2, screws: 16.5 };
+const CLAW = { half: 22.7, from: 66, to: 84, deep: 11.6, thick: 1.2, screws: 16.5, long: 44.5 }; // long = 木ネジの長さ（AllParts の表記 1.75 インチ）
 const COVER_HOLES = [[-34, 101], [-33, 46], [-31, -23], [42, 103], [43, 32], [43, -23]]; // ふたを留める6本のネジの穴
 const LID = { left: -38.5, right: 47.5, bottom: -28.5, top: 109, hole: 4, thick: 2 }; // 裏蓋。86 × 138mm。弦を通す丸い穴が6つ
+const GROUND = [74, 12]; // アース線が穴の壁へ入る所の [y, 深さ]
 const LIP = 0.7; // 穴の縁の丸み
 const NICKEL = '#bab7ae';
 const ZINC = '#adb1b1';
@@ -58,6 +59,12 @@ export function springBay(body, detail) {
   return { y0, ring, out, frame, outline: ring.map(([x, y], i) => at([x + out[i][0] * LIP, y + out[i][1] * LIP])) };
 }
 
+/** ツメのアース線が、つまみの側の壁へ入る所。電装の線（guitar_inside.js）がここから先を引く。back = 裏の面の高さ */
+export function clawGround(body, back) {
+  const bay = springBay(body, 1);
+  return bay && [(BAY.right + 1) * MM, bay.y0 + GROUND[0] * MM, back + GROUND[1] * MM];
+}
+
 /** 裏蓋の色と質感。ピックガードと同じ素材にする（番号は gtGuardColor） */
 export function lidLook(index, color, metal) {
   const pattern = [TORTOISE, TORTOISE_PLAIN].includes(index) ? 'redtortoise' : index === PEARL || (index > 15 && index !== GOLD_GUARD) ? index : null;
@@ -74,8 +81,8 @@ function drawLid(b, y0, back, { color, finish }, metal, detail) {
   COVER_HOLES.forEach(([x, y], i) => domeScrew(turned, x * MM, -(y0 + y * MM), (LID.thick - 0.1) * MM - back, 2.9 * MM, metal, 0.4 + i * 1.1, detail));
 }
 
-/** 穴の中を描く。lid = 裏蓋（無ければ null）。height(x, y) = 裏の面の高さ、paint(x, y) = 裏の面の色、skin = 塗装の質感 */
-export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal }) {
+/** 穴の中を描く。front = 透視で見るときだけ、胴の表の高さ（木の中に隠れる所まで描き、奥を暗くしない）。lid = 裏蓋（無ければ null）。height(x, y) = 裏の面の高さ、paint(x, y) = 裏の面の色、skin = 塗装の質感 */
+export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal, front = null }) {
   const fine = detail > 2;
   const back = height(0, bay.y0 + 50 * MM);
   const at = (x, y, deep) => V(x * MM, bay.y0 + y * MM, back + deep * MM);
@@ -106,7 +113,8 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
     spot.z = height(spot.x, spot.y) + (deep ?? full) * MM;
     return { at: spot, n: [-nx * side, -ny * side, -Math.sin(tilt)], c: shade(paint(spot.x, spot.y), deep === undefined && full > BAY.deep ? 0.05 : dim) };
   });
-  const shut = lid && !lid.clear;
+  const bare = front !== null;
+  const shut = lid && !lid.clear && !bare;
   if (!shut) sheet([[LIP, 0, PI / 2, 1], [LIP * 0.3, LIP * 0.3, PI / 4, 0.95], [0, LIP, 0, 0.7]].map(wall), skin, false, true);
   sheet([...(shut ? [] : [[0, LIP, 0, 0.62]]), [0, shut ? 10 : 6, 0, 0.42], [0, undefined, 0, 0.2]].map(wall), inside, false, true); // 中は塗装が薄く、つやが無い。ふたの下では、縁がふたの面にちらついて出ないように深い所から描く
   // 底。壁ぎわを暗くする
@@ -116,14 +124,15 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
   const inner = [[left + 9, 14], [right - 9, 14], [right - 9, top - 9], [left + 9, top - 9]];
   sheet([edge.map(([x, y]) => base(x, y, 0.2)), edge.map(([x, y]) => base(Math.max(left + 9, Math.min(right - 9, x)), Math.max(14, Math.min(top - 9, y)), 0.3))], inside, false, true);
   sheet([[base(...inner[0], 0.3), base(...inner[1], 0.3)], [base(...inner[3], 0.3), base(...inner[2], 0.3)]], inside, false);
-  b.add(new THREE.PlaneGeometry(80 * MM, 26 * MM).rotateX(PI).translate(4 * MM, bay.y0 - 6 * MM, back + (POCKET.deep - 0.1) * MM), '#0a0808');
+  if (!bare) b.add(new THREE.PlaneGeometry(80 * MM, 26 * MM).rotateX(PI).translate(4 * MM, bay.y0 - 6 * MM, back + (POCKET.deep - 0.1) * MM), '#0a0808');
 
   b.part('bridge');
   // ブロック。弦の玉とスプリングの先が入る穴が並ぶ
   const seat = rounded([[BLOCK.left, BLOCK.bottom, 5], [BLOCK.right, BLOCK.bottom, 5], [BLOCK.right, BLOCK.top, 5], [BLOCK.left, BLOCK.top, 5]], fine ? 5 : 3);
   const facing = outward(seat);
   const steel = new THREE.Color('#9fa1a0');
-  if (!shut) sheet([[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.5], [0, 10, 0, 0.15], [0, 24, 0, 0.05]].map(([grow, more, tilt, dim]) => seat.map(([x, y], i) => ({
+  const tall = bare ? Math.min(BLOCK.high, (front - back) / MM - BLOCK.face) : 24;
+  if (!shut) sheet((bare ? [[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.9], [0, tall, 0, 0.8]] : [[-0.6, 0, PI / 2, 1], [0, 0.6, 0, 0.5], [0, 10, 0, 0.15], [0, tall, 0, 0.05]]).map(([grow, more, tilt, dim]) => seat.map(([x, y], i) => ({
     at: at(x + facing[i][0] * grow, y + facing[i][1] * grow, BLOCK.face + more), n: [facing[i][0] * Math.cos(tilt), facing[i][1] * Math.cos(tilt), -Math.sin(tilt)], c: shade(steel, dim),
   }))), 'metal', true, true);
   const top2d = new THREE.Shape(seat.map(([x, y], i) => new THREE.Vector2(x - facing[i][0] * 0.6, -(y - facing[i][1] * 0.6))));
@@ -193,13 +202,14 @@ export function drawSprings(b, bay, { height, paint, skin, detail, lid, metal })
     const base = to - thick;
     lathe([[0, base - 2.5], [1.6, base - 2.3], [3.1, base - 1.4], [3.9, base], [3.9, base + 0.1]], fine ? 16 : 8);
     for (const [w, h] of [[4, 0.9], [0.9, 4]]) b.add(box(w * MM, 0.8 * MM, h * MM, at(x, base - 2.2, depth)), DARK);
-    const threads = fine ? 8 : 0;
-    lathe([[1.5, to], [1.5, to + 2], ...Array.from({ length: threads }, (_, i) => [[1.15, to + 2.4 + i * 2.2], [1.95, to + 3.5 + i * 2.2]]).flat(), [1.3, top + 0.4]], fine ? 7 : 6);
+    const end = bare ? base + CLAW.long : top + 0.4; // 透視では、木に入った先まで
+    const threads = !fine ? 0 : bare ? Math.floor((end - to - 5) / 2.2) : 8;
+    lathe([[1.5, to], [1.5, to + 2], ...Array.from({ length: threads }, (_, i) => [[1.15, to + 2.4 + i * 2.2], [1.95, to + 3.5 + i * 2.2]]).flat(), ...(bare ? [[1.3, end - 2.5], [0, end]] : [[1.3, end]])], fine ? 7 : 6);
   }
 
   // アース線。ツメにはんだで付き、配線の穴のある側の壁へ入る
   b.add(new THREE.SphereGeometry(2 * MM, 8, 5).scale(1, 1, 0.55).translate(-1 * MM, bay.y0 + 76 * MM, back + CLAW.deep * MM), '#b7b9bb', { finish: 'metal' });
-  pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, 74, 12]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
+  pipe([[-1, 76, CLAW.deep - 0.9], [4, 77.5, 9.4], [12, 74, 9.2], [20, 72.5, 10.2], [right + 1, ...GROUND]], 0.8, fine ? 12 : 6, '#1b1a1c', 'plastic');
 
   b.part('body');
   if (!lid) for (const [x, y] of COVER_HOLES) {

@@ -4,7 +4,7 @@ import { box, PI, lerp, cylinder, V, darker, outline, sphere } from './face_shap
 import { chosenBassBridge } from './guitar_bass_bridge.js';
 import { bassBridgeOf } from './guitar_choice.js';
 import { floydRose, wrapBar } from './guitar_floyd.js';
-import { roundPlate, circle, smoothNormals } from './guitar_geometry.js';
+import { roundPlate, circle, smoothNormals, smoothExtrude } from './guitar_geometry.js';
 import { diamondBand } from './guitar_knob.js';
 import { DARK, METALS } from './guitar_paint.js';
 import { FLOYD_SHAPES, PACIFICA } from './guitar_rules.js';
@@ -107,14 +107,15 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
   const inner = reach + step * 0.52; // 山の端
   const post = reach + 0.0148;
   const [neck, tail, cy] = [y + 0.0085, y - 0.0128, y - 0.003];
-  const [low, ledge, earTop] = [0.008, 0.0152, 0.0188]; // 下の面、段の縁、両端の板の上の面
+  const [low, ledge, earTop] = [0.008, 0.0162, 0.0215]; // 下の面、段の縁、両端の板の上の面
   const crest = top + 0.0002;
   const groove = Math.max(wide / 2 + 0.0002, 0.0009);
-  const put = (rows, xs2) => { // rows = 断面の並び（x ごと）。1枚の中はなめらかに、つなぎ目は角を立てる
+  const [heel, lip, soft, fall] = [0.002, 0.00035, 0.0005, 0.0025]; // 角の丸み。後ろの角・溝の縁・山の手前の縁と、背が後ろへ下がる量（実物の写真から）
+  const put = (rows) => { // rows = 断面の並び。1枚の中はなめらかに、つなぎ目は角を立てる
     const list = [];
     const index = [];
     const n = rows[0].length;
-    rows.forEach((row, i) => row.forEach(([py, pz]) => list.push(xs2[i], py, f + pz)));
+    for (const row of rows) for (const [py, pz, px] of row) list.push(px, py, f + pz);
     for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k + 1 < n; k++) {
       const [a, c] = [i * n + k, (i + 1) * n + k];
       index.push(a, a + 1, c, c, a + 1, c + 1);
@@ -125,83 +126,91 @@ function solidBar(b, t, xs, { y, f, step, metal, brass, wide, top }) {
     g.computeVertexNormals();
     t.add(g);
   };
-  // x での断面。cut = 溝の深さ。段の縁 → 山の手前の壁 → 背 → テール側の面 → 底の順の、面ごとの点
-  const front = (x, half) => { // 山の手前の縁。半分ずつ、弦ごとの駒の位置を通る斜めの線
-    const [i, j] = half < 0 ? [0, 2] : [3, 5];
-    return y + lerp(STAGGER[i], STAGGER[j], (x - xs[i]) / (xs[j] - xs[i]));
+  const line = (x, i, j) => y + lerp(STAGGER[i], STAGGER[j], (x - xs[i]) / (xs[j] - xs[i]));
+  const step3 = 0.0013; // 3弦と4弦の間の段は、えぐるように丸くつながる
+  const front = (x) => { // 山の手前の縁。半分ずつ、弦ごとの駒の位置を通る斜めの線
+    const q = Math.min(1, Math.max(0, (x + step3) / (step3 * 2)));
+    return lerp(line(x, 0, 2), line(x, 3, 5), q * q * (3 - 2 * q));
   };
-  const spine = (yc, cut, edge = false) => Array.from({ length: 13 }, (_, i) => { // 背。ゆるく反って下がり、後ろの角で丸く落ちる
-    if (i < 6) { const q = i / 6; return [lerp(yc, tail + 0.0042, q), crest - 0.0018 * q * q - cut]; }
-    const a = (i - 6) / 6 * PI / 2;
-    if (edge) return [tail + 0.0042 - Math.sin(a) * 0.0042, crest - 0.006 + Math.cos(a) * (0.0042 - cut)]; // 左右の縁の丸みは、テール側の面の手前で消える
-    const r = 0.0042 - cut;
-    return [tail + 0.0042 - Math.sin(a) * r, crest - 0.006 + Math.cos(a) * r];
-  });
-  const round = 0.0024; // 山の左右の縁の丸み
-  const faces = (x, half, cut, pull = 0) => {
-    const yc = front(x, half) - pull;
-    const back = spine(yc, cut, pull > 0);
+  // 山の背。手前の縁を小さく丸め、ゆるく反って下がり、後ろの角で丸く落ちる。cut = 溝の深さ
+  const spine = (yc, cut) => [
+    ...[0, 1, 2, 3].map((i) => { const a = i / 4 * PI / 2; return [yc - soft + Math.cos(a) * soft, crest - cut - soft + Math.sin(a) * soft]; }),
+    ...[0, 1, 2, 3].map((i) => { const q = i / 4; return [lerp(yc - soft, tail + heel, q), crest - fall * q * q - cut]; }),
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => { const [a, r] = [i / 6 * PI / 2, heel - cut]; return [tail + heel - Math.sin(a) * r, crest - fall - heel + Math.cos(a) * r]; }),
+  ];
+  // x での断面。段の縁 → 山の手前の壁 → 背 → テール側の面 → 底の順の、面ごとの点。edge = 左右の端の斜めの面の進み（0〜1）
+  const faces = (x, cut, edge) => {
+    const yc = front(x);
+    const side = Math.sign(x);
+    const slope = (pz) => { // 端は耳の高さまで斜めに下りる。テール側ほど山が低いので、上から見ると細い三角になる
+      const high = Math.max(0, pz - earTop);
+      const [from, at] = [inner - high * 1.2 - soft, inner - high * 1.2];
+      const q = Math.min(1, edge / 0.6);
+      const near = lerp(at, inner, 0.3); // 縁の丸みの終わり
+      const bend = (p, c, e) => (1 - q) * (1 - q) * p + 2 * q * (1 - q) * c + q * q * e;
+      const rest = Math.max(0, (edge - 0.6) / 0.4);
+      return [lerp(bend(from, at, near), inner, rest), lerp(bend(pz, pz, pz - high * 0.3), Math.min(pz, earTop), rest)];
+    };
+    const back = spine(yc, cut).map(([py, pz]) => { if (edge === undefined) return [py, pz, x]; const [ax, az] = slope(pz); return [py, az, side * ax]; });
+    const low2 = (p) => [...p, back[0][2]];
     const end = back[back.length - 1];
+    const lower = (p) => [...p, end[2]];
     return [
-      [[neck + 0.002, low], [neck, ledge]],
-      [[neck, ledge], [yc + 0.0014, ledge + 0.0008]],
-      [[yc + 0.0014, ledge + 0.0008], back[0]],
+      [low2([neck + 0.002, low]), low2([neck + 0.0002, ledge - soft])],
+      [low2([neck + 0.0002, ledge - soft]), low2([neck - 0.0001, ledge - 0.00012]), low2([neck - soft, ledge])], // 段の縁の丸み
+      [low2([neck - soft, ledge]), low2([yc + 0.0014, ledge + 0.0008])],
+      [low2([yc + 0.0014, ledge + 0.0008]), back[0]],
       back,
-      [end, [tail, 0.0148], [tail, low]],
-      [[tail, low], [neck + 0.002, low]],
+      [end, lower([tail, 0.0148]), lower([tail, low])],
+      [lower([tail, low]), low2([neck + 0.002, low])],
     ];
   };
-  for (const half of [-1, 1]) {
-    const own = xs.filter((x) => x * half > 0);
-    const [from, to] = half < 0 ? [-inner, 0] : [0, inner];
-    const strips = []; // [x の並び, 溝の深さの並び, 縁の丸みか]
-    const bend = Array.from({ length: 9 }, (_, i) => i / 8 * PI / 2);
-    const drop = bend.map((a) => round * (1 - Math.cos(a)));
-    const side = bend.map((a) => inner - round + Math.sin(a) * round);
-    if (half < 0) strips.push([side.map((x) => -x).reverse(), [...drop].reverse(), true]);
-    let at = half < 0 ? from + round : from;
-    for (const x of own) {
-      strips.push([[at, x - groove], [0, 0]]);
-      const turn = Array.from({ length: 7 }, (_, i) => i / 6 * PI);
-      strips.push([turn.map((a) => x - Math.cos(a) * groove), turn.map((a) => Math.sin(a) * 0.0013)]);
-      at = x + groove;
-    }
-    strips.push([[at, half < 0 ? to : to - round], [0, 0]]);
-    if (half > 0) strips.push([side, drop, true]);
-    for (const [line, cuts, edge] of strips) {
-      const rows = line.map((x, i) => faces(x, half, cuts[i], edge ? cuts[i] : 0));
-      for (let k = 0; k < rows[0].length; k++) put(rows.map((r) => r[k]), line);
-    }
-    for (const x of [from, to]) { // 両端と、中央の段の面
-      const worn = x ? round : 0;
-      const profile = faces(x, half, worn, worn).slice(0, 5).flat();
-      const cap = new THREE.ShapeGeometry(new THREE.Shape(profile.map(([py, pz]) => new THREE.Vector2(py, pz)))).rotateX(PI / 2).rotateZ(PI / 2);
-      if (x === from) cap.index.array.reverse(), cap.attributes.normal.array.forEach((v, i, all) => { all[i] = -v; });
-      t.add(cap.translate(x, 0, f));
-    }
+  const strips = []; // なめらかにつながる範囲ごとの、断面の並び
+  const ends = [0, 0.15, 0.3, 0.45, 0.6, 1];
+  strips.push([...ends].reverse().map((e) => faces(-inner, 0, e)));
+  let last = faces(-inner, 0, 0);
+  const flat = (to) => { strips.push([last, to]); last = to; };
+  const middle = Array.from({ length: 11 }, (_, i) => faces((i / 5 - 1) * step3, 0));
+  xs.forEach((x, i) => {
+    if (i === 3) { flat(middle[0]); strips.push(middle); last = middle[10]; }
+    const arc = [0, 1, 2, 3].map((k) => k / 4 * PI / 2).map((a) => [groove + lip - Math.sin(a) * lip, lip * (1 - Math.cos(a))]); // 溝の縁の丸み
+    const dip = Array.from({ length: 7 }, (_, k) => k / 6 * PI).map((a) => [Math.cos(a) * groove, lip + Math.sin(a) * (0.0013 - lip)]);
+    const rows = [...arc.map(([d, cut]) => [-d, cut]), ...dip.map(([d, cut]) => [-d, cut]), ...[...arc].reverse()].map(([d, cut]) => faces(x + d, cut));
+    flat(rows[0]);
+    strips.push(rows);
+    last = rows[rows.length - 1];
+  });
+  flat(faces(inner, 0, 0));
+  strips.push(ends.map((e) => faces(inner, 0, e)));
+  for (const rows of strips) for (let k = 0; k < rows[0].length; k++) put(rows.map((r) => r[k]));
+  for (const side of [-1, 1]) { // 両端の面
+    const profile = faces(side * inner, 0, 1).slice(0, 6).flat();
+    const cap = new THREE.ShapeGeometry(new THREE.Shape(profile.map(([py, pz]) => new THREE.Vector2(py, pz)))).rotateX(PI / 2).rotateZ(PI / 2);
+    if (side < 0) cap.index.array.reverse(), cap.attributes.normal.array.forEach((v, i, all) => { all[i] = -v; });
+    t.add(cap.translate(side * inner, 0, f));
   }
   // 両端。外が丸く、ネック側から柱へ掛ける切り欠きが入り、外の爪は先が細い
-  const ear = new THREE.Shape().moveTo(inner - 0.0004, tail).lineTo(post + 0.002, tail).quadraticCurveTo(post + 0.0088, tail, post + 0.0104, tail + 0.0072)
+  const ear = new THREE.Shape().moveTo(inner - 0.001, tail).lineTo(post + 0.002, tail).quadraticCurveTo(post + 0.0088, tail, post + 0.0104, tail + 0.0072)
     .quadraticCurveTo(post + 0.0114, neck - 0.0052, post + 0.0052, neck + 0.001).lineTo(post + 0.004, neck - 0.0006).lineTo(post + 0.004, cy).absarc(post, cy, 0.004, 0, -PI, true)
-    .lineTo(post - 0.004, neck + 0.0004).lineTo(inner - 0.0004, neck + 0.0004).closePath().getPoints(14);
+    .lineTo(post - 0.004, neck + 0.0004).lineTo(inner - 0.001, neck + 0.0004).closePath().getPoints(14);
   for (const side of [-1, 1]) {
     const x = side * post;
     const shape = new THREE.Shape(ear.map((v) => new THREE.Vector2(v.x * side, v.y)));
-    t.add(new THREE.ExtrudeGeometry(shape, { depth: earTop - low - 0.0008, bevelEnabled: true, bevelSize: 0.0004, bevelThickness: 0.0004, bevelOffset: -0.0004, bevelSegments: 2 }).translate(0, 0, f + low + 0.0004));
+    t.add(smoothExtrude(shape, { depth: earTop - low - 0.0012, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 3 }).translate(0, 0, f + low + 0.0006));
     t.barY(0.0011, 0.0006, side * (inner + 0.0035), tail, f + 0.0135, DARK, 12); // 位置を決める小さいネジの穴
     t.stud(0.0037, x, cy, f, f + earTop, t.dim(0.2));
     headStud(t, x, cy, f + earTop, 0.0078, -side * 0.12);
   }
   // ネック側の斜めの面に、弦の玉が入る穴
-  const lean = Math.atan2(0.002, ledge - low);
-  const hole = (r, x, out, hex) => t.add(cylinder(r, r, 0.0004, V(), 16).rotateX(lean).translate(x, neck + 0.001 + Math.cos(lean) * out, f + (low + ledge) / 2 + Math.sin(lean) * out), hex);
+  const lean = Math.atan2(0.0018, ledge - soft - low);
+  const hole = (r, x, out, hex) => t.add(cylinder(r, r, 0.0004, V(), 16).rotateX(lean).translate(x, neck + 0.0012 + Math.cos(lean) * out, f + (low + ledge - soft) / 2 + Math.sin(lean) * out), hex);
   return xs.map((x, i) => {
     hole(0.0026, x, 0, DARK);
     hole(0.0019, x, 0.0002, brass);
     hole(0.0007, x, 0.0004, DARK);
     t.barY(0.0015, 0.0006, x, tail, f + 0.0118, DARK, 12);
     const back = spine(y + STAGGER[i], 0).map(([py, pz]) => [py, pz + top - crest]);
-    return [back[0], back[3], back[6], back[8], back[10], [tail - 0.0003, crest - 0.0062], [tail - 0.0003, 0.0118]];
+    return [back[2], back[5], back[8], back[10], back[12], [tail - 0.0003, crest - fall - heel], [tail - 0.0003, 0.0118]];
   });
 }
 /**
@@ -516,11 +525,12 @@ export function detailedBridge(b, kind, c, p, at) {
     for (const side of [-1, 1]) {
       const x = side * w / 2;
       if (!c?.bigsby) t.stud(0.0056, x, y, f, f + base, t.dim(0.12), 20); // 木の台が無い形は、胴に立てた柱
-      t.stud(0.0082, x, y, f + base, f + base + 0.0028, metal, 24); // 高さを合わせる丸い板
-      for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + base + 0.003, t.dim(0.45));
+      const teeth = new THREE.Shape(Array.from({ length: 96 }, (_, k) => { const [a, r] = [k * PI / 48, k % 2 ? 0.0082 : 0.0086]; return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)); }));
+      t.add(new THREE.ExtrudeGeometry(teeth, { depth: 0.0028, bevelEnabled: false }).translate(x, y, f + base)); // 高さを合わせる、縁に刻みのある丸い板
       t.stud(0.0044, x, y, f + base + 0.0028, f + 0.018, metal);
       t.add(sphere(V(x, y, f + 0.018), 0.0048, 0.0048, 0.0048, 16, 10));
-      t.stud(0.0019, x, y, f + 0.022, f + 0.0245, t.dim(0.1), 10); // 上に出たネジ
+      // 端の、弦留めの側へ斜めに向いた穴の中のネジ
+      for (const [r, up, hex, sides] of [[0.0029, 0.0043, t.dim(0.12), 20], [0.0023, 0.00445, t.dim(0.5), 20], [0.0014, 0.0046, t.dim(0.1), 6]]) t.add(new THREE.CircleGeometry(r, sides).translate(0, 0, up).rotateX(0.75).translate(x, y, f + 0.018), hex);
     }
     t.barX(0.0048, w, 0, y, f + 0.018, metal, 20);
     for (const x of xs) t.barX(0.0049, 0.0011, x, y, f + 0.018, t.dim(0.4), 20); // 弦が通る溝は6本

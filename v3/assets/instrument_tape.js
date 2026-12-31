@@ -27,7 +27,10 @@ export function createReel(rate, out) {
     stop(id, when = 0) { const note = notes.find((n) => n.id === id); if (note) note.end = Math.min(note.end, when); },
     /** list = 弦ごとの倍率。seconds があれば、弦ごとの倍率の並びを、その時間をかけてたどる */
     bend(list, seconds, time) {
-      list.forEach((v, string) => { const s = speedOf(string); if (seconds) Object.assign(s, { curve: v, from: time, seconds, to: v[v.length - 1] }); else Object.assign(s, { to: v, curve: null }); });
+      list.forEach((v, string) => { // 数でない倍率が1つでも入ると、出る音が壊れて、以後は何も鳴らなくなる
+        const s = speedOf(string), curve = seconds > 0 && v.every(Number.isFinite), to = curve || seconds ? v[v.length - 1] : v;
+        if (Number.isFinite(to)) Object.assign(s, curve ? { curve: v, from: time, seconds, to } : { to, curve: null });
+      });
     },
     /** 鳴らし始める音は、アームの今の位置から */
     fill(into, time) {

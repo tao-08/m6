@@ -4,6 +4,7 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
+import { threads } from './guitar_screws.js';
 import { clusters, during, group, mesh, paint, picker, smooth, steel, turned } from './instrument_fx_bench.js';
 
 /**
@@ -49,9 +50,9 @@ function driver(parent) {
 
 /**
  * ネジが上から少しずつずれて落ちてきて、ドライバーで1本ずつ締まる。
- * screws = nearby() のまとまり、part = take() の返り値、from = 始まる時刻。返り値 { length, frame(t) }
+ * fine = 細かいネジ山の付いた軸にする（ピックアップのネジ）。screws = nearby() のまとまり、part = take() の返り値、from = 始まる時刻。返り値 { length, frame(t) }
  */
-export function screwing(fx, part, screws, { from = 0, noise }) {
+export function screwing(fx, part, screws, { from = 0, noise, fine = false }) {
   const turn = Math.min(300, 2600 / Math.max(1, screws.length));
   const rows = screws.toSorted((a, b) => b.center.y - a.center.y || a.center.x - b.center.x);
   const list = rows.map((screw, i) => {
@@ -63,8 +64,9 @@ export function screwing(fx, part, screws, { from = 0, noise }) {
     const shank = group(holder);
     shank.position.set(screw.center.x, screw.center.y, screw.center.z);
     shank.scale.z = side;
-    mesh(turned([[0, -15], [1.5, -12], [1.5, 0]], 10), steel(), shank);
-    for (let k = 0; k < 6; k++) mesh(turned([[1.5, -11 + k * 1.8], [2.3, -10.4 + k * 1.8], [1.5, -9.8 + k * 1.8]], 10), steel(), shank);
+    if (fine) mesh(turned(threads(1.25, 20), 10), steel(), shank);
+    else mesh(turned([[0, -15], [1.5, -12], [1.5, 0]], 10), steel(), shank);
+    for (let k = 0; k < (fine ? 0 : 6); k++) mesh(turned([[1.5, -11 + k * 1.8], [2.3, -10.4 + k * 1.8], [1.5, -9.8 + k * 1.8]], 10), steel(), shank);
     holder.visible = false;
     return { holder, screw, side, top, fall: from + EACH * i };
   });
