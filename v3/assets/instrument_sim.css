@@ -148,6 +148,8 @@
 .isim-brief { container-type: inline-size; }
 .isim-brief .isim-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 440px) { .isim-brief .isim-thumbs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* 選んだ見本の下に選択の行が入っても、横の枠を空けない */
+.isim-brief .isim-thumbs, .isim-small .isim-thumbs { grid-auto-flow: dense; }
 .isim-thumbs .isim-more { align-content: center; border-style: dashed; color: var(--muted); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
