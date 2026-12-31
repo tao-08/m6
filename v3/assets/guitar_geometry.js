@@ -376,7 +376,7 @@ export function rayHit(poly, [fx, fy], [tx, ty]) {
  * 同じ色が重なるだけなので、角の先や深いえぐれでもつぶれたり外へはみ出したりしない
  * thrifty = なめらかな所は扇を省き、隣の辺と内側の点をそろえる（何枚も重ねる線で面を減らす）
  */
-export function band(poly, width, z, thrifty = false) {
+export function band(poly, width, z, thrifty = false, skip = null) { // skip(x, y) = 帯を描かない所
   const points = poly.filter(([x, y], i) => { const [px, py] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - px, y - py) > 1e-4; });
   let area = 0;
   points.forEach(([x, y], i) => { const [nx, ny] = points[(i + 1) % points.length]; area += x * ny - nx * y; });
@@ -393,6 +393,7 @@ export function band(poly, width, z, thrifty = false) {
   };
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length];
+    if (skip?.(...a) && skip(...b)) return;
     const n = normals[i];
     const inner = (q, m) => [q[0] + m[0] * width, q[1] + m[1] * width];
     if (thrifty) {
