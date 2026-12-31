@@ -8,7 +8,7 @@ import { soundOf } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
 import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
-import { createAmpView, hasWhole } from './instrument_amp_view.js';
+import { createAmpView } from './instrument_amp_view.js';
 import { pickArt } from './instrument_pick.js';
 import { FADE, createTape } from './instrument_tape.js';
 
@@ -469,7 +469,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       inside.node.toggleAttribute('hidden', !kind || !looking);
       ways.hidden = !looking;
       if (!kind) { if (room) pose(); return; }
-      const views = [['平面', 'flat'], ['3D', 'inside'], ...(hasWhole(kind) ? [['透視', 'whole']] : [])], look = () => inside.draw(kind, views.some(([, id]) => id === how) ? how : 'inside', knobsOf(kind).mode, knobsOf(kind));
+      const views = [['平面', 'flat'], ['3D', 'inside'], ['透視', 'whole']], look = () => inside.draw(kind, how, knobsOf(kind).mode, knobsOf(kind));
       if (looking) look();
       ways.replaceChildren(switcher('', 'アンプの中の見え方', views.map(([text, id]) => [text, id === how, () => { how = id; look(); }]), () => {}));
       modes.hidden = !AMPS[kind].modes;
