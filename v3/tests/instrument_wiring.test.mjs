@@ -122,12 +122,12 @@ test('つながった穴の中に、厚さの無い板が立たない。アコ�
   assert.equal(list.filter(([x, y, z]) => Math.abs(x) < 0.09 && Math.abs(y) < 0.14 && z > low + (high - low) * 0.4).length, 0);
 });
 
-test('線は、まっすぐ張ったときより長く、両端は動かず、底より下へ垂れない', async () => {
+test('線は、まっすぐ張ったときより少しだけ長く、余りすぎず、両端は動かず、底より下へ垂れない', async () => {
   const { slacken } = await import('../assets/guitar_inside.js');
   const along = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);
   for (const long of [0.03, 0.08, 0.25]) {
     const line = [[0, 0, 0], [long / 2, 0, -0.004], [long, 0, 0]], made = slacken(line, () => true, -0.01);
-    assert.ok(along(made) > along(line) * 1.08, String(long));
+    assert.ok(along(made) > along(line) * 1.01 && along(made) < along(line) * 1.09, `${long} ${along(made) / along(line)}`);
     assert.deepEqual([made[0], made.at(-1)].flat().map((v) => +v.toFixed(6)), [0, 0, 0, long, 0, 0]);
     assert.ok(made.every((p) => p[2] >= -0.0101));
   }

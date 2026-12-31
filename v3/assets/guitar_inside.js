@@ -955,7 +955,7 @@ function hangPickup(b, { m, u, v, x, y, z, how }, level, low) {
 }
 
 /**
- * 線にたるみを持たせる。まっすぐ張ったときより長くし、左右へゆるく波打たせて、下へも少し垂らす。両端とその向きは変えない
+ * 線にたるみを持たせる。まっすぐ張ったときより長くし、同じ側へゆるく曲げて、下へも少し垂らす。両端とその向きは変えない。余らせすぎると、線どうしが絡んで見える
  * free(x, y, ox, oy) = もとの (ox, oy) の代わりに (x, y) を通ってよいか、floor = いちばん低い高さ
  */
 export function slacken(line, free, floor) {
@@ -963,10 +963,10 @@ export function slacken(line, free, floor) {
   const taut = along(line);
   if (taut < 14 * MM) return line;
   const curve = new THREE.CatmullRomCurve3(line.map((p) => V(...p)), false, 'centripetal');
-  const long = curve.getLength(), n = Math.max(4, Math.round(long / (9 * MM))), waves = Math.max(1, Math.round(long / (46 * MM)));
-  const base = curve.getSpacedPoints(n), want = taut + Math.max(taut * 0.1, 4 * MM);
+  const long = curve.getLength(), n = Math.max(4, Math.round(long / (9 * MM))), waves = Math.max(1, Math.round(long / (110 * MM)));
+  const base = curve.getSpacedPoints(n), want = taut + Math.max(taut * 0.02, 1.5 * MM);
   let best = line;
-  for (const first of [1, -1]) for (let high = 2; high <= 12; high++) {
+  for (const first of [1, -1]) for (let high = 1; high <= 8; high++) {
     const points = base.map((p, i) => {
       if (!i || i === n) return p.toArray();
       const wave = Math.sin(Math.PI * waves * i / n) * first, way = base[i + 1].clone().sub(base[i - 1]), flat = Math.hypot(way.x, way.y) || 1;
