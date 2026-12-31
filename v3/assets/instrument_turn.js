@@ -13,7 +13,7 @@ import { MM } from './guitar_rules.js';
 const SWEEP = 300 * Math.PI / 180; // 端から端までに回る角度。CTS の 450G（ギターの定番のポット）の軸は 300° 回る
 const PULL = 160; // 小さいつまみを、端から端まで回すのに動かす長さ（px）
 const STEP = 24; // 切り替えを1段動かす長さ（px）。大きく見えていれば、実際の間隔
-const PULLED = 4.5 * MM; // つまみを引き上げる高さ（推定）
+const PULLED = 4.3 * MM; // つまみを引き上げる高さ（Bourns の引き上げポット PDB183 の仕様）
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 
 /** active = つまみを回せるときか（省くと、いつでも）、object = 今の楽器（buildInstrument の形。無ければ null）、lefty = 左利きか、draw = 描き直す */
@@ -42,6 +42,20 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     }
     position.needsUpdate = normal.needsUpdate = true;
   }
+  /** 回すつまみ。胴のつまみの後に、上の角の回路のローラー */
+  const spotsOf = (mesh) => [...mesh.userData.knobs, ...(mesh.userData.rollers || []).map((v) => ({ ...v, roll: true }))];
+  const knobList = () => [...player.knobs(), ...player.rollers()];
+  /** ローラーの円盤を by だけ転がす。軸は横向きで、面の下にある（半径 12.7mm） */
+  function roll(mesh, { y, z, from, to }, by) {
+    const { position, normal } = mesh.geometry.attributes, [c, s, axis] = [Math.cos(by), Math.sin(by), z - 12.7 * MM];
+    for (let i = from; i < to; i++) {
+      const [py, pz, ny, nz] = [position.getY(i) - y, position.getZ(i) - axis, normal.getY(i), normal.getZ(i)];
+      position.setY(i, y + py * c - pz * s); position.setZ(i, axis + py * s + pz * c);
+      normal.setY(i, ny * c - nz * s); normal.setZ(i, ny * s + nz * c);
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  }
+  const NOTCH = 0.095; // 刻みの1周期（rad）。円盤は丸ごと回さず、この中で送って、回り続けて見せる
   /** 引き上げるつまみが切り替えを兼ねていれば、その切り替え */
   const pullOf = (n) => player.switches()?.sets.find(({ at }) => at[0] === 'pull' && at[1] === n);
   let lifts = [];
@@ -117,21 +131,22 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   function sync() {
     const mesh = meshNow();
     if (!mesh?.userData.knobs) return;
-    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; lifts = []; angles = mesh.userData.knobs.map(() => 0); }
-    const list = player.knobs();
-    mesh.userData.knobs.forEach((_, n) => {
+    if (turnedMesh !== mesh) { turnedMesh = mesh; levers = []; lifts = []; angles = spotsOf(mesh).map(() => 0); }
+    const list = knobList();
+    spotsOf(mesh).forEach((spot, n) => {
       const up = pullOf(n)?.value ? PULLED : 0;
       if (up !== (lifts[n] || 0)) { lift(mesh, n, up - (lifts[n] || 0)); lifts[n] = up; }
       const knob = list[n], angle = knob ? (knob.rest - knob.value) * SWEEP * (lefty() ? -1 : 1) : 0; // 時計回りに上がる。左利きは鏡像なので逆に回す
-      if (Math.abs(angle - angles[n]) < 1e-4) return;
-      rotate(mesh, n, angle - angles[n]);
-      angles[n] = angle;
+      const next = spot.roll ? angle - NOTCH * Math.round(angle / NOTCH) : angle;
+      if (Math.abs(next - angles[n]) < 1e-4) return;
+      if (spot.roll) roll(mesh, spot, next - angles[n]); else rotate(mesh, n, next - angles[n]);
+      angles[n] = next;
     });
     syncLevers(mesh);
   }
   /** 画面の点に最も近いつまみ { n, cx, cy, r } か切り替え { lever, cx, cy, r, way 動かす向き, step 1段の px }。裏を向いているときは無し */
   function find(e) {
-    const mesh = meshNow(), list = player.knobs();
+    const mesh = meshNow(), list = knobList();
     if (!mesh?.userData.knobs || !active()) return null;
     mesh.updateWorldMatrix(true, false);
     const box = canvas.getBoundingClientRect(), at = new THREE.Vector3();
@@ -139,11 +154,11 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     const ahead = (x, y, z) => at.set(x, y, z).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z < -camera.near; // カメラの後ろの点は、画面では反対側に大きく広がって写る
     const show = (x, y, z) => { at.set(x, y, z).applyMatrix4(mesh.matrixWorld).project(camera); return [box.left + (at.x + 1) / 2 * box.width, box.top + (1 - at.y) / 2 * box.height]; };
     let best = null;
-    mesh.userData.knobs.forEach(({ x, y, z, r }, n) => {
+    spotsOf(mesh).forEach(({ x, y, z, r, roll }, n) => {
       if (!list[n]?.label || ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dy]) => ahead(x + dx, y + dy, z))) return;
       const [cx, cy] = show(x, y, z), wide = Math.max(...[[r, 0], [0, r]].map(([dx, dy]) => { const [px, py] = show(x + dx, y + dy, z); return Math.hypot(px - cx, py - cy); }));
       const far = Math.hypot(e.clientX - cx, e.clientY - cy);
-      if (far <= Math.max(wide * 1.15, e.pointerType === 'touch' ? 18 : 10) && (!best || far < best.far)) best = { n, cx, cy, r: wide, far, spot: [x, y, z], size: r };
+      if (far <= Math.max(wide * 1.15, e.pointerType === 'touch' ? 18 : 10) && (!best || far < best.far)) best = { n, roll, cx, cy, r: wide, far, spot: [x, y, z], size: r };
     });
     if (turnedMesh === mesh && player.switches()) for (const lever of levers) {
       if (!ahead(...lever.foot)) continue;
@@ -168,7 +183,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   const setText = ({ names, value }) => names[value];
   function tell() {
     const box = stage.getBoundingClientRect();
-    if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : hold.lever.role === 'set' ? setText(setOf(hold.lever, player.switches())) : names[now]; } else { const knob = player.knobs()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
+    if (hold.lever) { const { names, now, on } = player.switches(); label.textContent = hold.lever.role === 'mode' ? (on ? 'アクティブ' : 'パッシブ') : hold.lever.role === 'set' ? setText(setOf(hold.lever, player.switches())) : names[now]; } else { const knob = knobList()[hold.n]; label.textContent = `${knob.label} ${Math.round(knob.value * 10)}`; }
     label.hidden = false;
     const half = label.offsetWidth / 2 + 6;
     label.style.left = `${Math.min(box.width - half, Math.max(half, hold.cx - box.left))}px`;
@@ -183,7 +198,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     e.stopImmediatePropagation();
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);
-    hold = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, value: found.lever ? startOf(found.lever) : player.knobs()[found.n].value, moved: false };
+    hold = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, value: found.lever ? startOf(found.lever) : knobList()[found.n].value, moved: false };
     tell();
   }, true);
   stage.addEventListener('pointermove', (e) => {
@@ -193,12 +208,12 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     if (hold.lever) { hold.moved ||= Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 6; flickBy(((e.clientX - hold.x) * hold.way[0] + (e.clientY - hold.y) * hold.way[1]) / hold.step); return; }
     const [dx, dy] = [e.clientX - hold.x, e.clientY - hold.y];
     let by = (dx - dy) / PULL;
-    if (hold.r >= ROUND) { // 画面で時計回りなら正
+    if (hold.r >= ROUND && !hold.roll) { // 画面で時計回りなら正
       const [ax, ay, bx, by2] = [hold.x - hold.cx, hold.y - hold.cy, e.clientX - hold.cx, e.clientY - hold.cy];
       by = Math.min(Math.hypot(ax, ay), Math.hypot(bx, by2)) < 8 ? 0 : Math.atan2(ax * by2 - ay * bx, ax * bx + ay * by2) / SWEEP;
     }
     Object.assign(hold, { x: e.clientX, y: e.clientY, value: Math.min(1, Math.max(0, hold.value + by)), moved: hold.moved || Boolean(by) });
-    player.turn(player.knobs()[hold.n].name, hold.value);
+    player.turn(knobList()[hold.n].name, hold.value);
     sync(); draw(); tell();
   }, true);
   /** つかんだときの位置 */
@@ -242,7 +257,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
     if (lever) { if (!moved && e.type === 'pointerup') tap(lever); return; }
     const pull = !moved && e.type === 'pointerup' && pullOf(n);
     if (pull) { player.flickSet(pull.id, 1 - pull.value); sync(); draw(); }
-    if (moved) player.turn(player.knobs()[n].name, value, true);
+    if (moved) player.turn(knobList()[n].name, value, true);
   };
   stage.addEventListener('pointerup', release, true);
   stage.addEventListener('pointercancel', release, true);

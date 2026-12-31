@@ -112,13 +112,13 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   if (pick.clear) { clearKnob(b, { ...dial, paint: metal === METALS[1] ? 'gold' : 'black' }); return true; }
   if (pick.cut) { cutKnob(b, { ...dial, under }); return true; }
   if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
-  if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
-  if (pick.wood) { woodKnob(b, { ...at, hex }); return true; }
+  if (pick.chicken) { chickenKnob(b, { ...dial, hex }); return true; }
+  if (pick.wood) { woodKnob(b, { ...dial, hex }); return true; }
   if (pick.kind === 'rimmed') { rimmedKnob(b, { ...at, metal, hex }); return true; }
   // 印字のある樹脂。文字の色は、樹脂の明るさに合わせる
   const { kind, text, small, ...own } = pick;
   const words = Array.isArray(c?.knobKind?.text?.[n]) ? null : c?.knobKind?.text?.[n];
-  if (kind === 'fluted') flutedKnob(b, { ...at, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+  if (kind === 'fluted') flutedKnob(b, { ...dial, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
   else {
     const ink = bright(hex) ? '#33312f' : '#eeeade';
     printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), text: words || (n ? 'TONE' : 'VOLUME') });

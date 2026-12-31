@@ -267,7 +267,7 @@ export function rimmedKnob(b, { metal, hex = '#63666d', ...at }) {
   put(lathed([[9.9, 15], [9.2, 15.9]], 40), metal, 'metal');
   spunDisc(put, 9.2, 15.9, hex);
 }
-export function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
+export function realKnob(b, { kind, x, y, z, r, size, color, cap, line, turn = FULL }) {
   const knurl = kind === 'knurled';
   let g = new THREE.LatheGeometry(KNOBS[kind].map(([w, h]) => new THREE.Vector2(w * r, h)), knurl ? 44 : 32);
   if (knurl) { // 側面の半径を1つおきに引っ込めて、縦の刻みにする
@@ -283,13 +283,13 @@ export function realKnob(b, { kind, x, y, z, r, size, color, cap, line }) {
   if (kind === 'dome') return;
   const top = z + 0.0182;
   b.add(circle(r * Math.min(size, 0.66), x, y, top, 24), cap);
-  if (line) b.add(new THREE.PlaneGeometry(r * 0.1, r * 0.55).translate(0, r * 0.3, 0).rotateZ(0.5).translate(x, y, top + 0.0004), line);
+  if (line) b.add(new THREE.PlaneGeometry(r * 0.1, r * 0.55).translate(0, r * 0.3, 0).rotateZ(turn + PI / 2).translate(x, y, top + 0.0004), line);
   if (kind === 'skirt') { // 裾の目盛り
     for (let i = 0; i < 11; i++) b.add(new THREE.PlaneGeometry(r * 0.055, r * 0.17).translate(0, r * 1.03, 0.0043).rotateZ((i - 5) * 0.48).translate(x, y, z), '#4a4a50');
   }
 }
 /** 形の決まったつまみ。fluted = 側面を6か所くぼませた黒いつまみ、stacked = 太い台に細い軸を重ねた2段 */
-export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line }) {
+export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line, turn = FULL }) {
   const put = (geo, color, finish) => b.add(geo.rotateX(PI / 2).translate(x, y, z), color, finish && { finish });
   const n = detail > 2 ? 60 : 24;
   const profile = [[1, 0], [1, 0.0028], [0.86, 0.0048], [0.8, 0.0135], [0.74, 0.0152], [0.7, 0.0155], [0, 0.0155]];
@@ -305,7 +305,7 @@ export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line 
   g.computeVertexNormals();
   put(g, hex);
   b.add(circle(r * 0.52, x, y, z + 0.0158, 24), cap || hex, cap === METAL ? { finish: 'metal' } : undefined);
-  if (line) b.add(box(r * 0.1, r * 0.42, 0.0006, V(0, r * 0.68, 0)).translate(x, y, z + 0.0158), line);
+  if (line) b.add(box(r * 0.1, r * 0.42, 0.0006, V(0, r * 0.68, 0)).rotateZ(turn + PI / 2).translate(x, y, z + 0.0158), line);
 }
 /**
  * 透明の樹脂のスピードノブ（PRS）。形は外側の円すい台だけで、中の塗装面・数字・屈折は材質 'lens:色'（instrument_knob.js）が描く。

@@ -508,6 +508,8 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing, touchable = 
 
   /** 楽器のつまみ。胴のつまみと同じ並び。rest = 組み立てたときの向きに当たる位置 */
   const knobs = () => { const rest = sound ? restOf(sound) : {}; return (sound?.knobs ?? []).map((name) => ({ name, label: flicked.rhythm || (sound.eq && !on && 'BM'.includes(name)) ? null : labelOf(sound, name, on), value: turns[name], rest: rest[name] })); };
+  /** 3D の、上の角の回路のローラー（ネックに近い順。スイッチに近い方が音量）。回路が無い楽器は空 */
+  const rollers = () => (sound?.switches.some((v) => v.id === 'rhythm') ? ['RV', 'RT'].map((name) => ({ name, label: `リズム ${labelOf(sound, name, on)}`, value: turns[name], rest: 1 })) : []);
   /** 3D のつまみを回したとき。done = 手を離した（音を作り直して鳴らす） */
   function turn(name, value, done = false) {
     turns[name] = value;
@@ -542,5 +544,5 @@ export function createPlayer({ voice, amps, onFlow, onTurn, onRing, touchable = 
 
   /** つまみの名前。選んだ差し込み口で効かないつまみは無し */
   const dialOf = (kind, id) => (works(kind, id) ? dialName(kind, id) : undefined);
-  return { set, warm, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, turn, switches, flick, flickUsed, flickMode, flickSet, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
+  return { set, warm, groups, panels, jacks, dialOf, plug: (jack) => plug(jack), spotNow: () => at ?? spots()[1], demo, stop, knobs, rollers, turn, switches, flick, flickUsed, flickMode, flickSet, touch, strings, bend, voice: () => sound, scale: () => sound.scale };
 }
