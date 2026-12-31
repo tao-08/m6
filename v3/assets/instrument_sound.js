@@ -101,8 +101,9 @@ function stringOf(p, pre, i, count, scale) {
   const mass = lerpTable(WEIGHTS[!wound ? 'steel' : bass ? 'bass' : acoustic ? 'bronze' : 'nickel'], gauge) * (gauge / 1000) ** 2 * POUND_INCH * (type.weight || 1);
   // 巻き弦の硬さは、ほぼ芯の太さで決まる。芯の太さは公表が少ないので、よくある太さから直線で置いた
   const core = !wound ? d : (bass ? 0.0145 + 0.09 * gauge / 1000 : 0.0045 + 0.31 * gauge / 1000) * INCH;
-  // 磁石に引かれる強さは、弦の鉄の太さに比べる。巻き線は芯より引かれにくいので、4割で数える（推定）
-  const iron = Math.sqrt(core ** 2 + 0.4 * (d ** 2 - core ** 2)) / (0.017 * INCH);
+  // 電圧は、弦の鉄の断面積に比例する（K. T. McDonald, Electric Guitar Pickups の式13。kirkmcd.princeton.edu/examples/guitar.pdf）。0.025 インチの鉄の弦を 1 とする。
+  // 巻き線は芯より引かれにくいので、4割で数える（推定）。ベースは、細い弦のほうが大きい実測（sound-au.com）と逆になるので、太さに比べたままにする
+  const area = core ** 2 + 0.4 * (d ** 2 - core ** 2), iron = bass ? Math.sqrt(area) / (0.017 * INCH) : area / (0.025 * INCH) ** 2;
   const midi = OPEN[count][i];
   return { midi, gauge, wound, d, mass, core, ...type, rub: type.rub + (bass ? BASS_RUB : 0), pull: (type.pull || 0) * iron, tension: mass * (2 * scale * pitch(midi)) ** 2, ei: 2e11 * PI * core ** 4 / 64 };
 }

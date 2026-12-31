@@ -29,13 +29,12 @@ const STEPS = { BRIGHT: 'ブライト', BRI: 'ブライト', VIB: 'ビブラー�
 const dialName = (kind, id) => AMPS[kind].labels?.[id] ?? KNOBS[id];
 // チャンネルごとに別のつまみがあるアンプ。[差し込み口の名前からチャンネルを読む形, 別になるつまみ（null はすべて）]
 const SIDES = { fender: [/^\D+/, null], jc: [/^ch\d/, null], svt: [/\d$/, null], vox: [/^\D+/, ['gain']], bassman: [/^\D+/, ['gain']] };
-const VOLTS = { gt: 0.75, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧。ギターは実測（sound-au.com の guitar-voltage.htm、2本・ピックアップ5つ・15通り）の平均に合わせた（1本ずつ弾いた山で約0.3V。コードは SWEPT）。ベースは推定
+const VOLTS = { gt: 0.75, ba: 1.8 }; // 鳴らしている音の大きさ → ピックアップの電圧。ギターは実測（sound-au.com の guitar-voltage.htm の Samick。1弦と6弦を、ピックアップ3つで弾いた電圧の合計）に合わせた。もう1本の Maton は抵抗が 2kΩ と低く、普通のハムバッカーと違うので外した。ベースは推定
 const PEDAL_LOAD = 1e6; // エフェクターの入力の抵抗（Ω）。オフでもバッファを通る（pedal_model.js の PEDAL_INPUT）
 const PEDALS = [['', 'なし'], ['od3', 'OD-3'], ['bd2', 'BD-2']];
 const STRUM = 0.028; // 隣の弦へ移る時間（秒）
-// 続けて弾く弦の、1本だけ弾くときに対する大きさ。実測では、コードは1音の約1.4倍（sound-au.com の guitar-voltage.htm、ピックアップ5つの平均の RMS）。
-// 同じ強さで6本を足すと 2.6倍になり、アンプが早く頭打ちになる。1本あたりに直すと 1.4 / 2.6
-const SWEPT = 0.54;
+// 続けて弾く弦の、1本だけ弾くときに対する大きさ。ギターは、VOLTS と同じ実測で、E のコードが1弦と6弦の平均の約2倍になる値。ほかは前に置いた値のまま（推定）
+const SWEPT = { gt: 0.85, ba: 0.54, ac: 0.54 };
 const TOOLS = { finger: '指', nylon: 'ナイロン', celluloid: 'セルロイド', tortex: 'トーテックス', ultem: 'ウルテム' }; // ピックは柔らかい順
 const SLOTS = ['フロント', 'センター', 'リア'];
 const SPOTS = { gt: [0.03, 0.12, 0.25], ba: [0.04, 0.15, 0.3], ac: [0.04, 0.14, 0.26] }; // 弾く位置 [最小, 最初, 最大]。駒から m
@@ -281,7 +280,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
   async function play(string, fret) {
     if (!sound || !open()) return;
     wake();
-    const at = ac.currentTime, loud = string !== struck.string && at - struck.at < STRUM * 2 ? SWEPT : 1; // 弦をなでて弾いたときも、コードと同じ
+    const at = ac.currentTime, loud = string !== struck.string && at - struck.at < STRUM * 2 ? SWEPT[sound.pre] : 1; // 弦をなでて弾いたときも、コードと同じ
     struck = { string, at };
     const turn = strumTurn, { entry, sung } = await sungOf(string, fret);
     if (sung && turn === strumTurn) sing(string, fret, entry, sung, ac.currentTime, loud);
@@ -306,7 +305,7 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
     if (turn !== strumTurn) return; // 計算の間に別の音を頼まれた
     const now = ac.currentTime + 0.01;
     let n = 0;
-    list.forEach((one, i) => { if (one?.sung) sing(i, frets[i], one.entry, one.sung, now + gap * n++, gap < STRUM * 2 ? SWEPT : 1); else hush(i, now); });
+    list.forEach((one, i) => { if (one?.sung) sing(i, frets[i], one.entry, one.sung, now + gap * n++, gap < STRUM * 2 ? SWEPT[sound.pre] : 1); else hush(i, now); });
   }
   /** どのタブからでも鳴らせる、今の楽器の1音。ギターは E のコード、ベースは開放弦を順に */
   const demo = () => { if (sound) strum(sound.bass ? Array(sound.count).fill(0) : CHORDS.E, sound.bass ? 0.45 : STRUM); };
