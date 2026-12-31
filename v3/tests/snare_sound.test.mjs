@@ -22,8 +22,11 @@ for (const [kind, snare] of Object.entries(SNARES)) {
 assert.deepEqual(soundOf('lm402', { shell: '__proto__', hoop: 'x', wires: 'toString' }), soundOf('lm402'));
 assert.equal(soundOf('lm402', { wires: 'off' }).wires, null);
 
-/* 打面だけの一番低い音は、実測の報告（188Hz。Zhao・Rossing）の近く */
-const alone = modelOf(soundOf('lm402', { hoops: { reso: false } })).heads[0][0];
+/* 打面だけの一番低い音。張り 5400N/m（低めの調律）で、実測の報告（188Hz。Zhao・Rossing）の近く。標準の張りはこれより強い */
+const loose = soundOf('lm402', { hoops: { reso: false } });
+assert.ok(loose.batter.tension > 5400);
+loose.batter.tension = 5400;
+const alone = modelOf(loose).heads[0][0];
 assert.ok(alone.m === 0 && alone.f > 170 && alone.f < 205, `${alone.f}`);
 
 /* ボルトとストレイナー。締めると高くなり、1本だけ緩めると対の振動がずれる。標準の回転数は、省いたときと同じ音 */

@@ -95,8 +95,8 @@ const HEADS = {
 };
 /** 標準の締め具合。ボルトが手で締まった所からの回転数 */
 export const TURNS = { batter: 1.5, reso: 2.6 };
-/** 標準の締め具合での張り（N/m）。LM402 の動画（中くらいの調律。一番低い音が約220Hz）に高さを合わせた */
-export const TENSION = { batter: 5400, reso: 2600 };
+/** 標準の締め具合での張り（N/m）。打面は LM402 の動画の中くらいの調律（一番低い音 約220Hz）に合わせた。裏面は推定 */
+export const TENSION = { batter: 7200, reso: 2600 };
 const SLACK = 250; // 手で締めただけの張り（N/m。推定）
 const HOOP_EVENS = { diecast: 0.5, triple: 0.8, triple16: 0.9, triplebrass: 0.85, wood: 0.5 }; // ボルトごとのむらが、ヘッドに残る割合。硬いフープほどならされる（推定）
 
