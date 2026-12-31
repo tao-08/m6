@@ -40,7 +40,7 @@ export const guardSwatches = (metal) => PICKGUARD_COLORS.map((c, i) => (i === 14
 export const STANDARD_BRIDGES = {
   0: [2, 3], 1: [0, 4, 1, 3, 2], 2: [0, 6, 1, 16, 2], 3: [2, 0, 7, 5, 1], 5: [0, 12, 1, 10], 6: [0, 6, 1, 10, 14, 18, 2],
   7: [0, 15, 10, 2], 8: [0, 2], 9: [2, 9, 11, 3], 11: [0, 6, 12, 1], 12: [1, 8, 0], 13: [2, 0, 3], 14: [7, 0, 5], 15: [2, 0, 3],
-  16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [1, 8, 0],
+  16: [0, 12], 17: [0, 12], 18: [0], 19: [0], 20: [0], 21: [6, 0], 22: [6, 0], 23: [1, 8, 0], 24: [8, 1, 0],
 };
 /*
  * 編集画面の部品の欄に最初から並べる番号（標準のほかに4つ。標準と同じ物は飛ばすので、その分は5つ目から）。残りは「さらに表示」で選ぶ。並びは、そのモデルでよく使われる順。
@@ -70,7 +70,7 @@ const FEATURED = {
 /** 標準と見た目が同じ番号 { 形: { 部品: 番号 } }。最初の枠を無駄にしないよう「さらに表示」に回す。部品の標準を変えたら tests/instrument_parts.test.mjs が知らせる */
 export const SAME_AS_STANDARD = {
   gt: {
-    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2 }, 6: { Peg: 1, PegButton: 2, Knob: 5 }, 7: { Peg: 1, PegButton: 2 },
+    0: { Peg: 1, PegButton: 1 }, 1: { Peg: 1, PegButton: 1 }, 2: { Peg: 1, PegButton: 2 }, 3: { PegButton: 1 }, 5: { Peg: 1, PegButton: 2, Knob: 5 }, 6: { Peg: 3, PegButton: 3, Knob: 5 }, 7: { Peg: 3, PegButton: 3 },
     8: { PegButton: 1 }, 9: { Peg: 4, PegButton: 3, Knob: 7 }, 10: { PegButton: 1 }, 11: { PegButton: 2 }, 12: { Peg: 3, PegButton: 3 }, 13: { PegButton: 5, Knob: 9 }, 14: { PegButton: 1, Knob: 8 }, 15: { PegButton: 3 },
     16: { PegButton: 5 }, 17: { PegButton: 5 }, 18: { PegButton: 5 }, 19: { PegButton: 1 }, 21: { PegButton: 1 }, 22: { PegButton: 1 }, 23: { PegButton: 4 }, 24: { Peg: 3, PegButton: 3 },
   },
