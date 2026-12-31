@@ -195,7 +195,9 @@ function stringed(p, bass, detail = 1) {
     tongue = { ...body.curves.tongue, joint: jointOf(poly), half: (y) => nut + (most - nut) * (top - y) / (top - foot) };
   }
   const fHoles = p[`${pre}FHole`] && body.curves?.fHoles;
-  const holes = fHoles ? holeOutlines(fHoles, body.curves.scale, real?.holes || 1, detail) : [];
+  const mouth = !bass && p.real && body.curves?.hole; // アコースティックの丸い穴
+  const holes = fHoles ? holeOutlines(fHoles, body.curves.scale, real?.holes || 1, detail)
+    : mouth ? [Array.from({ length: detail > 1 ? 48 : 20 }, (_, i) => { const [k, a] = [body.curves.scale / 1000, i / (detail > 1 ? 48 : 20) * PI * 2]; return [(mouth[0] + mouth[2] * Math.cos(a)) * k, (-mouth[1] + mouth[2] * Math.sin(a)) * k]; })] : [];
   const painted = Boolean(fHoles?.painted); // 穴はあけず、縁の線だけを描いた形
   const open = p.real && holes.length > 0 && !painted; // リアルは実際に穴をあける
   const well = detail > 2 && body.curves?.jackWell ? jackWell(body.curves) : null;
@@ -400,11 +402,12 @@ function stringed(p, bass, detail = 1) {
   if (open) {
     const at = body.curves.bridge;
     const feet = bass ? 0 : BRIDGE_FEET[INSIDES[p.gtShape]];
-    const airy = Boolean(feet); // 中央に木が無く、左右の穴が1つの空洞につながる
+    const box = !bass && INSIDES[p.gtShape] === 'box';
+    const airy = Boolean(feet) || box; // 中央に木が無く、左右の穴が1つの空洞につながる
     for (const outlines of airy ? [holes] : holes.map((outline) => [outline])) {
       holePocket(b, outlines, height, {
         poly, bridge: -(at[1] + at[3] / 2) * body.curves.scale / 1000, middle: airy ? 0 : 0.06, wood: p.bareWood || '#d9ae72', fine: detail > 2 ? 0.0105 : 0.018,
-        feet, grain: solid, label: airy && p.real && LABELS[p.gtShape] ? { model: LABELS[p.gtShape], lefty: p.lefty } : null,
+        feet, box, grain: solid, label: airy && p.real && LABELS[p.gtShape] ? { model: LABELS[p.gtShape], lefty: p.lefty } : null,
         floor: -rim + (shaped ? 0.014 : 0.005), // 腹を削る形は、削った面より上に
       });
     }
@@ -428,7 +431,7 @@ function stringed(p, bass, detail = 1) {
     const [hx, hy, hr] = body.curves.hole;
     const [rx, ry, rr, rw] = body.curves.rosette;
     const ring = rim + (body.curves.art ? 0.0014 : 0.0028); // 大きなピックガードは、穴のまわりの輪に重なる
-    b.add(circle(hr * k, hx * k, -hy * k, rim + 0.0028, detail > 1 ? 36 : 16), '#1d1210');
+    if (!open) b.add(circle(hr * k, hx * k, -hy * k, rim + 0.0028, detail > 1 ? 36 : 16), '#1d1210');
     b.add(new THREE.RingGeometry((rr - rw / 2) * k, (rr + rw / 2) * k, detail > 1 ? 40 : 16).translate(rx * k, -ry * k, ring), '#3b3f42');
   }
   const guard = p[`${pre}Guard`];
@@ -1311,6 +1314,7 @@ function stringed(p, bass, detail = 1) {
   const neckFrom = b.size();
   // 指板がネックの木より先へ出る長さ。差し込み口とピックアップの穴の間の壁を、実物の厚みに合わせる（ディンキーの胴4本・パシフィカの胴2本の写真で約4〜10mm）
   const overhang = p.making && !bass && [13, 15].includes(p.gtShape) ? 5 * MM : 0;
+  let shortAt = null; // 丸い穴のある形の、指板の下の木の範囲と、その端
   let plug = null; // 胴に入る所のネックの木の範囲（楽器工房で、四角い差し込みに替える）
   // SG は、ネックを指板の端（ピックガードの上端）で終える。胴の付け根まで木を伸ばすと、ピックガードに重なる
   const shortNeck = detail > 2 && !bass && p.gtShape === 6;
@@ -1454,9 +1458,11 @@ function stringed(p, bass, detail = 1) {
           const cut = p.making && detail > 2 ? spans(poly, 0, 0).at(-1) : null; // 組み立てる途中は、胴に入る所を分けておく
           const part = (from, to) => addWood(b, roundNeck(wide, from, to, high, shaft, body.curves.heelCap && detail > 2 ? HEEL_SIDES : round), [neckWood, neckFinish, neckDark], neckCuts); // 指板の端まで木を通して、下を空けない
           if (cut) plug = [b.size()];
+          if (mouth) shortAt = [b.size()];
           if (cut) part(Math.min(base, foot), cut);
           plug?.push(b.size());
           part(cut ?? Math.min(base, foot), join);
+          shortAt?.push(b.size(), Math.min(base, foot) + 1 * MM);
         }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
@@ -1764,6 +1770,7 @@ function stringed(p, bass, detail = 1) {
       fretWrap(b, { y, long, wide: neckAt(y), nut: top, seam, top: stringTop(top), back: [deep[0], Math.max(...deep)].map((d) => d + 0.0008), mm: MM, detail });
     }
   }
+  if (shortAt) b.shift(shortAt[0], (y, z, x) => (y < shortAt[2] ? Math.min(0, z - height(x, y) - 0.2 * MM) : 0), shortAt[1]); // 木の端が穴の中に見えないように、胴の表まで薄くする
   let bolts = [];
   let pickupHoles = []; // 板に開いている、ピックアップの穴
   const inside = p.making && p.real && detail > 2 ? makeInside() : null;
@@ -1820,8 +1827,12 @@ function stringed(p, bass, detail = 1) {
       : direct ? { half: directHalf + 0.0003, foot, end: brink(0), level, bolted: true }
       : { half: (real ? real.neck[1] * unit : width) * 0.36, foot: Math.min(base, joint || topY) - 0.03, end: Math.max(...[-0.015, 0, 0.015].flatMap((x) => spans(poly, 0, x).slice(-1))), level: surf(0, base) - 22 * MM };
     // 接着の形は、差し込みがピックアップの穴まで届く。薄い壁になる所は残さない（レスポール1954年など実物3本の写真）
-    const lip = pickupAt.length ? Math.max(...[...listed, ...pickupAt].map((v) => v.y + v.h / 2)) : -Infinity;
-    if (!socket.bolted) socket.foot = glueFoot(socket.foot, lip);
+    const dug = [...listed, ...rest], lip = dug.length ? Math.max(...dug.map((v) => v.y + v.h / 2)) + 0.7 * MM : -Infinity; // 実際に掘る穴の縁
+    if (!socket.bolted) {
+      const under = Math.min(...dug.filter((v) => v.y + v.h / 2 > lip - 10 * MM).map((v) => v.y - v.h / 2));
+      socket.foot = Math.max(glueFoot(socket.foot, lip), under + 4 * MM); // 穴の向こう側までは出さない
+      if (socket.foot < lip) socket.lip = lip;
+    }
     if (!socket.bolted && plug) tenon({ ...socket, end: Math.min(socket.end, ...[-1, 1].map((s) => brink(s * socket.half) ?? socket.end)) }, surf, lip); // 付け根が斜めの形で、角が胴の外へ出ないように
     return drawInside(b, {
       bolts, flow: Boolean(p.flow), gaps: holes,
