@@ -114,3 +114,13 @@ assert.throws(() => createAmpPanel('none'));
   svt.setJack('bright2'); assert.ok(!svt.knobs.mid && svt.knobs.treble); // 2つ目のチャンネルに中音は無い
   console.log('  ok   アンプ: 差し込み口はパネルの上にあり、選んだチャンネルのつまみだけがつかめる');
 }
+{
+  const { clothMaterial, meshMaterial } = await import('../assets/amp_cloth.js');
+  for (const kind of AMP_KINDS) {
+    const m = kind === 'hartke' ? meshMaterial() : clothMaterial(kind), { width, height, data } = m.map.image;
+    assert.equal(data.length, width * height * 4, `${kind}: 布の絵の大きさ`);
+    assert.ok(width <= 512 && height <= 768, `${kind}: 布の絵が大きすぎる`);
+    assert.ok(m.normalMap.repeat.equals(m.map.repeat), `${kind}: 色と凹凸の繰り返しがずれている`);
+  }
+  console.log('  ok   アンプ: 前の布と網は全機種にあり、色と凹凸の繰り返しがそろう');
+}

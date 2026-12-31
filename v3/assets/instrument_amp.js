@@ -268,18 +268,19 @@ export function gainStage(rate, { tube, rp = 100e3, rk = 1.5e3, ck = 25e-6, stop
  * 節点: 1 入口, 2 トレブルの上, 3 出力（つまみの中ほど）, 4 分かれ目, 5 トレブルの下, 6 ベースの下, 7 ミドルの中ほど
  */
 /** トーン回路の部品。at = 節点の番号を1つ手前からずらす数、head = 入口の節点。返すのは [部品, つまみを回す関数, 出口の節点, 節点の数] */
-function toneParts({ rt, rb, rm, r4, ct, cb, cm, fender = false, log = false, rx = 1, load = 1e6 }, at = 0, head = 1) {
+function toneParts({ rt, rb, rm, r4, ct, cb, cm, fender = false, vox = false, log = false, rx = 1, load = 1e6 }, at = 0, head = 1) {
   const n = (k) => (k === 1 ? head : k ? k + at : 0);
   const parts = [
     ['C', 1, 2, ct], ['R', 2, 3, rt / 2, 'tHi'], ['R', 3, 5, rt / 2, 'tLo'], ['R', 1, 4, r4],
-    ['C', 4, 5, cb], ['R', 5, 6, rb / 2, 'bass'], ['C', 4, fender ? 6 : 7, cm], ['R', 6, 7, rm / 2, 'mHi'], ['R', 7, 0, rm / 2, 'mLo'],
+    ['C', 4, 5, cb], ['R', 5, 6, rb / 2, 'bass'], ['C', 4, fender || vox ? 6 : 7, cm], ['R', 6, 7, rm / 2, 'mHi'], ['R', 7, 0, rm / 2, 'mLo'],
     ['R', 3, 0, load],
   ].map(([type, a, b, ...rest]) => [type, n(a), n(b), ...rest]);
   const knobs = (c, { bass, mid, treble }) => {
     const t = log ? audio(treble) : treble, m = log ? audio(mid) : mid;
     c.set('tHi', rt * (1 - t)); c.set('tLo', rt * t); c.set('bass', rb * audio(bass) + rx);
     // Fender の形のミドルは、下の端とアースの間の抵抗が変わるだけ。ほかは、中ほどにコンデンサがつながる
-    c.set('mHi', fender ? 1 : rm * (1 - m)); c.set('mLo', rm * m);
+    // AC30 は中音のつまみが無く、低音のつまみの下半分が 10kΩ と並ぶ。低音を最大にすると 10kΩ がつまみで短絡されて、中音がさらに減る
+    c.set('mHi', fender || vox ? 1 : rm * (1 - m)); c.set('mLo', vox ? 1 / (1 / rm + 1 / (rb * (1 - audio(bass)) + 1)) : rm * m);
     c.factor();
   };
   return [parts, knobs, n(3), 7];
@@ -637,7 +638,7 @@ export const AMPS = {
   vox: {
     name: 'AC30', bass: false, knobs: { gain: 0.55, bass: 0.5, mid: 0.5, treble: 0.6, master: 0.6, cut: 0, speed: 0.5, sway: 0 }, noMid: true, switches: { sway: ['', 'VIB', 'TREM'] },
     // カソードの 1.5kΩ と 25μF は、Brilliant と Normal の2つで分け合う。トーン回路の先は 220kΩ どうしで Normal の列と混ざる
-    input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3, rk: 3e3, ck: 12.5e-6, ...HIGH }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9, load: 360e3 }, toneAfter: 1, mix: 0.5,
+    input: { rp: 220e3, b: 275, cc: 500e-12, rl: 500e3, rk: 3e3, ck: 12.5e-6, ...HIGH }, tone: { rt: 1e6, rb: 1e6, rm: 10e3, r4: 100e3, ct: 50e-12, cb: 22e-9, cm: 22e-9, load: 360e3, vox: true, log: true }, toneAfter: 1, mix: 0.5,
     ...jacks('brilliant1', {
       ...pair('vib', { front: voxVibrato, quiet: 3, hidden: 4, mix: 1 }, ['gain', 'master', 'cut', 'speed', 'sway'], 'VIB-TREM'), ...pair('normal', { front: voxNormal, quiet: 3, hidden: 1, mix: 1 }, ['gain', 'master', 'cut']), ...pair('brilliant'),
     }, ['gain', 'bass', 'treble', 'master', 'cut'], ['normal1', 'vib1']),
@@ -645,7 +646,7 @@ export const AMPS = {
     // 帰還なし。出力管はカソードの抵抗で自分の位置が決まり、大きい音で動く
     splitter: { from: 110e3, b: 275, rp1: 100e3, rp2: 100e3, rk: 1.2e3, cin: 47e-9, nfb: 1e9, foot: 100, tail: 47e3, bias: 0, clamp: 10, cut: 250e3 },
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
-    level: 0.599,
+    level: 0.377,
   },
   jc: { name: 'JC-120', bass: false, solid: true, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
