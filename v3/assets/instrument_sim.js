@@ -28,7 +28,7 @@ import { createArm } from './instrument_arm.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_NAMES, PICKGUARD_ORDER, guardSwatches,
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
-  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, familyOf, stringPairOf, versionsOf,
+  BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, SHAPE_ORDER, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, SAME_AS_STANDARD, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES,
 } from './face_instrument_meta.js';
@@ -1309,7 +1309,7 @@ function shapeGroup(title, key) {
   const shape = parts[key];
   const family = familyOf(instrument, shape);
   const shown = family ? family.models[0][0] : versionsOf(instrument, shape)?.[0][0] ?? stringPairOf(instrument, shape)?.[0] ?? shape;
-  const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), null, shown);
+  const group = thumbGroup(title, key, names, (i) => shapeThumb(instrument, i), SHAPE_ORDER[instrument], shown);
   group.classList.add('isim-shapes');
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
   const guard = instrument === 'kb' ? {} : guardChoices(FaceParts, instrument, shape); // 鍵盤にピックガードは無い
