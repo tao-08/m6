@@ -168,6 +168,37 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
   console.log('  ok   アンプ: HA3500 の EQ・コントゥアー・コンプ・出力が、公表の仕様と合う');
 }
 
+/* 入力のジャック: どれも静かで、最大でも発振しない。2つ組の低いほうは、図の抵抗で決まる分だけ小さい。中の絵に渡す値の数は、どのジャックでも同じ */
+for (const [kind, amp] of Object.entries(AMPS)) {
+  assert.ok(amp.jacks[amp.jack], `${kind}: 初めのジャック`);
+  const wide = createAmp(kind, {}, RATE * 2).probe(0).length;
+  for (const [jack, { name, knobs, ohm }] of Object.entries(amp.jacks)) {
+    assert.ok(name && ohm > 5e4 && knobs.every((id) => id in amp.knobs), `${kind} ${jack}`);
+    assert.equal(createAmp(kind, { jack }, RATE * 2).probe(0).length, wide, `${kind} ${jack}: 絵に渡す値の数`);
+    if (jack === amp.jack) continue;
+    const w = play(kind, { jack, ...Object.fromEntries(knobs.filter((id) => !id.startsWith('eq')).map((id) => [id, 1])) }, amp.bass ? 0.9 : 0.6, { seconds: 1, stop: 0.2 });
+    assert.ok(w.every(Number.isFinite) && peak(w) < 25 && peak(w, RATE * 0.8) < 0.03 * peak(w), `${kind} ${jack}: 音を止めても鳴り続ける`);
+    assert.ok(peak(play(kind, { jack }, 0, { seconds: 0.2 }), RATE * 0.1) < 1e-3, `${kind} ${jack}: 無音なのに音が出る`);
+  }
+}
+{
+  const at = (kind, jack, f = 1000, more = {}) => 20 * Math.log10(level(play(kind, { jack, ...more }, 0.002, { f, seconds: 0.2 }), f));
+  for (const [kind, high, low, want] of [['fender', 'vibrato1', 'vibrato2', 6], ['fender', 'normal1', 'normal2', 6], ['bassman', 'bright1', 'bright2', 6], ['vox', 'brilliant1', 'brilliant2', 6], ['vox', 'normal1', 'normal2', 6], ['jc', 'ch1high', 'ch1low', 10], ['jc', 'ch2high', 'ch2low', 10], ['hartke', 'passive', 'active', 10.5]]) assert.ok(Math.abs(at(kind, high) - at(kind, low) - want) < 0.7, `${kind}: ${high} と ${low} の差が ${want}dB でない`);
+  assert.ok(at('marshall', 'high') - at('marshall', 'low') > 20, 'JCM800 の LOW は、増幅が1段少ない');
+  assert.ok(at('bassman', 'bright1', 4000) - at('bassman', 'normal1', 4000) > 3 && Math.abs(at('bassman', 'bright1', 100) - at('bassman', 'normal1', 100)) < 0.5, 'Bassman の BRIGHT は高い音だけ大きい');
+  const lean = (jack) => at('vox', jack, 80) - at('vox', jack, 1000);
+  assert.ok(lean('vib1') < lean('normal1') - 8, 'AC30 の VIB-TREM は低い音が減る');
+  // 音が無いときの電圧が、図の値と合う
+  const volts = (kind, jack, at, node) => createAmp(kind, { jack }, RATE * 2).circuits[at].x[node];
+  for (const [kind, jack, at, node, want] of [['fender', 'normal1', 0, 2, 260], ['fender', 'vibrato1', 1, 3, 2], ['fender', 'vibrato1', 2, 2, 280], ['bassman', 'bright1', 0, 3, 2.5], ['svt', 'normal2', 0, 3, 1.75], ['svt', 'normal2', 1, 2, 230], ['svt', 'normal2', 1, 3, 2.2]]) near(volts(kind, jack, at, node), want, 0.12, `${kind} ${jack} の電圧`);
+  // JC の CH1: つまみ最大・1kHz・入力 69.3mVpp で、出口が図の 9.79Vpp と合う
+  const rate = RATE * 2, p = jcPreamp(rate, AMPS.jc.tone, { one: true }); p.knobs({ bass: 1, mid: 1, treble: 1, master: 1 });
+  let [low, high] = [Infinity, -Infinity];
+  for (let i = 0; i < rate / 2; i++) { const v = p.run(0.0693 / 2 * Math.sin(2 * Math.PI * 1000 * i / rate)); if (i > rate / 4) { low = Math.min(low, v); high = Math.max(high, v); } }
+  near(high - low, 9.79, 0.1, 'JC の CH1 の出口');
+  console.log('  ok   アンプ: ジャックごとに回路が変わり、電圧と大きさが図と合う');
+}
+
 /* 計算の中心（C のファイル）を直したら、作り直して埋め込んである */
 {
   const file = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url)), mark = createHash('sha256').update(file('instrument_amp.c')).digest('hex').slice(0, 16);
@@ -208,7 +239,7 @@ console.log('  ok   アンプ: プレゼンスとカットが、高い音だけ�
 }
 
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
-for (const [kind, tubes] of [['fender', 4], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4], ['hartke', 5]]) {
+for (const [kind, tubes] of [['fender', 5], ['marshall', 6], ['vox', 5], ['svt', 11], ['bassman', 5], ['jc', 4], ['dsl', 8], ['orange', 4], ['hartke', 5]]) {
   const shots = [], n = RATE / 4, input = Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * 110 * i / RATE));
   const [seen, plain] = [new Float32Array(n), new Float32Array(n)], p = createProcessor(kind, {}, RATE);
   let calm = null;
