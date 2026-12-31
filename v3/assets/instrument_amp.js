@@ -346,7 +346,7 @@ const masterPot = (c, back, input, from = 0) => ({
  * 節点: 1 入力の手前, 2 グリッド1, 3 グリッド2, 4 共通のカソード, 5 抵抗の継ぎ目, 6 尾の下（帰還が戻る所）, 7 プレゼンス,
  *       8・9 板, 10・11 出力管のグリッド
  */
-function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0, grid = 0, cg = 0, tap = false, cut = 0, from = 0 }) {
+function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin = 22e-9, tail = 10e3, foot = 4.7e3, nfb = 100e3, presence = 0.1e-6, knob = 5e3, cc = 0.1e-6, rg = 220e3, stop = 1.5e3, bias, clamp = 0, grid = 0, cg = 0, tap = false, cut = 0, from = 0 }) {
   // tap = プレゼンスのつまみが尾の抵抗 foot を兼ねる形（Bassman）。ほかは、コンデンサとつまみが foot と並ぶ。cut = 出力管の2つのグリッドの間で高い音を打ち消すつまみ（AC30）
   const size = (grid ? 14 : 12) + (cut ? 1 : 0);
   // grid = 出力管のグリッドの手前の抵抗（2本分の並列）、cg = 出力管の中のコンデンサ。大きいと、グリッドに電流が流れても手前の電圧は動かない
@@ -354,7 +354,7 @@ function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin 
   const parts = [
     ['V', 1, 10e3, 0, 'in'], ['C', 1, 2, cin], ['R', 2, 5, 1e6], ['R', 3, 5, 1e6], ['C', 3, 6, 0.1e-6],
     ['T', 2, 8, 4, tube], ['T', 3, 9, 4, tube], ['V', 8, rp1, b], ['V', 9, rp2, b], ['C', 8, 9, 47e-12], ['C', 2, 8, 1.7e-12], ['C', 3, 9, 1.7e-12],
-    ['R', 4, 5, rk], ['R', 5, 6, tail], ...(tap ? [['R', 6, 7, foot, 'over'], ['R', 7, 0, 1, 'under'], ['C', 7, 0, presence]] : [['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, 5e3, 'presence']]),
+    ['R', 4, 5, rk], ['R', 5, 6, tail], ...(tap ? [['R', 6, 7, foot, 'over'], ['R', 7, 0, 1, 'under'], ['C', 7, 0, presence]] : [['R', 6, 0, foot], ['C', 6, 7, presence], ['R', 7, 0, knob, 'presence']]),
     ...(cut ? [['C', 10, size, 4.7e-9], ['R', size, 11, cut, 'cut']] : []),
     ['V', 6, nfb, 0, 'nfb'], ['C', 8, 10, cc], ['C', 9, 11, cc], ['V', 10, rg + stop, bias, 'bias1'], ['V', 11, rg + stop, bias, 'bias2'], ['V', 12, 1, clamp], ['G', ga, 12], ['G', gb, 12], ...(grid ? [['R', 10, ga, grid], ['R', 11, gb, grid], ['C', ga, 0, cg], ['C', gb, 0, cg]] : []), // 12 = 出力管のカソードの電圧
   ];
@@ -368,7 +368,7 @@ function splitter(rate, { tube, b = 400, rp1 = 82e3, rp2 = 100e3, rk = 470, cin 
     circuit: c, a: bias, b: bias, da: 0, db: 0,
     share: 1,
     turn(k) {
-      if (tap) { c.set('over', foot * (1 - k.presence) + 1); c.set('under', foot * k.presence + 1); } else if (k.presence !== undefined) c.set('presence', 5e3 * (1 - k.presence) + 1);
+      if (tap) { c.set('over', foot * (1 - k.presence) + 1); c.set('under', foot * k.presence + 1); } else if (k.presence !== undefined) c.set('presence', knob * (1 - k.presence) + 1);
       if (cut) c.set('cut', cut * (1 - audio(k.cut)) + 1);
       pot.turn(k); this.share = pot.share; // ここで行列を作り直す
     },
@@ -509,7 +509,7 @@ function powerAmp(rate, { tube, pairs, b, screen, bias, cathode, sag, raa, speak
 /* ----- アンプ -----
  * stages = プリアンプの段（段の間の div は抵抗で分ける割合）。gain のつまみは pot のある段の入口、master は位相反転の前。
  * 抵抗・コンデンサ・電源の電圧は回路図の値:
- *   Twin = Fender AB763  JCM800 = Marshall 2203（1976）。出力管はこの図の 6550 ではなく、日本・欧州向けの EL34
+ *   Twin = Fender AB763  JCM800 = Marshall 2203（EL34 の型）。値も電圧も 1981年4月の JCM 800 の図のもの https://www.drtube.com/schematics/marshall/jcm800pr.gif ・ jcm800pw.gif
  *   JCM2000 = Marshall DSL100（1997年、Issue 1）。高い電圧は図に無いので、電源トランスの公表値（交換用 Hammond 290CG の 338V → 整流して約 475V）と修理の記事の実測（450〜500V）から、バイアスは Marshall の指示（片側 90mV = 1本 45mA）から決めた。出力トランスは交換用の公表値（1.7kΩ）。リバーブ・TONE SHIFT・DEEP は切った状態
  *   OR120 = Orange OR120（1974年）。出力トランスは交換用の公表値（Tube Amp Doctor OR120A の 1.85kΩ）
  *   Bassman = Fender 5F6-A  AC30 = AC30 Top Boost の回路図  SVT = Ampeg 1972（6550）。出力管の手前の、入力を助ける段（6C4）だけ省いた
@@ -608,14 +608,15 @@ export const AMPS = {
     level: 1.41,
   },
   marshall: {
-    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55, presence: 0 },
-    input: { rk: 2.7e3, ck: 0.68e-6, b: 330, leak: 1e8 }, tone: { rt: 250e3, rb: 1e6, rm: 25e3, r4: 33e3, ct: 500e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
-    stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 330, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 320, follow: 100e3 }],
+    name: 'JCM800', bass: false, knobs: { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.55, presence: 0.5 },
+    input: { rk: 2.7e3, ck: 0.68e-6, b: 280, leak: 1e8 }, tone: { rt: 220e3, rb: 1e6, rm: 22e3, r4: 33e3, ct: 470e-12, cb: 22e-9, cm: 22e-9 }, toneAfter: 2,
+    stages: [{ rk: 2.7e3, ck: 0.68e-6 }, { rk: 10e3, ck: 0, stop: 1e3, b: 280, pot: 1e6, potBright: 1e-9, series: 470e3, seriesBright: 470e-12 }, { rk: 820, ck: 0, stop: 470e3, bright: 470e-12, leak: 470e3, b: 290, follow: 100e3 }],
     // LOW は1段目を通らず、GAIN の手前の 470kΩ へ直接入る
     ...jacks('high', { high: { name: 'HIGH', ohm: 1e6 }, low: { name: 'LOW', ohm: 1.47e6, wiring: (m) => ({ quiet: 1, input: m.stages[1], stages: m.stages.slice(1) }) } }, ['gain', 'bass', 'mid', 'treble', 'master', 'presence'], ['low']),
-    splitter: { b: 420, nfb: 100e3, foot: 4.7e3, tail: 10e3, cc: 22e-9, rg: 150e3, bias: -40 },
-    power: { tube: 'EL34', pairs: 2, b: 482, screen: 478, bias: -40, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
-    level: 0.117,
+    // 帰還は 4Ω の端子から 100kΩ。8Ω の端子の電圧で計算しているので、√2 倍の抵抗と同じ。出力管のグリッドの手前は 5.6kΩ が2本分
+    splitter: { b: 330, nfb: 141e3, foot: 4.7e3, tail: 10e3, knob: 22e3, cc: 22e-9, rg: 220e3, stop: 0, bias: -42, grid: 2.8e3, cg: 64e-12 },
+    power: { tube: 'EL34', pairs: 2, b: 468, screen: 466, bias: -42, raa: 1700, flux: 0.8, sag: { r: 100, c: 100e-6 } },
+    level: 0.123,
   },
   dsl: {
     name: 'JCM2000', bass: false, mode: 'lead1', modes: { clean: { gain: 0.7, master: 0.85 }, crunch: { gain: 0.6, master: 0.5 }, lead1: {}, lead2: {} }, knobs: { gain: 0.5, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.4, presence: 0 },

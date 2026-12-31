@@ -8,7 +8,7 @@ globalThis.FaceParts = require('../assets/face_parts.js');
 const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { soundOf, toneOf, withTone, BODY_WOOD_NAMES, GAUGE_NAMES, stringTypeNames, windingOf, TURNS_NAMES, WIRE_NAMES, POT_NAMES } = await import('../assets/instrument_sound.js');
-const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, PICKUPS, FLOWS, FLOW_RATE, gapOf } = await import('../assets/instrument_voice.js');
+const { pitch, beamModes, prepare, partialsOf, swing, pluck, fretsUnder, pickOf, PICK_KINDS, sing, rewind, mostTurns, netOf, circuit, equalize, taper, restOf, evenOf, PICKUPS, FLOWS, FLOW_RATE, gapOf } = await import('../assets/instrument_voice.js');
 
 const { halfway } = await import('../assets/guitar_wiring.js');
 const { FIVE_OF } = await import('../assets/guitar_shapes.js');
@@ -47,7 +47,7 @@ for (const pre of ['gt', 'ba']) for (let i = 0; i <= FaceParts.FIELDS[`${pre}Sha
   for (const string of [0, sound.count - 1]) {
     const w = pluck(sound, { string, seconds: 1 }), name = `${pre} ${i} の ${string}`;
     assert.ok(w.every(Number.isFinite), `${name}: 数でない値`);
-    const top = w.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+    const top = w.reduce((a, v) => Math.max(a, Math.abs(v)), 0) * (sound.bass || sound.acoustic ? 1 : evenOf(sound.pickups)); // アンプを通さないときの大きさ
     assert.ok(top > 0.05 && top < 1.3, `${name}: 大きさ ${top}`);
     assert.ok(loud(w, 22050, 30000) > 0.002, `${name}: すぐ消える`);
   }
@@ -326,6 +326,15 @@ console.log('  ok   音: つまみの初めの向きと、鳴り始めの値が�
   const ratio = loud(sum) / one;
   assert.ok(ratio > 1.24 && ratio < 1.73, `コードと1音の比が実測の範囲に無い: ${ratio}`);
   console.log(`  ok   音: コードは1音の ${ratio.toFixed(2)}倍（実測 1.24〜1.73倍）`);
+}
+
+/* ハムバッカーの電圧: リアどうしで、ストラトの単巻きの約2倍（DiMarzio の公表の出力は 285mV と 142mV）。アンプを通さない音量は、そろえる */
+{
+  const rear = (shape) => { const guitar = build('gt', shape), picks = guitar.choices.at(-1); return { guitar, volts: [0, 5].reduce((sum, string) => sum + loud(sing(guitar, { string, picks, seconds: 2 }, RATE).wave), 0) }; };
+  const [single, hum] = [rear(0), rear(2)], ratio = hum.volts / single.volts;
+  assert.ok(PICKUPS[hum.guitar.pickups[1].kind] === PICKUPS.hum && ratio > 1.8 && ratio < 2.3, `ハムバッカーと単巻きの比 ${ratio}`);
+  assert.ok(evenOf(single.guitar.pickups) === 1 && Math.abs(evenOf(hum.guitar.pickups) * ratio - 1) < 0.2, 'アンプを通さない音量がそろわない');
+  console.log(`  ok   音: ハムバッカーは単巻きの ${ratio.toFixed(2)}倍の電圧`);
 }
 
 /* 裏のばねと釣り合って浮いている台（ストラト型・PRS・フロイドローズ） */

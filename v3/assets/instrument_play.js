@@ -7,7 +7,7 @@
 import { knobName } from './guitar_wiring.js';
 import { BODY_WOOD_NAMES, CURVE_NAMES, DENSE_NAMES, GAUGE_NAMES, POT_NAMES, TURNS_NAMES, WIRE_NAMES, soundOf, windingOf, stringTypeNames, standardBodyWood, isAcoustic, toneOf, withTone } from './instrument_sound.js';
 import { AMPS, backOf, knobsAt } from './instrument_amp.js';
-import { handsOf, netOf, restOf, rewind } from './instrument_voice.js';
+import { handsOf, netOf, restOf, rewind, evenOf } from './instrument_voice.js';
 import { createBoard } from './instrument_circuit.js';
 import { createAmpView } from './instrument_amp_view.js';
 import { pickArt } from './instrument_pick.js';
@@ -230,8 +230,9 @@ export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing,
       source.connect(amp);
       tell(kind);
     }
-    cab.gain.value = through && !amp ? 1 : 0;
-    line.gain.value = through ? 0 : sound?.bass ? 1.3 : 1; // ベースの低い音は、同じ大きさでも小さく聞こえる
+    const even = !sound || sound.acoustic || sound.bass ? 1 : evenOf(sound.pickups);
+    cab.gain.value = through && !amp ? even : 0;
+    line.gain.value = through ? 0 : sound?.bass ? 1.3 : even; // ベースの低い音は、同じ大きさでも小さく聞こえる
     cab.chain[0].frequency.value = sound?.bass ? 38 : 70;
   }
   function hush(string, when = ac.currentTime) {

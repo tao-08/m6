@@ -230,17 +230,19 @@ function kickOf({ back, up, hz, heavy, drag, rests }, scale, string, { list, L, 
  * h = コイルのインダクタンス（H）、r = 直流抵抗（kΩ）、c = 巻き線の容量（pF）、coils = 拾う列の位置（mm、ピックアップの中心から）、wide = 1列が拾う幅（mm）、gap = 弦から磁石（mm）、press = 最後のフレットを押さえたときの弦から磁石（mm、[低い弦, 高い弦]。開放弦や手前のフレットでは、その分だけ離れる）、level = 出力の強さ、wire = 巻き線の太さ（mm。無ければ 0.063）。
  * press はフェンダーのベースの説明書の調整値（プレベ・ジャズベの昔の型 8/64・6/64 インチ。ソープバーは現行の型の 7/64・5/64 を当てた推定）、open は開放弦のままの距離で、スティングレイの Music Man の工場の値（6/32 インチ）
  * h は、ストラトの単巻きが Zollner と Fender の公表値、PAF 型が Mojotone の示す 3.2〜4.6、P90 と丸耳の単巻きが利用者の実測の報告（6.45、4.54）、プレベ型が Gavet の公表値。ほか（guess: true）は、大きさと直流抵抗からの推定
+ * level = 電圧の大きさ（ストラトの単巻きが 1。2列の型は、2列を合わせた値）。hum は、リアどうしの電圧が単巻きの 2倍になる値。DiMarzio の公表の出力は PAF 36th Anniversary Bridge 285mV、True Velvet Bridge 142mV
+ * hot は hum の 1.34倍（同じく Seymour Duncan の SH-6 792mV と SH-1 593mV。DiMarzio の Super Distortion 425mV なら 1.5倍）、rail は「単巻きの約2倍」（DiMarzio Fast Track 1 の説明）、tron は公表値が無く、hum との比を直流抵抗と巻き数から置いた推定
  */
 export const PICKUPS = {
   single: { h: 2.4, r: 5.9, c: 110, coils: [0], wide: 9, gap: 3, level: 1 },
   tele: { h: 2.9, r: 7, c: 120, coils: [0], wide: 9, gap: 3, level: 1.1, guess: true },
   lipstick: { h: 1.9, r: 7, c: 110, coils: [0], wide: 8, gap: 3.2, level: 0.8, guess: true },
-  hum: { h: 4.2, r: 7.8, c: 100, coils: [-9.4, 9.4], wide: 9, gap: 2.8, level: 0.85 },
-  hot: { h: 6.5, r: 12, c: 110, coils: [-9.4, 9.4], wide: 9, gap: 2.6, level: 1.1, wire: 0.05, guess: true },
-  rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 0.85, wire: 0.05, guess: true },
+  hum: { h: 4.2, r: 7.8, c: 100, coils: [-9.4, 9.4], wide: 9, gap: 2.8, level: 2.05 },
+  hot: { h: 6.5, r: 12, c: 110, coils: [-9.4, 9.4], wide: 9, gap: 2.6, level: 2.75, wire: 0.05, guess: true },
+  rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 2.05, wire: 0.05, guess: true },
   p90: { h: 6.45, r: 8.2, c: 150, coils: [0], wide: 14, gap: 3, level: 1.45 },
   jazzmaster: { h: 4.54, r: 8, c: 150, coils: [0], wide: 14, gap: 3.4, level: 1.15 },
-  tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 0.6, guess: true },
+  tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 1.45, guess: true },
   higain: { h: 5, r: 10, c: 140, coils: [0], wide: 9, gap: 3, level: 1.25, guess: true },
   toaster: { h: 2.3, r: 7.2, c: 120, coils: [0], wide: 10, gap: 3.6, level: 0.85, guess: true },
   split: { h: 3.36, r: 6.5, c: 30, coils: [0], wide: 11, press: [3.2, 2.4], level: 1.1 },
@@ -248,6 +250,8 @@ export const PICKUPS = {
   mm: { h: 1.9, r: 2.9, c: 160, coils: [-9.5, 9.5], wide: 11, open: 4.8, level: 0.6, guess: true },
   soap: { h: 4, r: 8, c: 120, coils: [-8, 8], wide: 9, press: [2.8, 2], level: 0.7, guess: true },
 };
+/** アンプを通さないときの音量。電圧の大きいピックアップでも、同じくらいの大きさで聞こえるようにそろえる */
+export const evenOf = (pickups) => 1 / Math.max(1, ...pickups.map(({ kind }) => PICKUPS[kind].level));
 
 /* ----- 1音 ----- */
 const AIR = { rho: 1.2, eta: 1.8e-5 };
