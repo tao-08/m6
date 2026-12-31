@@ -126,7 +126,8 @@ const player = createPlayer({ voice: root.dataset.voice, amps: root.dataset.amps
   if (!kept?.glow || kept.obj !== currentObj) return;
   kept.glow(flow);
   render();
-}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note) });
+}, onTurn: () => { turner?.sync(); render(); }, onRing: (...note) => strings?.ring(...note), touchable: () => playing && !steps?.on });
+let playing = false; // 操作の切り替えがプレイか
 let turner = null, arm = null, strings = null; // 3D のつまみと切り替え、アーム、弦
 function rebuildMesh() {
   xrayBtn.hidden = !hears || instrument === 'kb' || Boolean(steps?.on) || !windingOf(parts, instrument); // 中に電装のある楽器だけ
@@ -140,9 +141,10 @@ function rebuildMesh() {
   currentObj = builtObject();
   if (instrument !== 'kb') stickers.show(instrument, lefty[instrument]);
   holder.add(currentObj);
-  turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render });
-  arm ||= createArm({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
-  strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render });
+  turner ||= createTurner({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, lefty: () => Boolean(lefty[instrument]), player, draw: render, active: () => playing });
+  arm ||= createArm({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render, active: () => playing });
+  strings ||= createStrings({ stage: stageEl, canvas: renderer.domElement, camera, object: () => currentObj, player, draw: render,
+    beside: () => playing && !pointers.size, onGrab: (id) => { pointers.delete(id); } });
   turner.sync();
   arm.sync();
   if (steps?.on) { // 見る所は工程が決める
@@ -1220,6 +1222,7 @@ function shapeSection(key) {
 }
 
 function renderPanel() {
+  matchMode();
   saveState(); // 編集のたびにここを通る
   markFavorite();
   thumbSeen.disconnect(); // 作り直す前の欄の順番待ちは捨てる
@@ -1704,18 +1707,33 @@ let lastPinch = 0;
 let pinched = false; // 2本指にしたら、全部の指が離れるまで回転させない
 const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 let dragged = null; // 動かしているステッカー
-/** 操作の切り替え。ビューは回す・拡大・移動だけ、プレイはステッカーも動かせる */
-const MODES = { view: 'ビュー', play: 'プレイ' };
+/**
+ * 操作の切り替え。ビューは回す・拡大・移動だけ。プレイは弦・つまみ・切り替え・アームに触れる（楽器の上をなぞっても回らない）。
+ * ステッカーは、編集の「ステッカー」を開いている間と、楽器工房の仕上げの間だけある。全画面には無い
+ */
+const MODES = { view: 'ビュー', play: 'プレイ', sticker: 'ステッカー' };
+const MODE_ICONS = { view: 'visibility', play: 'touch_app', sticker: 'edit' };
 let mode = 'view';
+let pasting = false; // ステッカーの編集中か
+/** ステッカーの編集を始めたら切り替え、終えたらビューに戻す */
+function matchMode() {
+  const now = canStick() && !stageEl.classList.contains('is-full') && Boolean(steps?.on ? steps.stickable : section === 'sticker');
+  if (now === pasting) return;
+  pasting = now;
+  if (now || mode === 'sticker') setMode(now ? 'sticker' : 'view');
+}
 const modeBtn = root.querySelector('[data-act="mode"]');
 const modePop = root.querySelector('[data-mode-pop]');
 let popTimer = 0;
 function setMode(next) {
   mode = next;
+  playing = next === 'play';
+  if (playing) player.warm();
+  if (next !== 'sticker' && stickers?.selected) { stickers.select(null); renderPanel(); } // 枠は編集の間だけ
   modeBtn.dataset.mode = next;
   modeBtn.setAttribute('aria-label', `モード: ${MODES[next]}`);
   modeBtn.title = `モード: ${MODES[next]}`;
-  modeBtn.querySelector('.icon').textContent = next === 'view' ? 'visibility' : 'touch_app';
+  modeBtn.querySelector('.icon').textContent = MODE_ICONS[next];
   modePop.textContent = MODES[next];
   modePop.hidden = false;
   clearTimeout(popTimer);
@@ -1725,19 +1743,18 @@ function setMode(next) {
 stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   const panning = e.button === 1 || e.button === 2 || e.shiftKey;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning, still: Boolean(playing && player.strings() && Math.cos(orbit.yaw) > 0 && touchAt(e)) });
   stageEl.setPointerCapture(e.pointerId);
   // ステッカーを押したら選び、そのまま動かせる。2本目の指が来たら移動と拡大縮小にする
   dragged = null;
   if (pointers.size > 1) pinched = true;
   if (pointers.size === 2) lastPinch = spread(); // 最初の間隔を持っておかないと、2本指の移動で大きさが少し変わる
-  if (mode === 'play' && canStick() && !steps?.skip() && (!steps?.on || steps.stickable) && pointers.size === 1 && !panning) {
+  if (mode === 'sticker' && !(steps?.on && steps.skip()) && pointers.size === 1 && !panning) {
     const at = touchAt(e);
     const hit = at && stickers.hit(at);
     if (hit) dragged = { sticker: hit, dx: hit.x - at.x, dy: hit.y - at.y };
     if (hit !== stickers.selected) {
       stickers.select(hit);
-      if (hit) section = 'sticker'; // 大きさと角度の欄を出す
       renderPanel();
     }
   }
@@ -1747,7 +1764,7 @@ stageEl.addEventListener('pointermove', (e) => {
   if (!prev) return;
   const dx = e.clientX - prev.x;
   const dy = e.clientY - prev.y;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: prev.pan });
+  pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
     const d = spread();
     if (lastPinch > 0 && d > 0) zoomTo(orbit.dist * (lastPinch / d));
@@ -1759,7 +1776,7 @@ stageEl.addEventListener('pointermove', (e) => {
     return;
   } else if (prev.pan) {
     pan(dx, dy);
-  } else if (!pinched) {
+  } else if (!pinched && !prev.still) {
     orbit.yaw -= dx * 0.01;
     target.applyAxisAngle(camera.up, -dx * 0.01); // 移動したあとも、横回転の軸は楽器の中心のまま
     orbit.pitch = Math.max(-1.2, Math.min(1.2, orbit.pitch + dy * 0.01));
@@ -1826,6 +1843,7 @@ renderFold();
 function setFull(on) {
   if (stageEl.classList.contains('is-full') === on) return;
   stageEl.classList.toggle('is-full', on);
+  matchMode();
   document.documentElement.classList.toggle('isim-full', on);
   const label = on ? '全画面を終了' : '全画面';
   fullBtn.setAttribute('aria-pressed', String(on));
@@ -1875,7 +1893,7 @@ root.addEventListener('click', (e) => {
   }
   if (act === 'full') setFull(!stageEl.classList.contains('is-full'));
   if (act === 'favorite') toggleFavorite();
-  if (act === 'mode') setMode(mode === 'view' ? 'play' : 'view');
+  if (act === 'mode') { const all = [...(pasting ? ['sticker'] : []), 'view', 'play']; setMode(all[(all.indexOf(mode) + 1) % all.length]); }
 });
 
 new ResizeObserver(resize).observe(stageEl);

@@ -14,6 +14,7 @@ const PULL = 160; // 小さいつまみを、端から端まで回すのに動�
 const ROUND = 26; // これより大きく見えていれば（半径 px）、円を描いて回す
 const REACH = 0.011; // つまみの半径（m）。つかめる広さの目安
 const SLIM = 0.0055; // EQ のスライダー。9mm おきに並ぶ
+const EXTRA = ['reverb', 'speed', 'depth']; // 寄せるときに数えないつまみ。入れると、よく使うつまみが小さくなる。スライダーも残す
 const EDGE = 0.026; // 寄せたとき、端のつまみの外に残す幅（m）
 const FOV = 24;
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -53,7 +54,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
     if (whole) return { center: new THREE.Vector3(0, amp.size.y / 2, 0), normal: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0), width: amp.size.x * 1.12, height: amp.size.y * 1.2, deep: Math.hypot(amp.size.x, amp.size.z) / 2 };
     const { center, normal, up, height } = amp.panel;
     right.crossVectors(up, normal);
-    const spots = usable().map(([, knob]) => way.copy(knob.at).sub(center).dot(right)), [from, to] = [Math.min(...spots), Math.max(...spots)];
+    const spots = usable().filter(([id]) => !EXTRA.includes(id)).map(([, knob]) => way.copy(knob.at).sub(center).dot(right)), [from, to] = [Math.min(...spots), Math.max(...spots)];
     return { center: center.clone().addScaledVector(right, (from + to) / 2), normal, up, width: to - from + EDGE * 2, height: height * 1.1, deep: 0 };
   }
   /**
@@ -254,7 +255,7 @@ export function createAmpFront({ label: nameOf, turn, makeCable = null }) {
       node.classList.toggle('is-whole', whole);
       if (fresh) rest();
       set(nextValues);
-      return usable().map(([id]) => id);
+      return usable().map(([id]) => id).filter((id) => !EXTRA.includes(id));
     },
   };
 }

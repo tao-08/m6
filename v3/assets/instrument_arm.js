@@ -87,9 +87,11 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
   /** 画面の点がアームの上なら、つかんだ所 */
   function find(e) {
     if (!active() || !usable() || mesh.worldToLocal(v.copy(camera.position)).z <= 0) return null;
-    const show = eye(), line = arm.line.map((p) => show(carry(p.clone())));
+    const deep = (p) => p.applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+    const show = eye(), line = arm.line.map((p) => (deep(carry(p.clone())) < -camera.near ? show(carry(p.clone())) : null)); // カメラの後ろの点は使わない
     let best = null;
     for (let i = 1; i < line.length; i++) {
+      if (!line[i - 1] || !line[i]) continue;
       const { far, t } = fromLine(e, line[i - 1], line[i]);
       if (!best || far < best.far) best = { far, at: arm.line[i - 1].clone().lerp(arm.line[i], t) };
     }
