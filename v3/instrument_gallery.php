@@ -13,6 +13,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/inquiry.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
 require_once __DIR__ . '/lib/instrument_modules.php';
+require_once __DIR__ . '/lib/romaji.php';
 $user = require_login();
 
 if (is_post()) {
@@ -60,7 +61,7 @@ render_header('ギャラリー', 'tools');
 <?php if (!$items): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" data-maker="<?= h(my_romaji_name(db())) ?>" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
