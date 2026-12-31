@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, poleHalf, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, METAL_PAINTS, ICE_METALLIC, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -149,14 +149,18 @@ function stringed(p, bass, detail = 1) {
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
   const stained = STAINS[index];
-  // メタリック塗装。木の色のままの裏には付けない。2 はゴールドトップの金色で、切り替えに関係なく金属の粉の塗装
-  const metallic = index === GOLD_TOP ? 2 : p[`${pre}Metallic`] || 0;
+  // メタリック塗装。木の色のままの裏には付けない
+  const metallic = METAL_PAINTS[index] || p[`${pre}Metallic`] || 0;
+  const ICE = METAL_PAINTS[ICE_METALLIC];
+  const neckIce = (p[`${pre}Wood`] === NECK_BODY ? index : FaceParts.neckPaintOf(p[`${pre}Wood`])) === ICE_METALLIC; // ネックをアイスブルーメタリックで塗ったか
+  const sidePaint = lp && chosenNeck ? (neckIce ? ICE : 0) : stained || (lp && LP_BACKS[index]) ? 0 : metallic; // 胴の裏と側面。レスポールはネックと同じ色
+  const neckPaint = neckIce || (lp && !chosenNeck && sidePaint === ICE) ? ICE : sidePaint === ICE ? 0 : sidePaint;
   const faceSkin = skins && (grain || age || stained || metallic) ? `body:${grain}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? `-${metallic}` : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
   const solid = !bass && INSIDES[p.gtShape] ? 0 : p.bareGrain ?? (woodKind || FaceParts.WOOD_GRAINS[0]); // 掘った面の木目。箱の胴は、内側に別の板が見える
   const bareWood = (finish) => finish === 'body' && (stained || (lp && index === GOLD_TOP && !chosenNeck)); // 塗っていない裏は木目を見せる
-  const woodSkin = (finish, worn = 0, kind = woodKind || (bareWood(finish) ? FaceParts.WOOD_GRAINS[0] : 0), depth = grainDepth) => { // 胴の裏と側面・ネック
-    const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
+  const woodSkin = (finish, worn = 0, kind = woodKind || (bareWood(finish) ? FaceParts.WOOD_GRAINS[0] : 0), depth = grainDepth, paint = !bass && p.gtShape === PRS && p.gtBack - 1 === ICE_METALLIC ? ICE : sidePaint) => { // 胴の裏と側面・ネック
+    const metal = finish === 'body' ? paint : 0;
     return skins && (kind || worn || metal) ? `${finish}:${kind}-${depth}-${worn}${metal ? `-0-${metal}` : ''}` : finish;
   };
   const rawBody = Boolean(p.making) && [18, 19, 25, 26, 27, 28, 46, 47, 48, 49].includes(index); // 楽器工房で、胴の木を選んだまま塗っていない。裏もその木
@@ -1395,7 +1399,7 @@ function stringed(p, bass, detail = 1) {
   const cuts = woodCuts(p, pre);
   const sheen = neckFinishOf(p, pre);
   const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value, bodySheen !== 1) : finish);
-  const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth));
+  const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth, neckPaint));
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headPick = p[`${pre}Head`] >= FaceParts.HEAD_PICK ? p[`${pre}Head`] - FaceParts.HEAD_PICK : null; // 胴の色から選んだヘッドの色
   const pickBurst = headPick === null ? null : burstOf(pre, p[`${pre}Shape`], headPick);
@@ -1417,8 +1421,9 @@ function stringed(p, bass, detail = 1) {
   const headKind = woodenHead && !figured ? plainKind : headGrain;
   const headDepth = woodenHead && !figured ? neckDepth : grainDepth;
   const headUnder = woodenHead && figured ? neckLevel : 0;
-  const headBase = headIsBody ? 'body' : headHex === neckWood ? neckFinish.split(':')[0] : headWood || woodenHead ? 'wood' : headGrain ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
-  const headSkin = skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder || headKind >= NECK_KIND ? `-0-0-${headUnder}-${cuts.neck}` : ''}` : headBase;
+  const headIce = (headIsBody ? index : headPick) === ICE_METALLIC || (headHex === neckWood && neckPaint === ICE) ? ICE : 0; // ほかの色のメタリックは、ヘッドには付けない
+  const headBase = headIsBody || headIce ? 'body' : headHex === neckWood ? neckFinish.split(':')[0] : headWood || woodenHead ? 'wood' : headGrain ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
+  const headSkin = skins && headIce ? `body:${headKind}-${headDepth}-${sparkle}-0-${ICE}` : skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder || headKind >= NECK_KIND ? `-0-0-${headUnder}-${cuts.neck}` : ''}` : headBase;
   const headFinish = headBase === 'wood' ? sheened(headSkin, sheen === 3 ? 2 : 1) : headSkin; // ヘッドの表は、ネックがサテンでもグロスで塗り、オイルのネックでも薄く塗る
   const headFace = p.real && (lp || headEdge !== neckWood || headFinish !== neckFinish) && { edge: headEdge, finish: headFinish }; // ヘッドは表だけを塗り、横と裏はネックと同じ色（リアル）
   const headBack = p.real ? neckFinish : headIsBody || headGrain ? headFinish : null; // その横と裏の質感

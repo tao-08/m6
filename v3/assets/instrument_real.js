@@ -27,6 +27,9 @@ const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対�
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 /** ゴールドトップ。金の粉は塗装より金属らしく、金色のまま映り込む */
 const GOLD = { metalness: 0.55, roughness: 0.42, clearcoatRoughness: 0.05 };
+/** アイスブルーメタリック。粉が細かく、下の層はぼんやり広く光る */
+const ICE = { metalness: 0.4, roughness: 0.46, clearcoatRoughness: 0.05 };
+const METALS_IN = [null, METALLIC, GOLD, ICE]; // 質感の名前の中の番号（guitar_rules.js の METAL_PAINTS）
 
 /**
  * ジャックの穴（質感 'bore'）。平らな円の上で、視線が金属の筒の内側のどこに当たるかを計算し、奥行きのある筒と接点を描く。
@@ -189,7 +192,7 @@ export function createReal(renderer, stickers) {
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
     const [kind, depth, age, stain, metallic, under, cut, sheen] = spec.split('-').map(Number);
-    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...(metallic === 2 ? GOLD : METALLIC), clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
+    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...METALS_IN[metallic], clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
       if (!metallic) made.roughness = bodyRoughness;

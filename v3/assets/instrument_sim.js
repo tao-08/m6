@@ -12,7 +12,7 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
-import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
+import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, METAL_PAINTS, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
@@ -1274,6 +1274,9 @@ function partToggle(key, label, after = () => {}) {
   return el('label', { class: standardClass('isim-toggle', parts[key] === standardOf(key)) }, input, el('span', { text: label }));
 }
 
+/** メタリックの切り替え。いつもメタリックの色では、変わらないので出さない */
+const metallicToggle = (pre, painted = true) => (painted && METAL_PAINTS[parts[`${pre}Color`]] ? [] : [partToggle(`${pre}Metallic`, 'メタリック')]);
+
 /** 塗った下の木目を残すか。外すとベタ塗り。付け直すと、外す前の柄に戻す */
 const hiddenGrain = {};
 function grainToggle(pre, set = (on) => {
@@ -1613,7 +1616,7 @@ function bodyGroups(pre) {
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
   addPlaces(pre, binding, `${pre}Bind`);
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
-  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック'), grainToggle(pre)));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, ...metallicToggle(pre), grainToggle(pre)));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
     grain: patternGroups(pre),
@@ -2045,7 +2048,7 @@ const stepGroups = {
     const none = el('button', { type: 'button', class: 'isim-swatch isim-swatch--bare', 'aria-label': '色: 塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
       el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }), '塗装なし');
     color.querySelector('.isim-swatches').prepend(none);
-    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック'), ...(painted ? [grainToggle(pre, keepGrain)] : []))); // 塗る前は木目のまま
+    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), ...metallicToggle(pre, painted), ...(painted ? [grainToggle(pre, keepGrain)] : []))); // 塗る前は木目のまま
     const neck = necks && neckGroups(pre, necks);
     for (const group of finish) group.classList.add('isim-glance'); // 艶は、光が映る角度から見る
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neckPaint(pre, necks, bareNeck), ...neck.finish] : [])];
