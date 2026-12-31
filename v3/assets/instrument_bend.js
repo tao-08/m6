@@ -44,11 +44,43 @@ export function bendOf(kind, { core, tension }, { scale, rest }, angle) {
   return Math.sqrt(pull * (1 - shared / scale)) / (kind.tilt ? 1 - slip / scale : 1);
 }
 
-/** 離した後の揺れ。弦とばねが引き戻す硬さと、部品の回りにくさで決まる。ばねの分は、弦の4割とした推定。{ hz, decay（1秒あたり） } */
+/**
+ * 台ごと傾くトレモロの、裏のばね。台は、弦が引く力とばねが引く力の釣り合いで浮いている。
+ *  寸法は交換部品の公表値（Philadelphia Luthier Tools: 線 0.050 インチ・巻いた所 2 1/32 インチ、Klein Pickups: 線 1.3mm・外径 8.5mm）。
+ *  硬さ k は G d⁴ / (8 D³ N)、重さ m は線の長さから。count = 掛ける本数、arm = 支点からばねの端まで（m）で、この2つは標準的な値
+ */
+const COIL = { wire: 0.0013, mean: 0.0072, turns: 40, shear: 7.9e10, rho: 7850 };
+export const SPRINGS = {
+  count: 3, arm: 0.042, loss: 0.002,
+  k: COIL.shear * COIL.wire ** 4 / (8 * COIL.mean ** 3 * COIL.turns),
+  m: Math.PI * COIL.mean * COIL.turns * Math.PI * COIL.wire ** 2 / 4 * COIL.rho,
+};
+const SPRUNG = SPRINGS.count * SPRINGS.k * SPRINGS.arm ** 2; // ばねが台を引き戻す硬さ（N·m/rad）
+/** 弦が台を引き戻す硬さ（N·m/rad） */
+const strungOf = ({ tilt, r, phi }, strings, { scale, rests }) => strings.reduce((sum, { core }, i) => sum + STEEL * Math.PI * core * core / 4 / (scale + rests[i]), 0) * (tilt ? r * Math.sin(phi) : r) ** 2;
+
+/** 離した後の揺れ。弦とばねが引き戻す硬さと、部品の回りにくさで決まる。台ごと傾かない形のばねは、弦の4割とした推定。{ hz, decay（1秒あたり） } */
 export function flutterOf(kind, strings, { scale, rests }) {
-  const stiff = strings.reduce((sum, { core }, i) => sum + STEEL * Math.PI * core * core / 4 / (scale + rests[i]), 0) * kind.r ** 2 * 1.4;
+  const strung = strungOf(kind, strings, { scale, rests }), stiff = kind.tilt ? strung + SPRUNG : strung * 1.4;
   const hz = Math.sqrt(stiff / kind.inertia) / (2 * Math.PI);
   return { hz, decay: -Math.log(kind.fade) * hz };
 }
 /** 離してから t 秒後の傾き */
 export const settle = ({ hz, decay }, from, t) => from * Math.exp(-decay * t) * Math.cos(2 * Math.PI * hz * t);
+
+// ナットから糸巻きまでの長さ（m、高い弦から）。Kemp の表1、アメリカ製のストラト
+const NUTS = [0.1591, 0.1354, 0.1123, 0.0879, 0.0645, 0.0411];
+/**
+ * 浮いた台が、弾いた弦とほかの弦へ及ぼす影響に使う値（instrument_voice.js の yieldOf・kickOf と、instrument_play.js の揺れ）。台ごと傾く形だけ
+ *  back・up = 支点から弦の当たる所まで（後ろへ・上へ、m）、strung = 弦が引き戻す硬さ、heavy = 台の回りにくさ、drag = 台の動きを止める力
+ *  slopes = 弦ごとの、台が 1rad 傾いたときの高さの変わり方（倍率）、rests = 鳴らない所の長さ
+ */
+export function floatOf(name, strings, scale) {
+  const kind = ARMS[name];
+  if (!kind?.tilt) return null;
+  const rests = strings.map((_, i) => (name === 'floyd' ? 0 : NUTS[Math.min(NUTS.length - 1, strings.length - 1 - i)])), way = flutterOf(kind, strings, { scale, rests }), tip = 1e-4;
+  return {
+    back: kind.r * Math.cos(kind.phi), up: kind.r * Math.sin(kind.phi), strung: strungOf(kind, strings, { scale, rests }), heavy: kind.inertia, drag: 2 * way.decay * kind.inertia,
+    springs: SPRINGS, ...way, rests, slopes: strings.map((string, i) => (bendOf(kind, string, { scale, rest: rests[i] }, tip) - 1) / tip),
+  };
+}
