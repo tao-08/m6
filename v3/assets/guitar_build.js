@@ -11,7 +11,7 @@ import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
 import { cutPocket, glueFoot } from './guitar_pocket.js';
-import { edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
+import { flatMesh, edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, band, bevelTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, addWood, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, BOARD_KINDS, MAHOGANY_KIND, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -1402,7 +1402,7 @@ function stringed(p, bass, detail = 1) {
         const deep = (y) => shaft(y) + (HEEL_DEEP - shaft(y)) * Math.max(0, 1 - Math.max(0, y - end) / HEEL_FLARE) ** 2.2;
         const square = (y) => 1 - smooth((y - end) / 0.035);
         const ease = end + HEEL_FLARE;
-        b.add(roundNeck(wide, foot + BOARD_CORNER * mm + overhang, end, high, HEEL_DEEP, round, 1, () => 1, true), neckWood, finish);
+        b.add(roundNeck(wide, foot + BOARD_CORNER * mm + overhang, end, high, HEEL_DEEP, round, 1, () => 1, !p.making), neckWood, finish); // 組み立てる途中は、付け根の端もふさぐ
         b.add(roundNeck(wide, end, ease, high, deep, round, detail > 2 ? 14 : 8, square, true), neckWood, finish);
         b.add(roundNeck(wide, ease, top - HEAD_EASE, high, shaft, round, 1, () => 0, true), neckWood, finish); // この先は curveHead でヘッドまでつなぐ
       } else {
@@ -1491,19 +1491,32 @@ function stringed(p, bass, detail = 1) {
       const fine = detail > 2 ? 4 : 1;
       const bolt = heelHalf && !boardEdge; // ボルトオンの指板は、胴の側の端が少し丸く張り出す。下のネックの木も同じ形にする
       const end = boardEnd({ half: wide(foot) / 2 + past, foot, sag: bolt ? BOARD_SAG : 0, corner: (bolt ? BOARD_CORNER : BOARD_ROLL) * mm, fine });
-      // 組み立てる途中は、ナットの置き場を空ける。指板はナットの手前で終わり、ナットはネックの木に載る
+      // 組み立てる途中は、ナットの置き場を空ける。指板はナットの手前で終わり、ナットはネックの木に載る。ナットの先にも指板が残る形は、指板に掘った溝になり、底にも指板が残る
       const seat = p.making && detail > 2 && own && !body.curves.headless && !nutOf(p, pre, c)?.lock ? top + NUT_PAST - own.nut[3] * width / own.nut[2] : top;
       const [rim, face, tip] = boardPlate({ end, half: wide(seat) / 2 + past, top: seat, z0: front + 0.015 - boardDeep, z1: front + 0.015, roll: BOARD_ROLL * mm, inset: boardEdge ? BOARD_BIND : undefined, fine });
       b.add(rim, boardEdge || board, !boardEdge ? { finish: boardFinish } : bind > 3 && bindFinish ? { finish: bindFinish } : {});
       b.add(face, board, { finish: boardFinish });
+      const strip = (low, high, half, z) => new THREE.ShapeGeometry(new THREE.Shape([[-half(low), low], [half(low), low], [half(high), high], [-half(high), high]].map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, z);
+      const under = front + 0.015 - BOARD_DEEP; // ネックの木の上の面
       if (seat < top) {
         b.add(tip, board, { finish: boardFinish });
-        b.part('neck');
-        const [near, far] = [seat - 0.001, top].map((y) => [wide(y) / 2, y]);
-        b.add(new THREE.ShapeGeometry(new THREE.Shape([[-near[0], near[1]], near, far, [-far[0], far[1]]].map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front + 0.015 - BOARD_DEEP), neckWood, { finish: neckFinish });
-        b.part('board');
+        if (own.boardLip) { // 溝の底と、その両脇
+          const half = (y) => wide(y) / 2 + past;
+          const floor = under + SLOT_FLOOR * mm;
+          b.add(strip(seat, top, half, floor), board, { finish: boardFinish });
+          for (const s of [-1, 1]) b.add(flatMesh([[seat, under], [top, under], [top, floor], [seat, under], [top, floor], [seat, floor]].flatMap(([y, z]) => [s * half(y), y, z])), board, { finish: boardFinish });
+          b.part('slot'); // 溝を掘る前の指板。ナットを付けるまで溝を埋めて見せる（instrument_stage.js）
+          const flush = [[-half(seat), seat, -1, 0], [half(seat), seat, 1, 0]];
+          for (const g of boardPlate({ end: flush, half: half(top), top, z0: floor, z1: front + 0.015, roll: BOARD_ROLL * mm, fine }).slice(0, 2)) b.add(g, board, { finish: boardFinish });
+        }
+      }
+      b.part(p.making ? 'neck' : 'board'); // 指板の下の木
+      if (p.making && detail > 2) { // 指板が載る前に見える、ネックの上の面。元からある面と重なってちらつかないように、わずかに下げる
+        const from = heelHalf ? foot + BOARD_CORNER * mm + overhang : joint || spans(poly, 0, 0).at(-1);
+        addWood(b, strip(from, top, (y) => wide(y) / 2, under - 0.00005), [neckWood, neckFinish, neckDark, neckShade], neckCuts);
       }
       if (bolt) b.add(smoothNormals(new THREE.ExtrudeGeometry(outline([...end.map(([x, y]) => [x, y + overhang]), [wide(foot) / 2, foot + BOARD_CORNER * mm + overhang], [-wide(foot) / 2, foot + BOARD_CORNER * mm + overhang]], false), { depth: HEEL_DEEP, bevelEnabled: false }).translate(0, 0, front + 0.015 - BOARD_DEEP - HEEL_DEEP), true), neckWood, { finish: neckFinish });
+      b.part('board');
     }
     else taper(foot, top, 0.0005, 0.012, front + 0.003, board, boardFinish);
     if (p.real) b.crown(boardFrom, front + 0.015, width * BOARD_ROUND);

@@ -262,7 +262,7 @@ function boardLip(b, { join, top, front, width, mm, board, boardFinish, making }
     const y = i ? flat + (end - flat) * (i - 1) / 9 : 0;
     const face = join.face(y, front);
     const [l, r] = join.sides(y);
-    return { y, l, r, face, z: Math.max(face, lerp(front + 0.015, join.face(end, front), smooth((y - flat) / (end - flat)))) + 0.0001 };
+    return { y, l, r, face, z: Math.max(face, lerp(front + 0.015, join.face(end, front), smooth((y - flat) / (end - flat)))) + (making && !i ? 0 : 0.0001) }; // 組み立てる途中は、指板の面と段を作らずにつなぐ
   });
   const quads = (make) => flatMesh(rows.slice(1).flatMap((far, i) => { const [p, q, r, t] = make(rows[i], far); return [...p, ...q, ...r, ...p, ...r, ...t]; }));
   const height = (y) => { const i = Math.max(1, rows.findIndex((v) => v.y >= y - top) % rows.length); if (y - top >= end) return join.face(y - top, front); const [a, z] = [rows[i - 1], rows[i]]; return a.z + (z.z - a.z) * (y - top - a.y) / (z.y - a.y); }; // 面の向きを決めるための高さ
