@@ -33,7 +33,7 @@ export const ROUND_FRONT = { gt: [0, 3, 15], ba: [0, 1, 2] }; // 表の縁も裏
 export const BOLT_ON = { gt: [0, 1, 3, 13, 14, 15, 20], ba: [0, 1, 2, 7] }; // ネックプレートのある形（ネックスルーとセットネックは除く）
 /** ピックアップもピックガードにネジで付く形。つまみやジャックが付くかは、板の輪郭の中にあるかで決まる（guitar_build.js の carry） */
 export const PICKUPS_ON_GUARD = { gt: [0, 7, 14], ba: [] };
-export const SPRINGS = { gt: [0], ba: [] };
+export const SPRINGS = { gt: [0, 15], ba: [] }; // 裏のバネの穴（ストラト、パシフィカ）
 export const LES_PAUL = 2;
 export const ES_335 = 5;
 export const SPECIALS = [21, 22]; // gtShape。レスポール・スペシャル（片側と、ダブルカッタウェイ）。平らな胴

@@ -660,7 +660,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     if (rest) rearHole(smoothRing(rest));
   }
-  if (seat?.kind === 'trem') for (const lid of lids) if (lid.spring) rearHole(lid, 16 * MM); // バネの穴
+  if (seat?.kind === 'trem' && !ground) for (const lid of lids) if (lid.spring) rearHole(lid, 16 * MM); // バネの穴。中身を描く形（SPRINGS）は、そちらの穴を使う
   // 裏から掘る形の、表に抜ける軸の穴
   if (!hollow) for (const v of rear) add('route', roundRect(v.x, v.y, 10 * MM, 10 * MM, 5 * MM, 0, 6), surf(v.x, v.y) - roof + 2 * MM, { dark: 0.3, pierce: true });
   // ブリッジを留める所
