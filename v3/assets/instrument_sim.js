@@ -318,11 +318,28 @@ let thumbTimer = 0;
 let thumbHold = 0; // この時刻までは描かない。続けて選んでいる間に、見本が次のクリックを待たせないように
 const THUMB_WAIT = 250;
 
-/** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする */
-function thumbImg(id, draw) {
+/*
+ * シェイプの見本は端末に残す。どれか1つでもファイルが変わると 読み込む URL が変わるので、名前ごと新しくして古い絵は捨てる
+ * （使えない端末では毎回描く）
+ */
+const THUMB_STORE = 'isim-thumbs-';
+const thumbStore = (async () => {
+  if (!window.caches) return null;
+  let sum = 5381;
+  for (const c of import.meta.url + document.querySelector('script[src*="face_parts.js"]').src + document.querySelector('script[type="importmap"]').textContent) sum = (sum * 33 ^ c.charCodeAt(0)) >>> 0;
+  const name = THUMB_STORE + sum;
+  for (const old of await caches.keys()) if (old.startsWith(THUMB_STORE) && old !== name) caches.delete(old);
+  return caches.open(name);
+})().catch(() => null);
+const thumbKey = (id) => `./isim-thumb?${encodeURIComponent(id)}`;
+const keptThumb = async (id) => { try { return await (await (await thumbStore)?.match(thumbKey(id)))?.text(); } catch { return ''; } };
+const keepThumb = async (id, url) => { try { await (await thumbStore)?.put(thumbKey(id), new Response(url)); } catch { /* 容量が足りなければ残さない */ } };
+
+/** 見本の <img>。描いてあればすぐ出し、まだなら draw() で描く順番待ちにする。keep = 端末に残し、次に開いたときは描かない */
+function thumbImg(id, draw, keep = false) {
   const img = el('img', { src: thumbsCache.get(id) || BLANK, alt: '' });
   if (renderer && !thumbsCache.has(id)) {
-    thumbWaiting.set(img, { id, draw, img });
+    thumbWaiting.set(img, { id, draw, img, keep });
     thumbSeen.observe(img);
   }
   return img;
@@ -334,11 +351,20 @@ const thumbSeen = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target: img } of entries) {
     if (!isIntersecting) continue;
     thumbSeen.unobserve(img);
-    thumbJobs.push(thumbWaiting.get(img));
+    const job = thumbWaiting.get(img);
     thumbWaiting.delete(img);
+    if (job.keep) keptThumb(job.id).then((url) => { if (url) { thumbsCache.set(job.id, url); img.src = url; } else thumbJobs.push(job); nextThumbs(30); });
+    else thumbJobs.push(job);
   }
-  if (thumbJobs.length) thumbTimer ||= setTimeout(drawThumbs, 30);
+  nextThumbs(30);
 }, { rootMargin: '200px' });
+
+/** 画面に見えている見本があればすぐ、無ければ手の空いた時間に描く */
+const inSight = ({ img }) => { const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+function nextThumbs(wait = 0) {
+  if (!thumbJobs.length || thumbTimer) return;
+  thumbTimer = thumbJobs.some(inSight) || !window.requestIdleCallback ? setTimeout(drawThumbs, wait) : requestIdleCallback(drawThumbs, { timeout: 3000 });
+}
 
 function drawThumbs() {
   const start = performance.now();
@@ -348,23 +374,26 @@ function drawThumbs() {
   }
   let drew = false;
   while (thumbJobs.length && performance.now() - start < 30) {
-    const { id, draw, img } = thumbJobs.shift();
+    const seen = thumbJobs.findIndex(inSight);
+    if (drew && seen < 0) break; // 残りは見えていないので、手の空いた時間に回す
+    const [{ id, draw, img, keep }] = thumbJobs.splice(Math.max(0, seen), 1);
     if (!img.isConnected) continue; // 欄を作り直したあとの、古い順番待ち
     if (!thumbsCache.has(id)) {
       const url = draw();
       drew = true;
-      if (url) thumbsCache.set(id, url);
+      if (url) { thumbsCache.set(id, url); if (keep) keepThumb(id, url); }
     }
     img.src = thumbsCache.get(id) || BLANK;
   }
   if (drew) render(); // 見本は本体と同じ canvas に描くので、描いたら本体を戻す
-  thumbTimer = thumbJobs.length ? setTimeout(drawThumbs, 0) : 0;
+  thumbTimer = 0;
+  nextThumbs();
 }
 
 /** シェイプの見本。ノーマル仕様の姿を描く */
 function shapeThumb(kind, shape) {
   const left = Boolean(lefty[kind]);
-  return thumbImg(`${kind}:${shape}:${left}`, () => snapshot(kind, { ...FaceParts.normalize(standardParts(kind, shape)), lefty: left }, kind === 'kb' ? null : (left ? 1 : -1) * Math.PI / 4));
+  return thumbImg(`${kind}:${shape}:${left}`, () => snapshot(kind, { ...FaceParts.normalize(standardParts(kind, shape)), lefty: left }, kind === 'kb' ? null : (left ? 1 : -1) * Math.PI / 4), true);
 }
 
 /** 木目の見本。今の色で塗った板に描く。黒や白では柄が見えないので木の色にする */
