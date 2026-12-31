@@ -252,11 +252,13 @@ h2 { font-size: var(--fs-2xl); }
 h3 { font-size: var(--fs-lg); }
 .display { font-size: clamp(32px, 7vw, 54px); font-weight: 900; letter-spacing: -.035em; line-height: 1.08; } /* clamp(最小, 画面幅に比例, 最大) */
 .display--sm { font-size: clamp(26px, 5vw, 36px); margin-bottom: 20px; }
-/* ツールの見出しと、横に薄く出すニックネーム（押すと入力欄。見た目は ranking.css の .game-ranking__edit） */
-.tools-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 20px; }
+/* ツールの見出しと、右端に薄く出すニックネーム（ゲームのタブだけ。押すと入力欄。見た目は ranking.css の .game-ranking__edit） */
+/* min-height は入力欄の高さ。タブを替えても、入力欄を開いても下が動かない */
+.tools-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; margin-bottom: 20px; }
 .tools-head .display { margin-bottom: 0; }
-.tools-head__name { display: flex; align-items: center; flex: 0 1 240px; min-width: 0; min-height: 48px; } /* 入力欄の高さ。押しても下が動かない */
-.tools-head__name > * { min-width: 0; max-width: 100%; }
+.tools-head__name { display: flex; align-items: center; justify-content: flex-end; flex: 1 1 180px; max-width: 320px; min-width: 0; margin-left: auto; }
+.tools-head__name > * { min-width: 0; }
+.tools-head__label { flex: none; }
 .eyebrow { margin: 0 0 8px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 .muted { color: var(--muted); }
 .meta-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }

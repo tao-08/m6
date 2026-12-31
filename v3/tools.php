@@ -153,7 +153,8 @@ render_header('ツール', 'tools');
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <div class="tools-head">
     <h1 class="display display--sm">ツール</h1>
-    <div class="tools-head__name muted" data-ranking data-real-name="<?= h((string)current_user()['name']) ?>">
+    <div class="tools-head__name muted" data-ranking data-real-name="<?= h((string)current_user()['name']) ?>" data-tool-pane="game"<?= $tab === 'game' ? '' : ' hidden' ?>>
+        <span class="tools-head__label">ニックネーム：</span>
         <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="ニックネームを変更" title="ニックネームを変更"><span data-rank-my-name><?= h($gameName !== '' ? $gameName : (string)current_user()['name']) ?></span><?= icon('edit') ?></button>
     </div>
 </div>
