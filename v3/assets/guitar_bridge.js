@@ -516,11 +516,12 @@ export function detailedBridge(b, kind, c, p, at) {
     for (const side of [-1, 1]) {
       const x = side * w / 2;
       if (!c?.bigsby) t.stud(0.0056, x, y, f, f + base, t.dim(0.12), 20); // 木の台が無い形は、胴に立てた柱
-      t.stud(0.0082, x, y, f + base, f + base + 0.0028, metal, 24); // 高さを合わせる丸い板
-      for (let k = 0; k < 24; k++) t.dot(0.0006, x + Math.cos(k * PI / 12) * 0.0075, y + Math.sin(k * PI / 12) * 0.0075, f + base + 0.003, t.dim(0.45));
+      const teeth = new THREE.Shape(Array.from({ length: 96 }, (_, k) => { const [a, r] = [k * PI / 48, k % 2 ? 0.0082 : 0.0086]; return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)); }));
+      t.add(new THREE.ExtrudeGeometry(teeth, { depth: 0.0028, bevelEnabled: false }).translate(x, y, f + base)); // 高さを合わせる、縁に刻みのある丸い板
       t.stud(0.0044, x, y, f + base + 0.0028, f + 0.018, metal);
       t.add(sphere(V(x, y, f + 0.018), 0.0048, 0.0048, 0.0048, 16, 10));
-      t.stud(0.0019, x, y, f + 0.022, f + 0.0245, t.dim(0.1), 10); // 上に出たネジ
+      // 端の、弦留めの側へ斜めに向いた穴の中のネジ
+      for (const [r, up, hex, sides] of [[0.0029, 0.0043, t.dim(0.12), 20], [0.0023, 0.00445, t.dim(0.5), 20], [0.0014, 0.0046, t.dim(0.1), 6]]) t.add(new THREE.CircleGeometry(r, sides).translate(0, 0, up).rotateX(0.75).translate(x, y, f + 0.018), hex);
     }
     t.barX(0.0048, w, 0, y, f + 0.018, metal, 20);
     for (const x of xs) t.barX(0.0049, 0.0011, x, y, f + 0.018, t.dim(0.4), 20); // 弦が通る溝は6本

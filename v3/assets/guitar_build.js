@@ -65,6 +65,7 @@ function screwsOf(p, bass, detail) {
 }
 const BURST_GAP = 0.025; // 平らな面のぼかしの、頂点の間をまっすぐつないだ色とのずれの上限。暗い色の差も拾うよう、平方根で比べる
 /** フィンガーレストを下げる量（mm）。上の切れ込みに掛からず、1つの面に収まる所まで */
+const SHEER_ORANGE = 14; // 木が透ける橙（gtColor）。貼り合わせたネックの濃い木が見える
 const REST_DOWN = { 2: 68, 6: 17, 7: 12, 10: 68, 11: 17, 12: 73, 13: 73 };
 const REST_OUT = { 12: 70, 13: 70 }; // 弦の中心から外への距離（mm）。リッケンバッカーはピックアップの枠の外
 /** 空洞の奥の紙に書く型番 */
@@ -857,9 +858,9 @@ function stringed(p, bass, detail = 1) {
     // 後で全体を arched だけ持ち上げるので、胴の面やピックガードに付くネジは差を足しておく
     const onTop = [SCREW_Z.pickup, SCREW_Z.ring, SCREW_Z.bridge, SCREW_Z.tail].includes(raw) || raw === 0.0093;
     const follow = raw === SCREW_Z.tail ? archAt(0, -y * u) - arched : onTop ? 0 : (raw === SCREW_Z.guard ? guardLift : archAt(x * u, -y * u)) - arched;
-    if (c?.ringScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
+    if (c?.ringScrews && !c.crossScrews && raw === SCREW_Z.guard) { slotScrew(b, x * u, -y * u, front + z - sink + follow, 0.0019, fastener(b, darker(metal, 0.18)), 1.4, detail > 2 ? 20 : 8); continue; }
     if (p.real) { // 実物は丸く盛り上がった頭にプラスの溝。溝の向きは1本ずつ違う
-      const small = raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
+      const small = c?.crossScrews || raw === SCREW_Z.pickup || raw === SCREW_Z.pickupLow || raw === SCREW_Z.ring;
       domeScrew(b, x * u, -y * u, front + z - sink + follow, (small ? 2.2 : 2.7) * (c.screwScale || 1) * MM, darker(raw === SCREW_Z.tail ? tailMetal : metal, 0.08), x * 1.7 + y * 0.9, detail);
       continue;
     }
@@ -1076,8 +1077,8 @@ function stringed(p, bass, detail = 1) {
     });
   } else if (hw === 'rocker') { // 黒い木の台に載る駒の台
     const t = bridgeTools(b, metal);
-    if (p.gtArm !== 8) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
-    paths = detailedBridge(b, p.gtArm === 8 ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
+    if (p.gtArm !== 8 && !c.barBridge) t.plate(bridgeSize.w, bridgeSize.h, 0.002, 0, bridge, front, front + 0.0055, '#1f1c22');
+    paths = detailedBridge(b, p.gtArm === 8 || c.barBridge ? 'bar' : c.rollerBridge ? 'roller' : 'tom', c, p, { ...at, size: null, width: (c.posts[1][0] - c.posts[0][0]) * u });
     if (tailKind) swapTail();
     else {
       const held = bigsbyTail();
@@ -1348,16 +1349,16 @@ function stringed(p, bass, detail = 1) {
   const strings = bass ? body.strings || 4 : 6;
   const width = real ? real.neck[0] * unit : strings === 5 ? 0.064 : 0.052;
   // 貼り合わせのネックの濃い木。木の色と、縁から透けるサンバーストのときだけ見える
-  const stripeCuts = tilted && detail > 1 && body.curves.neckStripes?.map((v) => v * width / own.nut[2]);
+  const stripeCuts = (tilted || body.curves.neckSeam) && detail > 1 && (body.curves.neckSeam || body.curves.neckStripes)?.map((v) => v * width / own.nut[2]);
   const neckCuts = stripeCuts && stripeCuts.slice(0, 1); // ネックは中央の濃い木だけ。両脇の濃い木はヘッドだけにある（330 と 360 の裏の写真）
   const sheer = (hex, burst) => (WOOD_HEX.has(hex) ? (hex === MAPLE ? '#8a5c38' : darker(hex, 0.45)) : burst ? darker(hex, 0.55) : null);
-  const neckDark = stripeCuts && sheer(neckWood, p[`${pre}Wood`] === NECK_BODY && bursts);
+  const neckDark = stripeCuts && (body.curves.neckSeam && p[`${pre}Wood`] === NECK_BODY && SHEER_ORANGE === index ? darker(neckWood, 0.68) : sheer(neckWood, p[`${pre}Wood`] === NECK_BODY && bursts));
   /** ネックの裏のサンバースト（4001）。中央が橙で、両脇と、胴とヘッドの手前は縁の色。幅と長さは裏の写真から */
   const neckShade = tongue && body.curves.neckBurst === index && p[`${pre}Wood`] === NECK_BODY ? (x, y) => {
     const along = smooth((y - tongue.joint - tongue.peak - 0.007) / 0.027) * smooth((top - HEAD_BLEND - y) / (HEAD_JOIN - HEAD_BLEND));
     return burstMix(new THREE.Color(), bursts, stops, 0.66 * along * (1 - smooth((Math.abs(x) / tongue.half(y) - 0.1) / 0.7)));
   } : null;
-  const headDark = stripeCuts && (headBursts || woodenHead || FaceParts.WOOD_GRAINS.includes(headGrain)) ? darker(headEdge, 0.55) : null;
+  const headDark = stripeCuts && !body.curves.neckSeam && (headBursts || woodenHead || FaceParts.WOOD_GRAINS.includes(headGrain)) ? darker(headEdge, 0.55) : null;
   const gap = real ? width * 0.82 / (strings - 1) : bass ? 0.012 : 0.0075; // 糸巻きの手前での弦の間
   const xs = Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * gap);
   const boardLevel = p[`${pre}BoardGrain`];
@@ -1437,7 +1438,7 @@ function stringed(p, bass, detail = 1) {
         }
         // グレッチ: 胴の上のネックは後でドームの高さまで持ち上がり、縁の近くは下が空くので、胴の表まで木を足す
         if (arched && GRETSCHES.includes(p.gtShape)) taper(foot + BOARD_CORNER * mm, spans(poly, 0, 0).at(-1) - 0.001, width * 0.08, high - 0.004 - (rim - arched - 0.001), rim - arched - 0.001, neckWood, neckFinish);
-        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), detail });
+        if (body.curves.heelCap) cappedHeel(b, { wide, joint: spans(poly, 0, 0).at(-1), high, deep: shaft, rim, cap: body.curves.heelCap.map((v) => (v > 0 ? v * unit : v)), color: neckWood, finish: neckFinish, capColor: bind ? bindColor : neckWood, line: bind && Boolean(body.plies), seam: body.curves.neckSeam && neckDark && { cuts: neckCuts, dark: neckDark }, detail });
         const flat = (y) => 0.8 * smooth((y - top + 0.04) / 0.04); // ヘッドの平らな裏へ、先だけ角を立てる
         if (tilted) addWood(b, roundNeck(wide, join, top - HEAD_BLEND, high, shaft, round, neckShade ? 5 : 1, () => 0, true), [neckWood, neckFinish, neckDark, neckShade], neckCuts); // この先は neckToTilted でヘッドまでつなぐ
         else addWood(b, roundNeck(wide, join, top, high, shaft, round, 6, flat, 'end'), [neckWood, neckFinish, neckDark], neckCuts);
@@ -1586,7 +1587,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (tilted) {
     b.part('neck');
-    addShell(b, headPiece, [neckWood, neckFinish, neckDark], [headFace ? neckWood : headEdge, headBack, headFace ? neckDark : headDark], [headEdge, headFinish, headDark], stripeCuts);
+    addShell(b, headPiece, [neckWood, neckFinish, neckDark], [headFace ? neckWood : headEdge, headBack, headFace || body.curves.neckSeam ? neckDark : headDark], [headEdge, headFinish, headDark], stripeCuts);
     b.weld(neckFrom, top - HEAD_BLEND);
   }
   if (nutPick?.lock && strung && own) { // ヘッドを上げた後に、弦の高さへ置く
