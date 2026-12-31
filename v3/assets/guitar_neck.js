@@ -215,14 +215,20 @@ export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine })
   const line = [[-half, top, -1, 0], ...end, [half, top, 1, 0]];
   const rings = [[0, z0, 0], ...Array.from({ length: fine + 1 }, (_, i) => { const a = PI / 2 * i / fine; return [roll * (1 - Math.cos(a)), z1 - roll * (1 - Math.sin(a)), a]; })];
   if (inset > roll) rings.push([inset, z1, PI / 2]);
-  const at = ([x, y, nx, ny], [d, z]) => [x - nx * d, y - ny * d, z];
+  const foot = Math.min(...end.map((v) => v[1]));
+  const at = ([x, y, nx, ny], [d, z], i) => {
+    const [px, py] = [x - nx * d, y - ny * d];
+    if (inset <= roll || d < inset || i === 0 || i === line.length - 1) return [px, py, z];
+    const most = -end[0][0] - inset; // 縁の飾りの内側の角は丸めない。角の丸みより深く入ると、線が交差して指板の木が縁からはみ出す
+    return [Math.max(-most, Math.min(most, px)), Math.max(foot + inset, py), z];
+  };
   const [position, normal] = [[], []];
   rings.slice(1).forEach((up, k) => {
     const low = rings[k];
     line.slice(1).forEach((q, i) => {
       const p = line[i];
-      for (const [v, r] of [[p, low], [q, low], [q, up], [p, low], [q, up], [p, up]]) {
-        position.push(...at(v, r));
+      for (const [v, r, k] of [[p, low, i], [q, low, i + 1], [q, up, i + 1], [p, low, i], [q, up, i + 1], [p, up, i]]) {
+        position.push(...at(v, r, k));
         normal.push(v[2] * Math.cos(r[2]), v[3] * Math.cos(r[2]), Math.sin(r[2]));
       }
     });
@@ -232,7 +238,7 @@ export function boardPlate({ end, half, top, z0, z1, roll, inset = roll, fine })
   rim.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   const edge = rings.map(([d, z]) => [half - d, z]);
   const tip = new THREE.ShapeGeometry(new THREE.Shape([...edge, ...edge.map(([x, z]) => [-x, z]).reverse()].map(([x, z]) => new THREE.Vector2(-x, z)))).rotateX(PI / 2).rotateZ(PI).translate(0, top, 0);
-  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v) => new THREE.Vector2(...at(v, [inset, 0]))))).translate(0, 0, z1), tip];
+  return [rim, new THREE.ShapeGeometry(new THREE.Shape(line.map((v, i) => new THREE.Vector2(...at(v, [inset, 0], i))).filter((v, i, all) => !i || v.distanceTo(all[i - 1]) > 1e-7))).translate(0, 0, z1), tip];
 }
 /** フレット。断面は丸い山で、両端は上ほど内側へ斜めに削ってある。原点は指板の面 */
 export function fretWire(wide, detail) {
