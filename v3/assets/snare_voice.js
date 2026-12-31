@@ -268,7 +268,9 @@ export function strike(spec, { at = 0.3, force = 0.6, how = 'head', seconds = 1.
   const [top, bottom] = model.heads.map((modes) => bank(modes, rate));
   const shell = bank(model.shell, rate), hoop = bank(model.hoop, rate), stick = bank(STICK, rate);
   const air = model.cavity.map((c) => ({ ...c, a1: 0, z: 0, old: 0 }));
-  for (const c of air) if (c.w > 0) { const decay = exp(-(8 + 0.002 * c.w) * dt); c.a1 = 2 * decay * cos(c.w * dt); c.a2 = -decay * decay; }
+  // 胴の中で跳ね返る音の減り: 壁ぎわの空気の粘りと熱（境界層）= 計算、+1 は空気穴などの漏れ = 推定
+  const walls = 0.37 * sqrt(3e-5) * (2 / R + 2 / spec.depth); // 1.47 / 4、空気の動粘性 1.5e-5 の2倍
+  for (const c of air) if (c.w > 0) { const decay = exp(-(1 + walls * sqrt(c.w)) * dt); c.a1 = 2 * decay * cos(c.w * dt); c.a2 = -decay * decay; }
 
   /* スティック */
   const onHead = how !== 'rim', onRim = how !== 'head';
