@@ -27,7 +27,7 @@ const FACE_BINDS_GT = [2 => 2, 5 => 2, 9 => 2, 10 => 3, 11 => 2, 12 => 1, 13 => 
 const FACE_BINDS_BA = [3 => 2, 12 => 1, 13 => 31];
 const FACE_BIND_HEAD_ONLY_GT = [11, 13]; // そのうちヘッドだけに付く gtShape
 const FACE_BIND_HEAD_CREAM_GT = [2, 5, 6, 7, 8, 11]; // 前に保存したヘッドだけのフチがクリームの gtShape。ほかは白
-const FACE_WOOD_GRAINS = [2, 3]; // ネックにも出る木目
+const FACE_WOOD_GRAINS = [2, 3, 14, 15, 16, 17, 18, 19]; // ネックにも出る木目
 const FACE_BIND_HEAD_GT = [11, 12, 13, 23]; // もとからヘッドにもフチのある gtShape
 // もとのインレイがドットでない形 [形 => インレイ] と、黒いインレイの gtShape（送られた parts に項目が無いときの初期値）
 const FACE_INLAYS = ['gt' => [2 => 2, 4 => 0, 6 => 2, 11 => 0, 12 => 4, 13 => 5, 17 => 5, 18 => 5, 19 => 5, 23 => 4, 24 => 4], 'ba' => [3 => 0, 4 => 0, 5 => 0, 12 => 5, 13 => 5]];
@@ -50,7 +50,7 @@ const FACE_FIXED_RING_GT = [5, 12, 23, 24]; // 枠を外せない gtShape（gtPu
 const FACE_PICKUP_RING_TYPES = [3, 4, 5]; // 土台が付くピックアップ。face_parts.js の PICKUP_RING_TYPES と同じ
 // gtShape ごとの付けられるブリッジ（gtArm）。assets/face_parts.js の BRIDGES と同じ
 const FACE_BRIDGES = [
-    [2, 0, 1, 3, 11, 8], [0, 4, 1, 2, 3, 11, 8], [0, 6, 9, 11, 8, 12, 13, 16, 17, 1, 10, 14, 2], [2, 7, 0, 5, 8, 1, 11], [0], [0, 6, 9, 11, 8, 12, 19, 16, 17, 1, 10, 14, 18, 2], [0, 6, 9, 11, 8, 12, 13, 16, 17, 1, 10, 14, 18, 2],
+    [2, 0, 1, 3, 11, 8], [0, 4, 1, 2, 3, 11, 8], [0, 6, 9, 11, 8, 12, 13, 16, 17, 1, 10, 14, 2], [2, 7, 0, 5, 8, 1, 11, 9], [0], [0, 6, 9, 11, 8, 12, 19, 16, 17, 1, 10, 14, 18, 2], [0, 6, 9, 11, 8, 12, 13, 16, 17, 1, 10, 14, 18, 2],
     [0, 6, 9, 11, 8, 13, 15, 16, 17, 1, 10, 2], [0, 6, 9, 11, 8, 13, 16, 17, 1, 2], [2, 0, 9, 11, 8, 5, 13, 16, 1, 3], [0], [0, 6, 9, 11, 8, 12, 13, 16, 17, 1, 10, 14], [1, 0, 12, 19, 8], [2, 0, 3, 11, 8],
     [7, 0, 5, 8, 1, 11], [2, 0, 1, 3, 11, 8], [0, 12], [0, 12], [0, 12], [0, 20], [0], [6, 0, 9, 11, 8], [6, 0, 9, 11, 8], [1, 0, 12, 19, 8], [1, 0, 12, 19, 8],
 ];
@@ -71,11 +71,11 @@ const FACE_FIELDS = [
     'moleX' => [-12, 12, 6], 'moleY' => [-12, 12, 2], 'moleSize' => [-4, 4, 0], 'cheek' => [0, 5, 0],
     'top' => [0, 27, 0], 'topColor' => [0, 11, 5], 'bottom' => [0, 12, 0], 'bottomColor' => [0, 11, 4],
     'shoe' => [0, 7, 0], 'shoeColor' => [0, 11, 0], 'hat' => [0, 7, 0], 'hatColor' => [0, 12, 3], 'like1' => [0, 19, 0], 'like2' => [0, 19, 0], 'like3' => [0, 19, 0],
-    'gtShape' => [0, 24, 0], 'gtColor' => [0, 45, 3], 'gtBack' => [0, 46, 0], 'gtGuard' => [0, 5, 2], 'gtGuardColor' => [0, 23, 2],
-    'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 11, 0], 'gtGrain' => [0, 13, 0], 'gtNeckGrain' => [0, 3, 2], 'gtBoardGrain' => [0, 3, 2], 'gtNeckFinish' => [0, 3, 0], 'gtBodyFinish' => [0, 3, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtMetallic' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 20, 0],
-    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 4, 0], 'gtTail' => [0, 5, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtLid' => [0, 1, 0], 'gtPuF' => [0, 6, 0], 'gtPuC' => [0, 6, 0], 'gtPuR' => [0, 6, 0], 'gtPuColor' => [0, 6, 0], 'gtPuRing' => [0, 8, 0], 'gtPeg' => [0, 8, 0], 'gtPegButton' => [0, 7, 0], 'gtPegColor' => [0, 9, 0], 'gtKnob' => [0, 17, 0], 'gtKnobs' => [0, 19160192, 0], 'gtKnobColor' => [0, 11, 0], 'gtTip' => [0, 9, 0], 'gtScrewColor' => [0, 258048, 0], 'gtFit' => [0, 5650, 0], 'gtOff' => [0, 31, 0], 'gtTone' => [0, 221337237, 0], 'baShape' => [0, 13, 0], 'baColor' => [0, 45, 4],
-    'baGuard' => [0, 5, 2], 'baGuardColor' => [0, 23, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 11, 0],
-    'baGrain' => [0, 13, 0], 'baNeckGrain' => [0, 3, 2], 'baBoardGrain' => [0, 3, 2], 'baNeckFinish' => [0, 3, 0], 'baBodyFinish' => [0, 3, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 4, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 6, 0], 'baFence' => [0, 1, 0], 'baWrap' => [0, 1, 0], 'baRest' => [0, 1, 0], 'baPeg' => [0, 4, 0], 'baPegButton' => [0, 4, 0], 'baPegColor' => [0, 9, 0], 'baKnob' => [0, 17, 0], 'baKnobs' => [0, 19160192, 0], 'baKnobColor' => [0, 11, 0], 'baTip' => [0, 9, 0], 'baScrewColor' => [0, 258048, 0], 'baFit' => [0, 5456, 0], 'baOff' => [0, 31, 0], 'baTone' => [0, 221337237, 0], 'kbShape' => [0, 5, 0],
+    'gtShape' => [0, 24, 0], 'gtColor' => [0, 49, 3], 'gtBack' => [0, 50, 0], 'gtGuard' => [0, 5, 2], 'gtGuardColor' => [0, 23, 2],
+    'gtNeck' => [0, 8, 0], 'gtHead' => [0, 10, 0], 'gtWood' => [0, 19, 0], 'gtGrain' => [0, 19, 0], 'gtNeckGrain' => [0, 3, 2], 'gtBoardGrain' => [0, 3, 2], 'gtNeckFinish' => [0, 3, 0], 'gtBodyFinish' => [0, 3, 0], 'gtGrainDepth' => [0, 2, 1], 'gtGrainBody' => [0, 1, 1], 'gtGrainHead' => [0, 1, 0], 'gtMetallic' => [0, 1, 0], 'gtAge' => [0, 5, 0], 'gtArm' => [0, 20, 0],
+    'gtLine' => [0, 1, 0], 'gtMetal' => [0, 4, 0], 'gtTail' => [0, 5, 0], 'gtBind' => [0, 49, 0], 'gtBindBody' => [0, 1, 1], 'gtBindHead' => [0, 1, 0], 'gtInlay' => [0, 7, 1], 'gtInlayColor' => [0, 5, 0], 'gtFret' => [0, 5, 0], 'gtFHole' => [0, 1, 0], 'gtLid' => [0, 1, 0], 'gtPuF' => [0, 7, 0], 'gtPuC' => [0, 7, 0], 'gtPuR' => [0, 7, 0], 'gtPuColor' => [0, 6, 0], 'gtPuColorC' => [0, 7, 0], 'gtPuColorR' => [0, 7, 0], 'gtPuRing' => [0, 8, 0], 'gtPeg' => [0, 8, 0], 'gtPegButton' => [0, 7, 0], 'gtPegColor' => [0, 9, 0], 'gtKnob' => [0, 22, 0], 'gtKnobs' => [0, 24572197, 0], 'gtKnobColor' => [0, 11, 0], 'gtTip' => [0, 9, 0], 'gtScrewColor' => [0, 16515072, 0], 'gtFit' => [0, 5650, 0], 'gtOff' => [0, 31, 0], 'gtTone' => [0, 221337237, 0], 'baShape' => [0, 13, 0], 'baColor' => [0, 49, 4],
+    'baGuard' => [0, 5, 2], 'baGuardColor' => [0, 23, 1], 'baNeck' => [0, 8, 1], 'baHead' => [0, 10, 0], 'baWood' => [0, 19, 0],
+    'baGrain' => [0, 19, 0], 'baNeckGrain' => [0, 3, 2], 'baBoardGrain' => [0, 3, 2], 'baNeckFinish' => [0, 3, 0], 'baBodyFinish' => [0, 3, 0], 'baGrainDepth' => [0, 2, 1], 'baGrainBody' => [0, 1, 1], 'baGrainHead' => [0, 1, 0], 'baMetallic' => [0, 1, 0], 'baAge' => [0, 5, 0], 'baLine' => [0, 1, 0], 'baMetal' => [0, 4, 0], 'baBind' => [0, 49, 0], 'baBindBody' => [0, 1, 1], 'baBindHead' => [0, 1, 0], 'baInlay' => [0, 7, 1], 'baInlayColor' => [0, 5, 0], 'baFret' => [0, 5, 0], 'baFHole' => [0, 1, 0], 'baPuF' => [0, 6, 0], 'baPuR' => [0, 6, 0], 'baPuColor' => [0, 6, 0], 'baPuColorR' => [0, 7, 0], 'baFence' => [0, 1, 0], 'baWrap' => [0, 1, 0], 'baRest' => [0, 1, 0], 'baPeg' => [0, 4, 0], 'baPegButton' => [0, 4, 0], 'baPegColor' => [0, 9, 0], 'baKnob' => [0, 22, 0], 'baKnobs' => [0, 24572197, 0], 'baKnobColor' => [0, 11, 0], 'baTip' => [0, 9, 0], 'baScrewColor' => [0, 16515072, 0], 'baFit' => [0, 5456, 0], 'baOff' => [0, 31, 0], 'baTone' => [0, 221337237, 0], 'kbShape' => [0, 5, 0],
     'kbColor' => [0, 11, 0], 'kbPanel' => [0, 11, 0], 'kbStand' => [0, 2, 0],
 ];
 
@@ -172,7 +172,7 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         $out['gtPuF'] = $out['gtPuC'] = $out['gtPuR'] = 0;
     }
     if ($out['gtPuF'] === 0 && $out['gtPuC'] === 0 && $out['gtPuR'] === 0) {
-        $out['gtPuColor'] = 0;
+        $out['gtPuColor'] = $out['gtPuColorC'] = $out['gtPuColorR'] = 0;
     }
     if (!in_array($out['gtShape'], FACE_PICKUP_RING_GT, true) && !array_intersect([$out['gtPuF'], $out['gtPuC'], $out['gtPuR']], FACE_PICKUP_RING_TYPES)) {
         $out['gtPuRing'] = 0;
@@ -184,7 +184,7 @@ function face_parts_clean(mixed $in, bool $stored = false): ?array
         $out['baPuF'] = $out['baPuR'] = 0;
     }
     if ($out['baPuF'] === 0 && $out['baPuR'] === 0) {
-        $out['baPuColor'] = 0;
+        $out['baPuColor'] = $out['baPuColorR'] = 0;
     }
     if (!in_array($out['baShape'], FACE_FENCE_BA, true)) {
         $out['baFence'] = 0;

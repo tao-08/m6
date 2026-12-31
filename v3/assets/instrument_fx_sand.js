@@ -9,6 +9,8 @@ const CARD = [88, 56]; // ヘラ [幅, 高さ]
 const SLANT = 0.6; // ヘラの向き。木目に対して斜め
 /** 磨く前の木は暗くくすんで見せる（選んだ木の色に掛ける値）。磨くと選んだ色になる（instrument_steps.js） */
 export const RAW = [0.82, 0.855, 0.926];
+/** 磨いた木は、磨いている間の明るさのまま残す（塗るまで） */
+export const SANDED = [1.2, 1.18, 1.14];
 
 const LOOK = {
   // r = 磨いた粉、g = 目止め、b = 磨き終わった所
@@ -16,7 +18,7 @@ const LOOK = {
 float grain = fxNoise(vec2(at.x * 0.9, at.y * 0.045));
 float saw = 0.5 + 0.5 * sin(at.y * 1.9 + fxNoise(at * 0.06) * 5.0);
 diffuseColor.rgb *= 1.0 - rawness * (1.0 - film.b) * (0.05 + 0.07 * saw * fxNoise(at * vec2(0.05, 0.4)));
-diffuseColor.rgb *= mix(vec3(${RAW.join(', ')}), vec3(1.0), film.b);
+diffuseColor.rgb *= mix(vec3(${RAW.join(', ')}), vec3(${SANDED.join(', ')}), film.b);
 vec2 way = vec2(at.x * ${Math.cos(SLANT).toFixed(3)} + at.y * ${Math.sin(SLANT).toFixed(3)}, at.y * ${Math.cos(SLANT).toFixed(3)} - at.x * ${Math.sin(SLANT).toFixed(3)});
 float smear = fxNoise(vec2(way.x * 0.35, way.y * 0.025)) * 0.65 + 0.35 * fxNoise(vec2(way.x * 1.1, way.y * 0.05));
 // 粉も目止めも薄い膜。下の木の色と木目が、どの段でも見えるようにする

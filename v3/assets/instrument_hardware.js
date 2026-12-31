@@ -7,7 +7,7 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { V, PI, darker } from './face_shapes.js';
-import { fastener } from './guitar_screws.js';
+import { fastener, heldScrew } from './guitar_screws.js';
 
 const BRASS = '#c9a24e';
 const BLACK = '#17171a';
@@ -119,8 +119,11 @@ function tools(b, matrix, detail) {
     /** 丸い頭のプラスのネジ。z = 頭が載る面 */
     screw(a, t, z, r, own, slot = false) { // slot = マイナスの溝（ふつうはプラス）
       const hex = a || t ? fastener(b, own) : own; // 軸の中心のネジは歯車を留めている
-      self.turned([[[r, 0], [r * 0.8, r * 0.34], [0, r * 0.5]]], [a, t, z], hex, { sides: fine ? (r > 3 ? 24 : 14) : 6 });
-      if (fine) for (const turn of slot ? [0.5] : [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(r * 1.2, r * 0.26).rotateZ(turn).translate(a, t, z + r * 0.53), darker(hex, 0.6));
+      const draw = () => {
+        self.turned([[[r, 0], [r * 0.8, r * 0.34], [0, r * 0.5]]], [a, t, z], hex, { sides: fine ? (r > 3 ? 24 : 14) : 6 });
+        if (fine) for (const turn of slot ? [0.5] : [0.5, 0.5 + PI / 2]) add(new THREE.PlaneGeometry(r * 1.2, r * 0.26).rotateZ(turn).translate(a, t, z + r * 0.53), darker(hex, 0.6));
+      };
+      if (a || t) heldScrew(b, draw); else draw();
     },
     /** つまみ。輪郭の内側ほど平らで、縁を丸める */
     button({ line, thick, round, neck, wide }, at, hex, finish) {

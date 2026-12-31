@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { PI, V, box, darker, forColor } from './face_shapes.js';
 import { flatMesh } from './guitar_geometry.js';
 import { METALS } from './guitar_paint.js';
-import { fastener } from './guitar_screws.js';
+import { fastener, heldScrew } from './guitar_screws.js';
 
 const DEEP = 0.0021; // 板の厚み（2mm）
 const GROOVE = [0.65, 0.4]; // 刻印の溝の [幅, 深さ]（mm）
@@ -103,7 +103,9 @@ export function chosenPlate(b, pick, { end, half, back, metal, bass, lefty }) {
     }
     const from = washers ? 0.0012 : DEEP;
     const head = [[4.7, -0.1], [4.4, 0.5], [3, 1.1], [0, 1.4]].map(([r, z]) => new THREE.Vector2(r * u, z * u));
-    put(new THREE.LatheGeometry(head, 20).rotateX(-PI / 2).translate(x, cy, back - from), fastener(b, darker(metal, 0.08)));
-    for (const [w, h] of [[5, 1], [1, 5]]) b.add(box(w * u, h * u, 0.0004, V(x, cy, back - from - 1.35 * u)), '#1b1b1e');
+    heldScrew(b, () => {
+      put(new THREE.LatheGeometry(head, 20).rotateX(-PI / 2).translate(x, cy, back - from), fastener(b, darker(metal, 0.08)));
+      for (const [w, h] of [[5, 1], [1, 5]]) b.add(box(w * u, h * u, 0.0004, V(x, cy, back - from - 1.35 * u)), '#1b1b1e');
+    });
   }
 }

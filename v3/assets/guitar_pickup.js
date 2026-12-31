@@ -37,8 +37,28 @@ export function poleSlug(b, x, y, z, up, r, hex) {
  * ----- 選んだピックアップ -----
  * gtPuF・gtPuC・gtPuR が 0 の位置は形のまま。2つの形の「センター」は、0 が「なし」
  */
-const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail']; // gtPuF などの番号 → 種類
-export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02] }; // [幅, 高さ]
+const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail', 'offset']; // gtPuF などの番号 → 種類（offset = ジャズマスター）
+export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02], offset: [0.098, 0.045] }; // [幅, 高さ]
+/**
+ * 位置（0 フロント, 1 センター, 2 リア。ベースは 0 と 2）の色の番号。フロントは PuColor。
+ * ほかの位置の PuColorC・PuColorR は 0 ならフロントと同じ（前に保存した分）、7 は種類ごとの標準
+ */
+export function puColorOf(p, slot, pre = 'gt') {
+  const own = slot ? p[`${pre}PuColor${slot === 1 ? 'C' : 'R'}`] || 0 : 0;
+  return own === 7 ? 0 : own || p[`${pre}PuColor`] || 0;
+}
+/** ジャズマスターの金属のカバー。磁石は、低い弦の3つが上、高い弦の3つが下。hex = 金属でない色を選んだとき */
+export function offsetCover(b, x, y, wide, tall, { front, metal, detail, moats, hex = null }) {
+  const look = hex ? { finish: 'plastic' } : undefined;
+  b.add(roundPlate(wide, tall, 0.004, 0.01, x, y, front + 0.008), darker(hex || metal, 0.2), look);
+  b.add(roundPlate(wide - 0.004, tall - 0.004, 0.003, 0.0014, x, y, front + 0.018), hex || metal, look);
+  for (const [i, dx] of [-0.36, -0.22, -0.08, 0.08, 0.22, 0.36].entries()) {
+    const [px, py] = [x + dx * wide, y + (i < 3 ? 0.23 : -0.23) * tall];
+    if (moats) poleHole(b, px, py, front + 0.0197, 0.0027);
+    else b.add(circle(0.003, px, py, front + 0.0197, detail > 1 ? 12 : 6), darker(metal, 0.25)); // ネジの周りの穴
+    slotScrew(b, px, py, front + 0.02, 0.0022, metal, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+  }
+}
 export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
 export const PICKUP_HUM_SHAPES = [2, 6, 7, 8, 9, 11, 13, 21, 22]; // もともとハムか P90 の付く形。シングルの大きさのものは、ハムの穴をふさぐ板にはめる
 export const PICKUP_BLACK_HUM = [0, 7, 13, 14, 15]; // 標準のハムがむき出しの黒になる形
@@ -77,7 +97,7 @@ export const pickupSpot = (r, u) => r && [(r[0] + r[2] / 2) * u, -(r[1] + r[3] /
 const P90_STEP = 0.116; // P90 の磁石の間隔（幅に対する割合）。実物は幅86mmに10mm
 /** 選んだ枠なしのピックアップ1つ分の、脇のネジの位置 [x, y] */
 export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
-  if (kind === 'tron') return [];
+  if (kind === 'tron' || kind === 'offset') return [];
   if (kind === 'p90') return [[x - w * P90_STEP, y], [x + w * P90_STEP, y]]; // 2・3弦と4・5弦の間
   const at = kind === 'single' || kind === 'rail' ? w / 2 - 0.005 : w / 2 + 0.0045;
   return [[x - at, y], [x + at, y]];
@@ -113,7 +133,7 @@ export function bassPlaces(p, c) {
 /** ベースのピックアップ1つ。色の番号は gtPuColor と同じ。w・h は形のままの大きさに合わせるとき */
 export function drawBassPickup(b, p, { kind, x, y, pair, w = BASS_PICKUP_SIZES[kind][0], h = BASS_PICKUP_SIZES[kind][1] }, { front, metal, detail, xs, overGuard, moats }) { // xs = 5弦のときの、弦の横の位置
   const black = '#18171b';
-  const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3', OIL][p.baPuColor];
+  const hex = [black, metal, black, black, '#f4f2ee', '#e6dec3', OIL][p.baPuColor || 0];
   const pole = p.baPuColor === 0 || p.baPuColor === 2 ? metal : DARK;
   const covered = p.baPuColor === 1;
   const round = detail > 1 ? 12 : 6;
@@ -516,7 +536,7 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
 export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_SIZES[kind] }, { front, metal, detail, overGuard, moats }) { // size = もとから P90 の付く形の大きさ
   const [w, h] = size;
   const near = Boolean(moats); // 溝まで描く
-  const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1 }[kind];
+  const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1, offset: 1 }[kind];
   const oil = p.gtPuColor === 6; // ハムとフィルタートロンは金属のカバー、ほかはカバーの色
   const tone = (oil ? (kind === 'hum' || kind === 'tron' ? 1 : 4) : p.gtPuColor) || auto;
   const hex = oil ? OIL : [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
@@ -533,6 +553,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
   if (hole) moats.push({ x, y, w: hole[0], h: hole[1], r: hole[2], gap: 0.003, fill: true, open: kind === 'hum' && !covered }); // 底は枠の下まで広げる
   if (ring) pickupRing(b, x, y, kind === 'p90' ? 0.098 : 0.09, ring.h, front + (near ? 0.0065 : 0.004), ring.color, screws, metal, hole);
   else if (near && kind !== 'tron') moats.push({ x, y, w: bw, h, r: corner, gap, turn });
+  if (kind === 'offset') offsetCover(b, x, y, w, h, { front, metal, detail, moats, hex: covered ? null : hex });
   if (kind === 'single' && covered) { // 金属のカバーは、磁石の見えない筒形（リップスティック）
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + up + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
     b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + up + 0.018, turn), metal);

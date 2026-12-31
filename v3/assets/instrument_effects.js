@@ -41,7 +41,6 @@
  *  頂点や材質は使い回しなので、geometry や material を書き換えない。自分で作ったものは props に入れれば片付く。
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
-import { INSTRUMENT_BURST_SWATCHES } from './face_instrument_meta.js';
 import { MM } from './guitar_rules.js';
 import aged from './instrument_fx_aged.js';
 import bind from './instrument_fx_bind.js';
@@ -59,20 +58,26 @@ import nut from './instrument_fx_nut.js';
 import peg from './instrument_fx_peg.js';
 import pscrews from './instrument_fx_pscrews.js';
 import sand, { scrape } from './instrument_fx_sand.js';
-import screws from './instrument_fx_screws.js';
+import screws, { pinScrews, screwEffect } from './instrument_fx_screws.js';
 import solder from './instrument_fx_solder.js';
 import spray from './instrument_fx_spray.js';
 import tune from './instrument_fx_tune.js';
 
 const [CHECK, GLITTER] = [1, 5]; // gtAge・baAge
-const PLAIN_GRAINS = [0, 2, 3]; // なし・ナチュラル・板目。杢ではないので、描く動きを見せない
+const PLAIN_GRAINS = [0, ...window.FaceParts.WOOD_GRAINS]; // なしと、木そのものの木目。杢ではないので、描く動きを見せない
 const GLOSS = 1; // BodyFinish
 const QUICK = 3; // 「なし」を選んだときの早送り
 
 /** 工程に入って、部品が付いたあと */
-const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg], join: [bolt], wiring: [pscrews, solder], cover: [screws], mount: [pscrews, screws], bridge: [bridge], done: [tune] };
+/** 色を選んでから締めるネジの動き。guitar_screws.js の SCREW_PARTS ごと */
+export const screwDrives = {
+  neck: screwEffect('nscrews', 'nscrew', [0.16, 0.2]), peg: screwEffect('gscrews', 'gscrew', [0.2, 0.24]), pickup: pscrews,
+  guard: screws, bridge: screwEffect('bscrews', 'bscrew', [0.2, 0.24]), pin: pinScrews,
+};
+/* まだ色を選んでいないネジは出ていないので、ネジの動きは何もしない */
+const ENTER = { bind: [bind], grain: [sand], inlay: [inlay], fret: [fret], nut: [nut], peg: [peg, screwDrives.peg], join: [bolt, screwDrives.neck], wiring: [solder], cover: [screws], mount: [screws], bridge: [bridge, screwDrives.bridge], pin: [pinScrews], done: [tune] };
 /** 工程を終えて次へ進む前 */
-const LEAVE = { paint: [buff] };
+const LEAVE = { figure: [buff] };
 
 /** 工程を1つ先へ進むときの動き。painted = 胴を塗った */
 export const effectsOn = {
@@ -82,6 +87,10 @@ export const effectsOn = {
 
 /** バインディングを選んだとき。選ぶまで付いていないので、工程に入ったときではなく、選んだときに流す */
 export const binding = bind;
+/** ピックアップのネジ。ネジの色を選んだときに落として締める */
+
+/** ペグを付けるとき・外すとき。外すときは undo で逆に流す */
+export const pegging = peg;
 
 /** 項目を変えたときの動き。names = 変わった項目（gt・ba を除いた名前）、to = 変えた後、painting = 塗る工程。無ければ null */
 export function effectOf(names, pre, to, painting) {
@@ -90,9 +99,9 @@ export function effectOf(names, pre, to, painting) {
     return !age ? { effect: spray, quick: true, plain: true } : { effect: age === CHECK ? check : age === GLITTER ? glitter : aged };
   }
   if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
-  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢を貼る・描くのは、塗る前の木だけ
+  if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢目(塗る前)はただ入れ替え、柄は貼る・描く
     : { effect: Math.random() < 0.5 ? foto : brush };
-  if (painting && names.includes('Color')) return { effect: INSTRUMENT_BURST_SWATCHES[to[`${pre}Color`]] ? burst : spray };
+  if (painting && names.includes('Color')) return { effect: burst };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;
 }
@@ -148,9 +157,9 @@ const copyOf = (canvas) => { const out = sheet(canvas); out.getContext('2d').dra
 
 /**
  * 動きを1つ始める。返り値 { length, frame(t), end() }。流すものが無ければ null
- * entry = { effect, quick, plain }、sim = instrument_steps.js の sim、tools = instrument_making.js が渡す { lift, pieces, part }、change = 楽器を変える（変えないなら省く）
+ * entry = { effect, quick, plain, undo（逆に流して、部品を外す） }、sim = instrument_steps.js の sim、tools = instrument_making.js が渡す { lift, pieces, part }、change = 楽器を変える（変えないなら省く）
  */
-export function begin({ effect, quick = false, plain = false }, { sim, tools, change, from, color, home, painted = false, later = [] }) {
+export function begin({ effect, quick = false, plain = false, undo = false }, { sim, tools, change, from, color, home, painted = false, later = [] }) {
   const { canvas } = sim;
   sim.render();
   const before = copyOf(canvas);
@@ -195,6 +204,7 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
   kit.hide(later);
   const act = effect.play(fx);
   if (!act) { clean(); return null; }
+  if (undo) act.frame(act.length); // 見る所も、付け終わりの姿から始める
   const speed = quick ? QUICK : 1;
   const TURN = 420; // 見る所へ寄るまで
   const BACK = 300; // 工程の見る所へ戻るまで
@@ -224,7 +234,8 @@ export function begin({ effect, quick = false, plain = false }, { sim, tools, ch
       }
       if (turning) sim.look(act.view, Math.min(1, ms / TURN) ** 0.8);
       const t = Math.min(act.length, Math.max(0, ms - lead) * speed);
-      act.frame(t, t / act.length);
+      const at = undo ? act.length - t : t;
+      act.frame(at, at / act.length);
       sim.render();
     },
     end() {

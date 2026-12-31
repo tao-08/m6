@@ -6,7 +6,7 @@
  * ===================================================================== */
 import * as THREE from './toon/vendor/three.module.js';
 import { begin } from './instrument_effects.js';
-import { ORDER, boundsOf, piecesOf, slice, stage } from './instrument_stage.js';
+import { ORDER, boundsOf, openHead, piecesOf, slice, stage } from './instrument_stage.js';
 
 /** 加工の動きに渡す、部品を探す・分けて動かす道具。obj は stage() のあとの姿 */
 function toolsOf(obj) {
@@ -51,6 +51,8 @@ function toolsOf(obj) {
       return { geometry, box, center: box.getCenter(new THREE.Vector3()) };
     },
     pieces,
+    /** ネックの穴を開けて見せる。返す関数を呼ぶと、ふさぐ */
+    openHead: () => openHead(obj, group() || obj),
     /** 動きの終わり。動かした部品を付いた所へ戻す */
     settle() {
       for (const { mesh } of [...split.values()].flat()) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1); mesh.visible = mesh.userData.seen; }
@@ -71,6 +73,8 @@ const from = (name, behind) => ({
 }[name] || [0, 0, behind && INNARDS.includes(name) ? -0.24 : 0.24]);
 const INNARDS = ['pot', 'wire', 'switch', 'jack'];
 const ease = (t) => 1 - (1 - t) ** 3;
+/** ストラップピンは下のピンだけ下から入れる。肩や角のピンは上から落とし、裏の面のピンは裏から入れる */
+const strap = (center, movers) => (center.y <= Math.min(...movers.filter((one) => one.name === 'pin').map((one) => one.center.y)) ? null : center.z < -0.015 ? [0, 0, -0.12] : [0, 0.12, 0]);
 /** 真上から落ちる。だんだん速くなり、当たって少しだけ跳ねる。1 = 高い所、0 = 付いた所 */
 const fall = (t) => (t < 0.72 ? 1 - (t / 0.72) ** 2 : 0.05 * Math.sin((t - 0.72) / 0.28 * Math.PI));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -100,7 +104,7 @@ export function createMover({ canvas, render, look }) {
   }
 
   /**
-   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
+   * 部品を順に付ける。phases = [{ names 動かす部品, view 見る所, together まとめて1つに動かす（by = 飛んでくる向き）, out 付いた所から離れて外れる, ほかは stage() に渡すもの }]、last = 終わりの姿 { show, cavity }、after = 付け終わったあと
    */
   function attach(obj, phases, last, after = null) {
     skip();
@@ -113,14 +117,16 @@ export function createMover({ canvas, render, look }) {
       const movers = stage(obj, { ...phase, flying: phase.names });
       const turn = phase.view ? look(phase.view, 0) * TURN : 0; // 動かす必要がなければ 0
       if (!movers.length && !turn) { next(i + 1); return; }
-      const gap = phase.together ? 0 : Math.min(GAP, 900 / Math.max(1, movers.length));
-      run(turn * 0.6 + (movers.length ? MOVE + gap * (movers.length - 1) : turn * 0.4), (t) => {
+      const [gap, move] = phase.out ? [0, MOVE * 0.6] : [phase.together ? 0 : Math.min(GAP, 900 / Math.max(1, movers.length)), MOVE];
+      run(turn * 0.6 + (movers.length ? move + gap * (movers.length - 1) : turn * 0.4), (t) => {
         if (turn) look(phase.view, smooth(Math.min(1, t / turn)));
         movers.forEach(({ name, mesh, center }, n) => {
-          const k = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / MOVE));
-          const size = phase.together || phase.drop ? 1 : Math.min(1, 0.2 + k * 2.4);
-          const far = phase.drop ? fall(k) : 1 - ease(k);
-          const [x, y, z] = phase.drop ? [0, 0, 0.17] : phase.together ? phase.by || [0, 0, 0.24] : from(name, behind || phase.bench);
+          const went = Math.max(0, Math.min(1, (t - turn * 0.6 - gap * n) / move));
+          const k = phase.out ? 1 - went : went;
+          const upper = !phase.together && name === 'pin' ? strap(center, movers) : null;
+          const size = phase.together || phase.drop || upper ? 1 : Math.min(1, 0.2 + k * 2.4);
+          const far = phase.drop || upper ? fall(k) : 1 - ease(k);
+          const [x, y, z] = phase.drop ? [0, 0, 0.17] : phase.together ? phase.by || [0, 0, 0.24] : upper || from(name, behind || phase.bench);
           mesh.visible = k > 0;
           mesh.scale.setScalar(size);
           mesh.position.set(x * far + center.x * (1 - size), y * far + center.y * (1 - size), z * far + center.z * (1 - size));
