@@ -93,7 +93,7 @@ float bodyRings(vec2 q, float many, float steep) {
 // アルダー: 短い繊維と、にじんだ幅の広い帯。導管は細く、所々に短い茶色の筋
 float alderGrain(vec2 q, float many, float steep, float strong) {
   float ring = bodyRings(q, many, steep), t = fract(ring), power = gHash(vec2(floor(ring), 4.0));
-  float band = smoothstep(0.2, 0.92, t) * (1.0 - smoothstep(0.93, 1.0, t)) * (0.25 + 0.75 * power) * smoothstep(0.1, 0.55, gNoise(q * vec2(14.0, 6.0) + 3.0));
+  float band = smoothstep(0.2, 0.92, t) * (1.0 - smoothstep(0.93, 1.0, t)) * (0.25 + 0.75 * power) * (0.6 + 0.4 * smoothstep(0.1, 0.55, gNoise(q * vec2(14.0, 6.0) + 3.0))); // 帯は薄くなっても消さない（同じ場所がいつも抜けて見えるため）
   float fibre = 0.6 * woodFine(q, vec2(1100.0, 130.0)) + 0.4 * woodFine(q + 0.4, vec2(480.0, 60.0)) - 0.5;
   return 1.04 - strong * band - 0.17 * fibre - 0.13 * (gCloud(q * vec2(20.0, 7.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0016, 0.022), 0.05) - 0.1 * gPores(q + 0.2, vec2(0.0006, 0.006), 0.4);
 }
