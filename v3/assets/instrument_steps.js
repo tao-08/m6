@@ -796,6 +796,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         change();
         drop(put);
       } else if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない
+      else if (names.includes('HeadShape')) change(); // シェイプと一緒に選ぶので、まだネックが無い
       else if (names.includes('Shape')) {
         change();
         sim.home(viewOf('body'));

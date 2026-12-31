@@ -13,7 +13,7 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
-import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
+import { FITS, fitOf, withFit, headShapeOf, headShapesFor, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
@@ -33,7 +33,7 @@ import {
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, SHAPE_ORDER, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, SAME_AS_STANDARD, featured,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, HEAD_SHAPE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
@@ -512,6 +512,7 @@ function optionThumb(key, val, focus, looks = null) {
   else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
+  if (focus[0] === 'peg') changes[`${pre}Fit`] = withFit(0, 'HeadShape', fitOf(parts[`${pre}Fit`], 'HeadShape')); // ペグは、付け替えたヘッドに付けて写す
   const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
   const idOf = (q) => `option:${focus}:${JSON.stringify(Object.entries(q).filter(([k]) => k.startsWith(pre)))}`;
   // 金具の色を一度変えた後は、1回の組み立てでほかの色もまとめて撮り、しまっておく（オイルスリックは材質が違うので別）。
@@ -650,6 +651,7 @@ function setParts(changes, user = true) {
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
+    next[`${pre}Fit`] = withFit(next[`${pre}Fit`], 'HeadShape', 0); // ヘッドは形ごとの物なので引き継がない
   }
   for (const pre of ['gt', 'ba']) if (changes[`${pre}Knob`] !== undefined && changes[`${pre}Knobs`] === undefined) next[`${pre}Knobs`] = 0; // 全部を選び直したら、場所ごとの違いは消す
   FaceParts.settleGuard(next, parts, changes, touched);
@@ -1294,8 +1296,9 @@ const sameAsStandard = (pre, title) => {
   const shape = parts[`${pre}Shape`];
   const body = (pre === 'gt' ? GUITARS : BASSES)[shape] || {};
   const c = body.curves || {};
-  const known = SAME_AS_STANDARD[pre][shape] || {};
-  const tuner = body.head?.tuner || c.tuner;
+  const other = headShapeOf(parts, pre); // 付け替えたヘッドでは、糸巻きの標準もそのヘッドの物になる
+  const known = (!(other && title.startsWith('ペグ')) && SAME_AS_STANDARD[pre][shape]) || {};
+  const tuner = other?.head.tuner || body.head?.tuner || c.tuner;
   if (title === 'ペグ') return known.Peg ?? (pre === 'gt' ? { kluson: 1, sealed: 2, grover: 3, prs: 4 } : { bassOpen: 1, bassSealed: 2, bassLight: 3, bassReso: 4 })[tuner?.kind];
   if (title === 'ペグのつまみ') return known.PegButton ?? (pre === 'gt' ? { oval: 1, keystone: 2, wing: 3, imperial: 4, facet: 5, flare: 6, bean: 7 } : { clover: 1, bow: 2, yKey: 3, lollipop: 4 })[tuner?.button];
   if (title === 'ノブ') {
@@ -1455,7 +1458,7 @@ function shapeGroup(title, key) {
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
   const guard = instrument === 'kb' ? {} : guardChoices(FaceParts, instrument, shape); // 鍵盤にピックガードは無い
   const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
-    : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) }));
+    : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) })) || headModels(instrument);
   if (variants && selected) selected.after(variantButtons(variants, shown));
   return group;
 }
@@ -1465,6 +1468,20 @@ function pickGuardModel(i) {
   const key = `${instrument}Guard`;
   touched.delete(key);
   setParts({ [key]: i }, false);
+}
+
+const HEAD_LINES = 21; // gtBind・baBind の番号。白い縁に黒い線が2本
+/** ヘッドの違いが別のモデルになる形。無ければ undefined。角付きのヘッドは縁の線も形の一部なので、選ぶとヘッドのバインディングも付ける */
+function headModels(pre) {
+  const heads = pre === 'kb' ? [] : headShapesFor(parts, pre);
+  if (heads.length < 2) return undefined;
+  const [fit, bind, onBody, onHead] = ['Fit', 'Bind', 'BindBody', 'BindHead'].map((name) => pre + name);
+  const chosen = fitOf(parts[fit], 'HeadShape'), current = heads.includes(chosen) ? chosen : 0;
+  const lines = (i) => {
+    if (i) return { [onHead]: 1, ...(parts[bind] && parts[onBody] ? {} : { [bind]: HEAD_LINES, [onBody]: 0 }) }; // 胴に付けたバインディングがあれば、ヘッドもそれにそろえる
+    return parts[bind] === HEAD_LINES && !parts[onBody] ? { [bind]: 0, [onBody]: 1, [onHead]: 0 } : {};
+  };
+  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => { if (i !== current) setParts({ [fit]: withFit(parts[fit], 'HeadShape', i), ...lines(i) }, false); } }));
 }
 
 /** モデルの選択。variants = [{ name, on, pick }] */
