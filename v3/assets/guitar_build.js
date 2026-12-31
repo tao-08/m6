@@ -459,7 +459,7 @@ function stringed(p, bass, detail = 1) {
     const beveled = plies !== null;
     const line = beveled ? simplify(shape.getPoints(split(detail > 1 ? 16 : 5)).map((v) => [v.x, v.y]), 0.0002) : null; // 滑らかにした分の点を、まっすぐな所で減らす
     const plexi = detail > 2 && p.real && !bass && GRETSCHES.includes(p.gtShape) && (guardIdx < 12 || guardIdx === GOLD_GUARD || METAL_GUARDS.includes(guardIdx)); // 1色の板は、透明アクリルの裏に塗った色
-    if (plexi) plexiGuard(b, shape, { from: front - 0.0005, top: front + 0.0105 - GUARD_DROP, paint: guardPaint, segments: split(fine[1]) });
+    if (plexi) plexiGuard(b, new THREE.Shape(simplify(shape.getPoints(split(fine[1])).map((v) => [v.x, v.y]), 0.00002).map(([x, y]) => new THREE.Vector2(x, y))), { from: front - 0.0005, top: front + 0.0105 - GUARD_DROP, paint: guardPaint, segments: split(fine[1]) });
     else if (!beveled) {
       const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: split(fine[detail > 1 ? 1 : 0]) }).translate(0, 0, front - 0.0015);
       b.add(draped ? finer(plate, 0.02) : plate, guardIdx === CLEAR_GUARD ? seen : guardPaint, { finish: guardSkin });
@@ -1705,15 +1705,21 @@ function stringed(p, bass, detail = 1) {
     const lift = (from, to, by) => b.shift(from, (y, z, x) => (onFace(z) ? -by(x, y, z) : 0), to);
     // 部品の底は胴の面まで届かせて、ドームとの間にすき間を作らない
     const seated = (x, y, z) => (z - front < 0.003 ? archAt(x, y) : arched);
-    // グレッチの板は、ピックアップの枠の耳の上に載る。ネックの角度に沿って駒の側を高くし、耳とネジの一番高い所より上に置く
-    let guardLow = FLOAT_GAP[p.gtShape] ?? FLOAT_GAP_BASE;
+    // グレッチの板は、2つのピックアップの枠の耳に載る。それぞれの耳とネジの一番高い所を通る傾きにする
     if (floating && neckSlope && GRETSCHES.includes(p.gtShape)) {
+      const rest = [];
       b.shift(pickupFrom, (y, z, x) => {
-        const beside = pickups.every(([, py, px = 0, w, h]) => Math.abs(x - px) > w / 2 - 0.0028 || Math.abs(y - py) > h / 2); // カバーは板の切り欠きに入る
-        if (beside && overGuard(x, y)) guardLow = Math.max(guardLow, Math.min(GUARD_OVER_RING, z - front - neckSlope * (pivot - y) + 0.0008));
+        const i = pickups.findIndex(([, py, , , h]) => Math.abs(y - py) < h / 2 + 0.004);
+        if (i < 0 || !overGuard(x, y) || Math.abs(x - (pickups[i][2] || 0)) < pickups[i][3] / 2 - 0.0028) return 0; // カバーは板の切り欠きに入る
+        if (!(rest[i]?.z > z)) rest[i] = { y, z };
         return 0;
       }, moatFrom);
-      guardRise = (y) => guardLow - (FLOAT_GAP[p.gtShape] ?? FLOAT_GAP_BASE) + neckSlope * (pivot - y);
+      const [low, high] = [rest.at(-1), rest[0]]; // ネック側と駒側
+      if (low && high && low !== high) {
+        const slope = Math.max(0, (high.z - low.z) / (low.y - high.y));
+        const under = Math.max(low.z, high.z - slope * (low.y - high.y)) - front + GUARD_OVER_RING;
+        guardRise = (y) => under - FLOAT_GAP[p.gtShape] + slope * (low.y - y);
+      }
     }
     lift(guardFrom, knobsFrom, draped ? (x, y) => archAt(x, y) : (x, y) => guardLift + guardRise(y));
     knobSpans.forEach(([from, by], i) => lift(from, knobSpans[i + 1]?.[0] ?? knobsTo, () => by));
