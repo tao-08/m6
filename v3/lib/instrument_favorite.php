@@ -56,14 +56,16 @@ function instrument_stickers_clean(mixed $in): ?array
             return null;
         }
         $row = ['image' => $image];
-        foreach (['x', 'y', 'size', 'turn'] as $k) {
+        $side = (bool)($s['side'] ?? false); // 側面に貼ったものは、高さ z と面の向き angle も持つ
+        foreach (array_merge(['x', 'y', 'size', 'turn'], $side ? ['z', 'angle'] : []) as $k) {
             $v = $s[$k] ?? null;
             if ((!is_int($v) && !is_float($v)) || !is_finite((float)$v) || abs($v) > 360) {
                 return null;
             }
             $row[$k] = round((float)$v, 4);
         }
-        $out[] = $row + ['back' => (bool)($s['back'] ?? false)];
+        $row['back'] = (bool)($s['back'] ?? false);
+        $out[] = $side ? ['image' => $image, 'x' => $row['x'], 'y' => $row['y'], 'size' => $row['size'], 'turn' => $row['turn'], 'back' => $row['back'], 'side' => true, 'z' => $row['z'], 'angle' => $row['angle']] : $row;
     }
     return $out;
 }

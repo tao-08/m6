@@ -131,7 +131,7 @@ function wound(material, wind) {
   return material;
 }
 
-/** stickers = 胴とピックガードに重ねる絵の uniform { front, back } */
+/** stickers = 胴とピックガードに重ねる絵の uniform（instrument_stickers.js の uniforms） */
 export function createReal(renderer, stickers) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const capture = (room) => {
@@ -157,13 +157,15 @@ export function createReal(renderer, stickers) {
   wound(materials.string, WIND);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
-  materials['guard:18'] = new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 });
+  materials['guard:18'] = surface(new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }), { glass: 1 }, stickers);
   // 裏に色を塗った透明アクリル。塗装は艶の無い金属の粉で、上の透明な厚みは映り込みだけを足す
   materials['guard:paint'] = surface(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.46, metalness: 0.4 }), {}, stickers);
-  materials['guard:plexi'] = new THREE.MeshPhysicalMaterial({
+  materials['guard:plexi'] = surface(new THREE.MeshPhysicalMaterial({
     vertexColors: true, roughness: 0.05, ior: 1.49, transparent: true, depthWrite: false, envMap: paintRoom,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  });
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  }), { glass: 2 }, stickers);
+  // ピックガードの金属の板と、板の上の絵や線。ステッカーはこの上に貼る（胴の金具と分ける）
+  for (const name of ['metal', 'plastic']) materials[`deco:${name}`] = surface(materials[name].clone(), {}, stickers);
   materials.oil = oilMaterial(metalRoom);
   materials.bore = boreMaterial();
   // ノブの樹脂。下に塗った金の粉や黒を、つやのある透明な層ごしに見せる
@@ -237,7 +239,7 @@ export function createReal(renderer, stickers) {
       materials.satin.roughness = gloss ? FINISHES.satin[0] : 0.8;
       for (const lamp of lamps) lamp.intensity = light ? 1.35 : 0;
       scene.environmentIntensity = intensity;
-      materials.metal.envMapIntensity = materials.pewter.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
+      materials.metal.envMapIntensity = materials['deco:metal'].envMapIntensity = materials.pewter.envMapIntensity = materials.oil.envMapIntensity = materials.string.envMapIntensity = materials['string:fine'].envMapIntensity = light ? 1 : 0.6;
       materials.bore.uniforms.power.value = light ? 1 : 0.6;
       lensPower.value = light ? 1 : 0.5;
       materials.knob.envMapIntensity = paint;

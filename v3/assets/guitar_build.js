@@ -449,6 +449,7 @@ function stringed(p, bass, detail = 1) {
   const draped = arched > 0 && !bass && p.gtShape === PRS; // ピックガードをドームに沿わせる形
   b.part('guard');
   const guardFrom = b.size();
+  b.sticky(true); // 金属の板、板の絵や線にもステッカーを貼れるようにする
   if (guard) {
     const guardIdx = p[`${pre}GuardColor`];
     const plain = skins && body.curves?.art && [TORTOISE, TORTOISE_PLAIN].includes(guardIdx);
@@ -499,6 +500,7 @@ function stringed(p, bass, detail = 1) {
       b.add(band(rimline(), 0.0015, front + 0.0121), '#2b2b30');
     }
     if (body.curves?.art) guardArt(b, body.curves.art, body.curves.scale / 1000, front + 0.0123, detail, skins);
+    b.sticky(false);
     if (body.curves?.fingerRest) { // 指を掛ける木の棒と、留めるネジ
       const k = body.curves.scale / 1000;
       const [x, y, w, h] = body.curves.fingerRest.map((v) => v * k);
@@ -509,6 +511,7 @@ function stringed(p, bass, detail = 1) {
       }
     }
   }
+  b.sticky(false);
   const lifted = p.real && detail > 1; // 2枚目を柱とネジで浮かせる
   if (guard && body.curves?.guardTier && !lifted) { // 上に浮かせて重ねる2枚目
     const { edge, colour } = { edge: body.curves.guardTier, colour: p[`${pre}GuardColor`] === CLEAR_GUARD ? color : guardPaint };
