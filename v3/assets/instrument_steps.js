@@ -39,7 +39,7 @@ export const woodAs = (wood, flat) => ({ ...wood, grain: flat ? wood.flat : wood
 /** 選び直すと、工程に入ったときの取り付けの動きをもう一度見せる欄 */
 const REPLAYS = { inlay: ['Inlay', 'InlayColor'], fret: ['Fret'], join: ['Plate'] };
 export const NECK_PAINTS = [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // gtWood・baWood の塗装。残りは木
-export const isNeckPaint = (i) => NECK_PAINTS.includes(i) || i >= FaceParts.NECK_PICK && i < FaceParts.NECK_WOOD_PICK; // 胴の色から選んだものも塗装
+export const isNeckPaint = (i) => NECK_PAINTS.includes(i) || FaceParts.neckPaintOf(i) >= 0; // 胴の色から選んだものも塗装
 const GIBSON = { gt: [2, 5, 6, 7, 8, 9, 21, 22], ba: [] }; // 初めの木材をマホガニーにする形
 
 const STEPS = [
@@ -408,8 +408,8 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     return { [`${p}Color`]: wood.color, [`${p}Grain`]: wood.grain, [`${p}GrainDepth`]: 1, [`${p}GrainBody`]: 1, [`${p}Metallic`]: 0, [`${p}Age`]: 0, [`${p}BodyFinish`]: 3, ...(p === 'gt' ? { gtBack: 0 } : {}) };
   };
 
-  /** 形を選んだとき。色・木目・ネックは選んだ木のまま、部品はその形の標準にする */
-  function shapeParts(shape) {
+  /** 形かモデルを選んだとき。色・木目・ネックは選んだ木のまま、部品はその形の標準にする */
+  function shapeParts(shape, model = 0) {
     const p = pre();
     delete own.pattern?.[p];
     delete own.buffed?.[p];
@@ -420,7 +420,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     delete own.figure[p];
     delete own.varnished[p];
     delete own.seated[p];
-    return { ...sim.standard(p, shape), ...unpainted(woodAs(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)], flatNow())), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3, ...(own.wood[p] === undefined ? {} : { [`${p}Neck`]: WOODS[own.wood[p]].board }) };
+    return { ...sim.standard(p, shape, model), ...unpainted(woodAs(WOODS[own.wood[p] ?? (mahogany ? 3 : 0)], flatNow())), [`${p}Bind`]: 0, [`${p}Wood`]: own.neck[p] ?? (mahogany ? 3 : 1), [`${p}Head`]: p === 'gt' && shape === FaceParts.ACOUSTIC ? 3 : 0, [`${p}NeckFinish`]: 3, ...(own.wood[p] === undefined ? {} : { [`${p}Neck`]: WOODS[own.wood[p]].board }) };
   }
 
   function pickWood(i) {
@@ -796,7 +796,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         change();
         drop(put);
       } else if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない
-      else if (names.includes('Shape')) {
+      else if (names.includes('Shape') || names.includes('HeadShape')) {
         change();
         sim.home(viewOf('body'));
         const view = keep || viewOf('body');

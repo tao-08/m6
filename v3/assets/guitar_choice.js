@@ -1,8 +1,10 @@
 /* 楽器の3D: 選べるペグ・ノブ・スイッチの先・ベースのブリッジ・ナット。番号は face_parts.js の Peg・PegButton・PegColor・Knob・KnobColor・Tip・Fit。0 はどれも形ごとの標準 */
 import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, PI, forColor } from './face_shapes.js';
-import { METALS, OIL } from './guitar_paint.js';
-import { BOLT_ON, MM } from './guitar_rules.js';
+import { HORN_HEAD } from './guitar_head_data.js';
+import { CLEAR_GUARD, METALS, OIL } from './guitar_paint.js';
+import { EXPLORER_HORN } from './guitar_shapes_gibson.js';
+import { BOLT_ON, HEAD_ANGLES, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
 import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob, FULL, LINED } from './guitar_knob.js';
 import { dieKnob, skullKnob, letterKnob, RED } from './guitar_knob_art.js';
@@ -45,7 +47,7 @@ export const hasPegButton = (p, pre) => PEGS[pre][p[`${pre}Peg`] || 0]?.kind !==
 
 /* ----- 1つの番号にまとめた部品 ----- */
 // Fit は、部品ごとの番号（0 = 標準）を10進数の1桁ずつにまとめたもの。桁の順は FITS。足すときは末尾へ
-export const FITS = ['Bridge', 'Pin', 'Nut', 'Plate'];
+export const FITS = ['Bridge', 'Pin', 'Nut', 'Plate', 'HeadShape'];
 export const fitOf = (value, name) => Math.floor((value || 0) / 10 ** FITS.indexOf(name)) % 10;
 export const withFit = (value, name, pick) => (value || 0) + (pick - fitOf(value, name)) * 10 ** FITS.indexOf(name);
 
@@ -66,6 +68,20 @@ const NECK_PLATES = 6; // 標準を含めた数
 /** 付けられる板の番号。ネックをネジで留める形だけ。標準が四角い4点止めの形には、同じ物を出さない */
 export const platesFor = (p, pre, c) => (BOLT_ON[pre].includes(p[`${pre}Shape`]) ? Array.from({ length: NECK_PLATES }, (_, i) => i).filter((i) => i !== 1 || c?.heelCaps || c?.boltRows === 3) : []);
 export const plateOf = (p, pre, c) => { const pick = fitOf(p[`${pre}Fit`], 'Plate'); return platesFor(p, pre, c).includes(pick) ? pick : 0; };
+
+/* ----- ヘッドの形。データは guitar_head_data.js ----- */
+// angle = ネックから後ろへ倒れる角度（度）、shapes = 付けられる形（gtShape・baShape）、body = 胴の違う項目、
+// standard = このモデルの標準（SHAPE_DEFAULTS と違う項目だけ）
+const HORN_STANDARD = { Color: 0, BodyFinish: 1, Grain: 0, Wood: 11, GuardColor: CLEAR_GUARD, Bind: 1, BindBody: 1, BindHead: 1, PuF: 3, PuR: 3, PuColor: 1, PuColorR: 2, PuRing: 1, Knob: 9, KnobColor: 5 };
+const HEAD_SHAPES = { gt: [null, { head: HORN_HEAD, angle: 14, shapes: [8], body: EXPLORER_HORN, standard: HORN_STANDARD }], ba: [null] };
+/** 付けられるヘッドの番号。標準だけの形は [0] */
+export const headShapesFor = (p, pre) => HEAD_SHAPES[pre].flatMap((pick, i) => (!pick || pick.shapes.includes(p[`${pre}Shape`]) ? [i] : []));
+/** 選んだヘッド（HEAD_SHAPES の中身）。標準なら null */
+export const headShapeOf = (p, pre) => { const pick = fitOf(p[`${pre}Fit`], 'HeadShape'); return headShapesFor(p, pre).includes(pick) ? HEAD_SHAPES[pre][pick] : null; };
+/** モデルの標準。項目の名前は gt・ba を除いたもの。pick = headShapesFor の番号 */
+export const headStandard = (pre, pick) => (pick ? { ...HEAD_SHAPES[pre][pick].standard, Fit: withFit(0, 'HeadShape', pick) } : {});
+/** ヘッドがネックから後ろへ倒れる角度（度） */
+export const headAngleOf = (p, pre) => (p.real && headShapeOf(p, pre)?.angle) || HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0;
 
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く

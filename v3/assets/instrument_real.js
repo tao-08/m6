@@ -27,6 +27,9 @@ const SHINE = 0.3; // 塗装に映る細長い照明の明るさ。金具に対�
 const METALLIC = { metalness: 0.35, roughness: 0.4, clearcoatRoughness: 0.08 };
 /** ゴールドトップ。金の粉は塗装より金属らしく、金色のまま映り込む */
 const GOLD = { metalness: 0.55, roughness: 0.42, clearcoatRoughness: 0.05 };
+/** メタリック薄。粉が細かく、下の層はぼんやり広く光る */
+const LIGHT = { metalness: 0.4, roughness: 0.46, clearcoatRoughness: 0.05 };
+const METALS_IN = [null, METALLIC, GOLD, LIGHT]; // 質感の名前の中の番号（guitar_rules.js の metalPaintOf）
 
 /**
  * ジャックの穴（質感 'bore'）。平らな円の上で、視線が金属の筒の内側のどこに当たるかを計算し、奥行きのある筒と接点を描く。
@@ -157,7 +160,7 @@ export function createReal(renderer, stickers) {
   wound(materials.string, WIND);
   for (const name of ['body', 'guard']) surface(materials[name], {}, stickers);
   // 透明アクリル。下の胴が透ける
-  materials['guard:18'] = surface(new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }), { glass: 1 }, stickers);
+  materials['guard:18'] = surface(new THREE.MeshPhysicalMaterial({ color: '#eef6fa', side: THREE.FrontSide, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }), { glass: 1 }, stickers);
   // 裏に色を塗った透明アクリル。塗装は艶の無い金属の粉で、上の透明な厚みは映り込みだけを足す
   materials['guard:paint'] = surface(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.46, metalness: 0.4 }), {}, stickers);
   materials['guard:plexi'] = surface(new THREE.MeshPhysicalMaterial({
@@ -189,7 +192,7 @@ export function createReal(renderer, stickers) {
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
     const [kind, depth, age, stain, metallic, under, cut, sheen] = spec.split('-').map(Number);
-    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...(metallic === 2 ? GOLD : METALLIC), clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
+    const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...METALS_IN[metallic], clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
       if (!metallic) made.roughness = bodyRoughness;

@@ -22,7 +22,7 @@ import { halfway } from './guitar_wiring.js';
 import { realNeck, chosenNeckColor, neckColor, neckLines, FRET_TOP, ACTIONS, NECK_SINK, boardRise, SADDLE_MIN, SADDLE_TOP, GAUGES, roundNeck, neckScoop, depthAt, boardEnd, boardPlate, fretWire } from './guitar_neck.js';
 import { BURSTS, burstOf, COLORS, METALS, finishOf, isOil, oilTint, STAINS, LP_BACKS, PICKGUARDS, MISTS, mist, WOOD_HEX, MAPLE, burstMix, FIGURES, OIL, noise2, stainAt, DARK, TORTOISE, TORTOISE_PLAIN, GOLD_GUARD, METAL_GUARDS, plainGuard, guardFinish, PEARL, CLEAR_GUARD, tortoise, pearl, AURORA, aurora, marble, METAL, MARBLES, ROSE } from './guitar_paint.js';
 import { earTab, poleHalf, PICKUP_BASE_NONE, BASS_PICKUP_HIGH, bassPlaces, replacedPickups, pickupPlaces, pickupSlots, pickupBase, BASS_SLOTS, pickupSpot, PICKUP_BLACK_HUM, PICKUP_HUM_SHAPES, PICKUP_RINGS, PICKUP_SIZES, pickupScrewSpots, drawBassPickup, filterTron, tronBase, drawTrbxPickup, rickPickup, coveredPickup, magnet, openCoils, pickupRing, coveredHum, earedCover, drawPickup, moat, openPlate, poleHole, lid, offsetCover, puColorOf } from './guitar_pickup.js';
-import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, HEAD_ANGLES, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
+import { PACIFICA, CONTOURED, SCULPTED_THICKNESS, BACK_LAYER, THICKNESS, LES_PAUL, ES_335, GOLD_TOP, LIGHT_PAINT, metalPaintOf, THICK_BOTTOM, PICKUPS_ON_GUARD, PRS, SPECIALS, BOLT_ON, ROUND_FRONT, ARCHTOP, MM, TREMOLO, SWAY_DEEP, tremoloOf, ARCH_RAMP, FLOAT_GUARD, FLOAT_GAP, FLOAT_GAP_BASE, GUARD_OVER_RING, GRETSCHES, GRAIN_MESH, PLATE_TOP, RICKS, RICK_BASSES, NECK_ANGLES, BOARD_BINDS, GLITTER, HEAD_JOIN, HEAD_BLEND, BOARD_ROUND, neckFinishOf, boardSheenOf, withSheen, BOARD_DEEP, LP_BOARD_DEEP, NECK_THICK, SHAFT_DEEP, BLOCK_HEEL, FOREARM_DEPTH, GUARD_DROP, FENDER_SHAPES, HEEL_FLARE, HEEL_DEEP, NECK_BODY, HEAD_EASE, HEAD_BACK, HEEL_SIDES, LP_HEEL, BOARD_SAG, BOARD_ROLL, BOARD_CORNER, SLOT_FLOOR, BOARD_BIND, SG_NECK_END, HEAD_BIND, NECK_KIND, NECK_KINDS, neckKindOf, BOARD_KINDS, MAHOGANY_KIND, sketchGrain, woodCuts, stringSkin, bodySheenOf } from './guitar_rules.js';
 import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } from './guitar_screws.js';
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
@@ -32,7 +32,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
 import { mustangVibrato, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf } from './guitar_choice.js';
+import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
@@ -149,14 +149,19 @@ function stringed(p, bass, detail = 1) {
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
   const stained = STAINS[index];
-  // メタリック塗装。木の色のままの裏には付けない。2 はゴールドトップの金色で、切り替えに関係なく金属の粉の塗装
-  const metallic = index === GOLD_TOP ? 2 : p[`${pre}Metallic`] || 0;
+  // メタリック塗装。木の色のままの裏には付けない
+  const metallic = metalPaintOf(p, pre);
+  /** 胴の色の番号 at で塗ったネックとヘッドの、メタリックの種類。「薄」だけ、胴と同じ色なら胴とそろえる */
+  const metalAt = (at) => (at === index && metallic === LIGHT_PAINT && !stained ? metallic : 0);
+  const neckMetal = metalAt(p[`${pre}Wood`] === NECK_BODY || (lp && !chosenNeck && !LP_BACKS[index]) ? index : FaceParts.neckPaintOf(p[`${pre}Wood`]));
+  const sidePaint = lp && chosenNeck ? neckMetal : stained || (lp && LP_BACKS[index]) ? 0 : metallic; // 胴の裏と側面。レスポールはネックと同じ色
+  const neckPaint = neckMetal || (sidePaint === LIGHT_PAINT ? 0 : sidePaint);
   const faceSkin = skins && (grain || age || stained || metallic) ? `body:${grain}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? `-${metallic}` : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
   const solid = !bass && INSIDES[p.gtShape] ? 0 : p.bareGrain ?? (woodKind || FaceParts.WOOD_GRAINS[0]); // 掘った面の木目。箱の胴は、内側に別の板が見える
   const bareWood = (finish) => finish === 'body' && (stained || (lp && index === GOLD_TOP && !chosenNeck)); // 塗っていない裏は木目を見せる
-  const woodSkin = (finish, worn = 0, kind = woodKind || (bareWood(finish) ? FaceParts.WOOD_GRAINS[0] : 0), depth = grainDepth) => { // 胴の裏と側面・ネック
-    const metal = finish === 'body' && !stained && !(lp && (chosenNeck || LP_BACKS[index])) ? metallic : 0;
+  const woodSkin = (finish, worn = 0, kind = woodKind || (bareWood(finish) ? FaceParts.WOOD_GRAINS[0] : 0), depth = grainDepth, paint = sidePaint) => { // 胴の裏と側面・ネック
+    const metal = finish === 'body' ? paint : 0;
     return skins && (kind || worn || metal) ? `${finish}:${kind}-${depth}-${worn}${metal ? `-0-${metal}` : ''}` : finish;
   };
   const rawBody = Boolean(p.making) && [18, 19, 25, 26, 27, 28, 46, 47, 48, 49].includes(index); // 楽器工房で、胴の木を選んだまま塗っていない。裏もその木
@@ -685,10 +690,11 @@ function stringed(p, bass, detail = 1) {
   const knobsTo = b.size();
   const knobRanges = knobs.map(([x, y], n) => ({ x, y, from: knobSpans[n][0], to: knobSpans[n + 1]?.[0] ?? knobsTo })); // 回すつまみの頂点（instrument_turn.js）
   b.part('pin');
-  // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
+  // ストラップの留め具。胴の下の縁の中央に付ける。下の中央がえぐれた形（左右とも中央より下まで伸びる）は、左の羽の先
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
   const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
-  const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
+  const hollowed = [-1, 1].every((side) => poly.some(([x, y]) => x * side > 0 && y < under - 0.02));
+  const [pinX, pinY] = hollowed ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
   if (p.real && detail > 1) {
     // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
     const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
@@ -1395,7 +1401,7 @@ function stringed(p, bass, detail = 1) {
   const cuts = woodCuts(p, pre);
   const sheen = neckFinishOf(p, pre);
   const sheened = (finish, value = sheen) => (skins && finish ? withSheen(finish, value, bodySheen !== 1) : finish);
-  const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth));
+  const neckFinish = sheened(skins && neckKind >= NECK_KIND ? `${neckBase}:${neckKind}-${neckDepth}-0-0-0-0-${cuts.neck}` : woodSkin(neckBase, 0, neckKind, neckDepth, neckPaint));
   const headWood = FaceParts.NECK_COLORS[FaceParts.HEAD_WOODS[p[`${pre}Head`] - 4]]; // 選んだ木の色のヘッド
   const headPick = p[`${pre}Head`] >= FaceParts.HEAD_PICK ? p[`${pre}Head`] - FaceParts.HEAD_PICK : null; // 胴の色から選んだヘッドの色
   const pickBurst = headPick === null ? null : burstOf(pre, p[`${pre}Shape`], headPick);
@@ -1404,7 +1410,7 @@ function stringed(p, bass, detail = 1) {
   const boardBind = bass ? (rickBass ? '#ffffff' : null) : BOARD_BINDS[p.gtShape];
   const boardPick = bind || sideBind;
   const boardEdge = p.real && boardBind ? (boardPick > 3 ? bindColor : boardBind) : null;
-  const own = body.headShape || (body.curves?.head ? (p.real && body.curves.realHead ? { ...body.curves, ...body.curves.realHead } : body.curves) : null); // realHead = リアルだけのヘッドの実寸
+  const own = (p.real && headShapeOf(p, pre)?.head) || body.headShape || (body.curves?.head ? (p.real && body.curves.realHead ? { ...body.curves, ...body.curves.realHead } : body.curves) : null); // realHead = リアルだけのヘッドの実寸
   const tilted = Boolean(p.real && real && own && !heelHalf && !c?.headless); // ネックスルーとセットネック。ネックからヘッドまでを1つの面でつなぐ
   const headIsBody = own?.headColor === 'body' || p[`${pre}Head`] === 1;
   const headBursts = headIsBody ? bursts || null : pickBurst || null;
@@ -1417,8 +1423,9 @@ function stringed(p, bass, detail = 1) {
   const headKind = woodenHead && !figured ? plainKind : headGrain;
   const headDepth = woodenHead && !figured ? neckDepth : grainDepth;
   const headUnder = woodenHead && figured ? neckLevel : 0;
-  const headBase = headIsBody ? 'body' : headHex === neckWood ? neckFinish.split(':')[0] : headWood || woodenHead ? 'wood' : headGrain ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
-  const headSkin = skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder || headKind >= NECK_KIND ? `-0-0-${headUnder}-${cuts.neck}` : ''}` : headBase;
+  const headMetal = metalAt(headIsBody ? index : headPick) || (headHex === neckWood ? neckMetal : 0);
+  const headBase = headIsBody || headMetal ? 'body' : headHex === neckWood ? neckFinish.split(':')[0] : headWood || woodenHead ? 'wood' : headGrain ? 'body' : null; // 黒のヘッドは、ナットの先の斜面だけが光って見えないように艶を抑える
+  const headSkin = skins && headMetal ? `body:${headKind}-${headDepth}-${sparkle}-0-${headMetal}` : skins && (headKind || sparkle) ? `${headBase}:${headKind}-${headDepth}-${sparkle}${headUnder || headKind >= NECK_KIND ? `-0-0-${headUnder}-${cuts.neck}` : ''}` : headBase;
   const headFinish = headBase === 'wood' ? sheened(headSkin, sheen === 3 ? 2 : 1) : headSkin; // ヘッドの表は、ネックがサテンでもグロスで塗り、オイルのネックでも薄く塗る
   const headFace = p.real && (lp || headEdge !== neckWood || headFinish !== neckFinish) && { edge: headEdge, finish: headFinish }; // ヘッドは表だけを塗り、横と裏はネックと同じ色（リアル）
   const headBack = p.real ? neckFinish : headIsBody || headGrain ? headFinish : null; // その横と裏の質感
@@ -1637,7 +1644,7 @@ function stringed(p, bass, detail = 1) {
   const headFrom = b.size();
   const head = HEADS[(bass ? BASS_HEADS : GUITAR_HEADS)[p[`${pre}Shape`]]];
   if (c?.headless) headClamp(b, { top, front, width, unit: real ? unit : u, board, wood: neckWood, finish: neckFinish, xs: Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * width * 0.82 / (strings - 1)), metal, detail, high: strung ? FRET_TOP + strung.nutGaps[0] : 0.022, gauges: strung?.gauges, skinOf });
-  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own), nutPick } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(HEAD_ANGLES[pre][p[`${pre}Shape`]]), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish, making: p.making }, skinOf }); // 弦はナットの溝に収まる
+  else if (own) curveHead(b, p.real ? { ...own, tuner: pegOf(p, pre, own), nutPick } : own, { top, front, width, face: headFace, color: headFace ? neckWood : headHex, edgeColor, paint: headPaint, metal, detail, finish: headBack, neck: heelHalf && { wide: neckAt, shaft, color: neckWood, finish: neckFinish }, real: p.real, shellLater: tilted, stripes: headDark && { cuts: stripeCuts, shade: new THREE.Color(0.34, 0.2, 0.14) }, bent: Boolean(headAngleOf(p, pre)), slope, bass, nutTop: strung ? FRET_TOP + strung.nutGaps[0] : undefined, slots: p.real && strung && { xs, gauges: strung.gauges, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), board, boardFinish, making: p.making }, skinOf }); // 弦はナットの溝に収まる
   else {
     const hShape = curveShape(head.d, 1);
     b.add(new THREE.ExtrudeGeometry(hShape, { depth: p.real ? 0.011 : 0.022, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelOffset: p.real ? -0.003 : 0, bevelSegments: detail, curveSegments: detail > 1 ? 14 : 5 }).translate(0, top, front - (p.real ? 0.012 : 0.023)), headFace ? neckWood : headBursts ? edgeColor : headColor, { finish: headBack });
@@ -1720,7 +1727,7 @@ function stringed(p, bass, detail = 1) {
     b.part('nut');
     lockNut(b, { top, front, width, lows: strung.nutGaps.map((gap) => FRET_TOP + gap), xs, gauges: strung.gauges, mm: width / own.nut[2], metal });
   }
-  const headAngle = (HEAD_ANGLES[pre][p[`${pre}Shape`]] || 0) * PI / 180;
+  const headAngle = headAngleOf(p, pre) * PI / 180;
   if (neckSlope || headAngle) {
     const slope = Math.tan(headAngle) * (bass ? BASS_SCALE : 1); // ベースは後で x と y だけ大きくするので、先に足しておく
     const knee = 0.035; // この幅の曲線で、ネックの裏からヘッドの裏へ曲げる
@@ -1759,7 +1766,7 @@ function stringed(p, bass, detail = 1) {
   if (p.real && !bass && p.gtShape === 11) lids.push(...revstarBack(b, { body, rim, metal, detail, pin: pinKind(p, pre) }));
   b.sticky(false);
   b.part('pin');
-  if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, body.curves.heelPin ? body.curves.heelPin * u : joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
   const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
     : lp ? -(neckAt(joint) / 2 + 0.05)
@@ -1779,7 +1786,7 @@ function stringed(p, bass, detail = 1) {
   }
   b.part('lid');
   b.sticky(true);
-  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal }));
+  if (p.real && !bass && p.gtShape === 8) lids.push(...explorerBack(b, { knobs, rim, metal, lid: body.curves.knobLid, u: body.curves.scale / 1000 }));
   b.sticky(false);
   // アーチトップと浮かせたピックガード。胴の上の部品を、盛り上がりの分だけ持ち上げる（側面と裏は動かさない）
   let guardRise = () => 0; // 板をさらに持ち上げる高さ
@@ -1976,7 +1983,7 @@ function stringed(p, bass, detail = 1) {
     inside.pocket = { ...bolted, ...cutPocket(m.geometry, (i) => names[owner[i]] === 'body', plan) };
   }
   if (inside && own && !c?.headless) {
-    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod, top, bolts });
+    const holed = neckHoles({ geometry: m.geometry, posts, oneSide: own.oneSide, bass, k: width / own.nut[2], rod: own.rod || own.rodHole, top, bolts });
     if (holed) inside.head = holed;
   }
   const scale = bass ? BASS_SCALE : 1;

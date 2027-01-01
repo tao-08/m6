@@ -12,8 +12,8 @@ import * as Items from './face_items.js';
 import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
-import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
-import { FITS, fitOf, withFit, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
+import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
+import { FITS, fitOf, withFit, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
@@ -33,7 +33,7 @@ import {
   METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, SHAPE_ORDER, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, SAME_AS_STANDARD, featured,
-  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
+  PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, HEAD_SHAPE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
 
 const FaceParts = window.FaceParts;
 const root = document.getElementById('isim');
@@ -305,25 +305,30 @@ function resize() {
   render();
 }
 
-/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ */
-function standardParts(kind, shape) {
+/** シェイプごとのノーマル仕様。返すのはその種類の項目だけ。model = ヘッドの違うモデル（headShapesFor の番号） */
+function standardParts(kind, shape, model = 0) {
   const data = { [`${kind}Shape`]: shape };
-  for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[kind]?.[shape] || {})) data[kind + name] = value;
+  for (const [name, value] of Object.entries({ ...FaceParts.SHAPE_DEFAULTS[kind]?.[shape], ...headStandard(kind, model) })) data[kind + name] = value;
   const all = FaceParts.normalize(data);
   return Object.fromEntries(Object.keys(FaceParts.FIELDS)
     .filter((key) => key.startsWith(kind) && /[A-Z]/.test(key[kind.length]))
     .map((key) => [key, all[key]]));
 }
 
-const isStandard = () => Object.entries(standardParts(instrument, parts[`${instrument}Shape`])).every(([key, value]) => parts[key] === value);
+/** 今のヘッドのモデル。標準は 0 */
+const headModelOf = (pre) => (pre !== 'kb' && headShapeOf(parts, pre) ? fitOf(parts[`${pre}Fit`], 'HeadShape') : 0);
+/** 今のシェイプとモデルのノーマル仕様 */
+const standardNow = (pre = instrument) => standardParts(pre, parts[`${pre}Shape`], headModelOf(pre));
+
+const isStandard = () => Object.entries(standardNow()).every(([key, value]) => parts[key] === value);
 
 /** 今のシェイプのノーマル仕様での値。選択肢に薄い背景を付ける目印に使う。シェイプ自身には標準がない */
-const standardOf = (key) => (key.endsWith('Shape') ? null : standardParts(instrument, parts[`${instrument}Shape`])[key]);
+const standardOf = (key) => (key.endsWith('Shape') ? null : standardNow()[key]);
 const standardClass = (name, on) => (on ? `${name} is-standard` : name);
 
 /** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
 function resetParts() {
-  const standard = standardParts(instrument, parts[`${instrument}Shape`]);
+  const standard = standardNow();
   for (const key of Object.keys(standard)) touched.delete(key);
   setParts(standard, false);
 }
@@ -512,7 +517,7 @@ function optionThumb(key, val, focus, looks = null) {
   else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
-  const p = FaceParts.normalize({ ...standardParts(pre, parts[`${pre}Shape`]), ...changes, [key]: val });
+  const p = FaceParts.normalize({ ...standardNow(pre), ...changes, [key]: val });
   const idOf = (q) => `option:${focus}:${JSON.stringify(Object.entries(q).filter(([k]) => k.startsWith(pre)))}`;
   // 金具の色を一度変えた後は、1回の組み立てでほかの色もまとめて撮り、しまっておく（オイルスリックは材質が違うので別）。
   // 開いただけのときは撮らない（1枚あたりが遅くなる）
@@ -650,6 +655,7 @@ function setParts(changes, user = true) {
     for (const [name, value] of Object.entries(FaceParts.SHAPE_DEFAULTS[pre][changes[`${pre}Shape`]])) {
       if (!touched.has(pre + name)) next[pre + name] = value;
     }
+    next[`${pre}Fit`] = withFit(next[`${pre}Fit`], 'HeadShape', 0); // ヘッドは形ごとの物なので引き継がない
   }
   for (const pre of ['gt', 'ba']) if (changes[`${pre}Knob`] !== undefined && changes[`${pre}Knobs`] === undefined) next[`${pre}Knobs`] = 0; // 全部を選び直したら、場所ごとの違いは消す
   FaceParts.settleGuard(next, parts, changes, touched);
@@ -717,7 +723,7 @@ function randomize() {
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
     [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
-    [`${pre}Metallic`]: Math.random() < 0.25 ? 1 : 0,
+    [`${pre}Metallic`]: Math.random() < 0.25 ? (Math.random() < 0.5 ? METALLIC_LIGHT : METALLIC_DEEP) : 0,
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
     [`${pre}BodyFinish`]: Math.random() < 0.25 ? pick(`${pre}BodyFinish`) : 0,
     [`${pre}NeckFinish`]: Math.random() < 0.25 ? pick(`${pre}NeckFinish`) : 0,
@@ -1274,6 +1280,18 @@ function partToggle(key, label, after = () => {}) {
   return el('label', { class: standardClass('isim-toggle', parts[key] === standardOf(key)) }, input, el('span', { text: label }));
 }
 
+/** メタリックの薄と濃。どちらか1つだけ付く。ゴールドトップは変わらないので出さない */
+function metallicToggles(pre, painted = true) {
+  if (painted && parts[`${pre}Color`] === GOLD_TOP) return [];
+  const key = `${pre}Metallic`;
+  return [[METALLIC_LIGHT, 'メタリック薄'], [METALLIC_DEEP, 'メタリック濃']].map(([value, label]) => {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = parts[key] === value;
+    input.addEventListener('change', () => setParts({ [key]: input.checked ? value : 0 }));
+    return el('label', { class: 'isim-toggle' }, input, el('span', { text: label }));
+  });
+}
+
 /** 塗った下の木目を残すか。外すとベタ塗り。付け直すと、外す前の柄に戻す */
 const hiddenGrain = {};
 function grainToggle(pre, set = (on) => {
@@ -1294,8 +1312,9 @@ const sameAsStandard = (pre, title) => {
   const shape = parts[`${pre}Shape`];
   const body = (pre === 'gt' ? GUITARS : BASSES)[shape] || {};
   const c = body.curves || {};
-  const known = SAME_AS_STANDARD[pre][shape] || {};
-  const tuner = body.head?.tuner || c.tuner;
+  const other = headShapeOf(parts, pre); // 付け替えたヘッドでは、糸巻きの標準もそのヘッドの物になる
+  const known = (!(other && title.startsWith('ペグ')) && SAME_AS_STANDARD[pre][shape]) || {};
+  const tuner = other?.head.tuner || body.head?.tuner || c.tuner;
   if (title === 'ペグ') return known.Peg ?? (pre === 'gt' ? { kluson: 1, sealed: 2, grover: 3, prs: 4 } : { bassOpen: 1, bassSealed: 2, bassLight: 3, bassReso: 4 })[tuner?.kind];
   if (title === 'ペグのつまみ') return known.PegButton ?? (pre === 'gt' ? { oval: 1, keystone: 2, wing: 3, imperial: 4, facet: 5, flare: 6, bean: 7 } : { clover: 1, bow: 2, yKey: 3, lollipop: 4 })[tuner?.button];
   if (title === 'ノブ') {
@@ -1455,7 +1474,7 @@ function shapeGroup(title, key) {
   const selected = group.querySelector('.isim-thumb[aria-pressed="true"]');
   const guard = instrument === 'kb' ? {} : guardChoices(FaceParts, instrument, shape); // 鍵盤にピックガードは無い
   const variants = family ? family.models.map(([i, name]) => ({ name, on: shape === i, pick: () => setParts({ [key]: i }) }))
-    : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) }));
+    : guard.models?.map((i) => ({ name: guard.names[i], on: guard.modelOf(parts[`${instrument}Guard`]) === i, pick: () => pickGuardModel(i) })) || headModels(instrument);
   if (variants && selected) selected.after(variantButtons(variants, shown));
   return group;
 }
@@ -1465,6 +1484,21 @@ function pickGuardModel(i) {
   const key = `${instrument}Guard`;
   touched.delete(key);
   setParts({ [key]: i }, false);
+}
+
+/** ヘッドの違いが別のモデルになる形。無ければ undefined。選ぶとそのモデルの標準になる（自分で変えた項目は残す） */
+function headModels(pre) {
+  const heads = pre === 'kb' ? [] : headShapesFor(parts, pre);
+  if (heads.length < 2) return undefined;
+  const shape = parts[`${pre}Shape`], current = headModelOf(pre);
+  const pick = (i) => {
+    if (i === current) return;
+    if (steps?.on) { setParts(steps.shapeParts(shape, i), false); return; }
+    const [from, to] = [current, i].map((model) => standardParts(pre, shape, model));
+    const changes = Object.fromEntries(Object.entries(to).filter(([key, value]) => value !== from[key] && !touched.has(key)));
+    setParts({ ...changes, [`${pre}Fit`]: withFit(parts[`${pre}Fit`], 'HeadShape', i) }, false);
+  };
+  return heads.map((i) => ({ name: HEAD_SHAPE_NAMES[i], on: i === current, pick: () => pick(i) }));
 }
 
 /** モデルの選択。variants = [{ name, on, pick }] */
@@ -1613,7 +1647,7 @@ function bodyGroups(pre) {
   const binding = swatchGroup('バインディング', `${pre}Bind`, BIND_SWATCHES, BIND_NAMES, null, (v) => FaceParts.bindOf(v).color, (i) => (i ? bindType * 10 + i : 0));
   addPlaces(pre, binding, `${pre}Bind`);
   const color = swatchGroup('色', `${pre}Color`, instrumentColorSwatches(colorList(`${pre}Color`), true), INSTRUMENT_COLOR_NAMES, instrumentColorOrder(colorList(`${pre}Color`).length));
-  color.append(el('div', { class: 'isim-toggles', role: 'group' }, partToggle(`${pre}Metallic`, 'メタリック'), grainToggle(pre)));
+  color.append(el('div', { class: 'isim-toggles', role: 'group' }, ...metallicToggles(pre), grainToggle(pre)));
   return {
     color: [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : [])], // PRS は裏の色も
     grain: patternGroups(pre),
@@ -2045,7 +2079,7 @@ const stepGroups = {
     const none = el('button', { type: 'button', class: 'isim-swatch isim-swatch--bare', 'aria-label': '色: 塗装なし', 'aria-pressed': String(!painted), on: { click: strip } },
       el('span', { class: 'isim-swatch__dot isim-swatch__dot--bare', style: `background-color:${FaceParts.INSTRUMENT_COLORS[bare.color]}` }), '塗装なし');
     color.querySelector('.isim-swatches').prepend(none);
-    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), partToggle(`${pre}Metallic`, 'メタリック'), ...(painted ? [grainToggle(pre, keepGrain)] : []))); // 塗る前は木目のまま
+    color.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, color.firstChild.cloneNode(true), ...metallicToggles(pre, painted), ...(painted ? [grainToggle(pre, keepGrain)] : []))); // 塗る前は木目のまま
     const neck = necks && neckGroups(pre, necks);
     for (const group of finish) group.classList.add('isim-glance'); // 艶は、光が映る角度から見る
     return [color, ...(pre === 'gt' && parts.gtShape === 9 ? [backColorGroup()] : []), stepGroups.glitter(), ...finish, ...(neck ? [neckPaint(pre, necks, bareNeck), ...neck.finish] : [])];

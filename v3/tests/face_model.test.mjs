@@ -93,6 +93,29 @@ assert.ok(behind(7).has(cherry) && !behind(0).has(cherry), 'レスポールの�
   const blue = new THREE.Color(FaceParts.INSTRUMENT_COLORS[4]).getHexString();
   assert.ok(backOf(5).has(blue) && !backOf(0).has(blue), 'PRS の裏の色が選べない');
 }
+{ // 後から足した胴の色は、保存済みのネックの木（71〜76）の番号をずらさない
+  assert.deepEqual(FaceParts.NECK_COLORS.slice(71, 77), [19, 47, 49, 25, 46, 48].map((i) => FaceParts.INSTRUMENT_COLORS[i]), 'ネックの木の番号がずれた');
+  FaceParts.INSTRUMENT_COLORS.forEach((hex, i) => {
+    assert.equal(FaceParts.NECK_COLORS[FaceParts.neckPickOf(i)], hex, `色 ${i}: ネックの番号が違う`);
+    assert.equal(FaceParts.neckPaintOf(FaceParts.neckPickOf(i)), i);
+  });
+  for (const i of [0, 20, 71, 76]) assert.equal(FaceParts.neckPaintOf(i), -1, `ネック ${i}: 木を塗装と読んだ`);
+  // メタリック薄は、胴と、胴と同じ色で塗ったヘッドとネックに付く
+  /** メタリック薄の面の点の高さ。質感は同じ名前どうしでまとまるので、名前の数でなく、付いている場所で確かめる */
+  const metals = (o) => {
+    const { geometry } = createGuitar({ ...FaceParts.normalize({ gtShape: 3, ...o }), real: true, skins: true }, 1);
+    const { groups, index, attributes: { position }, userData: { finishes } } = geometry;
+    return groups.filter((g) => { const [base, spec = ''] = finishes[g.materialIndex].split(':'); return ['body', 'wood'].includes(base) && spec.split('-')[4] === '3'; })
+      .flatMap((g) => Array.from({ length: g.count }, (_, i) => position.getY(index ? index.getX(g.start + i) : g.start + i)));
+  };
+  const thin = { gtColor: 50, gtMetallic: 2 };
+  const top = (o) => Math.max(...metals(o).slice(0, 1e5));
+  const body = top(thin), head = top({ ...thin, gtHead: 61 }), neck = metals({ ...thin, gtWood: 77 });
+  assert.ok(Number.isFinite(body), 'メタリック薄が胴に付かない');
+  assert.ok(head > body + 0.3 && top({ ...thin, gtHead: 1 }) > body + 0.3, 'メタリック薄が、胴と同じ色のヘッドに付かない');
+  assert.ok(neck.some((y) => y > body + 0.05 && y < head - 0.2), 'メタリック薄が、胴と同じ色のネックに付かない');
+  for (const o of [{ gtColor: 50 }, { gtColor: 50, gtMetallic: 1 }, { gtColor: 20 }, { gtColor: 3, gtHead: 61, gtWood: 77 }]) assert.equal(metals(o).length, 0, `${JSON.stringify(o)}: 選んでいないのにメタリック薄になる`);
+}
 count++;
 console.log('  ok   ネックの色を選べる');
 // 木目: 種類と濃さで変わる。リアルの虎杢・キルト・バーズアイは胴の表だけ、ナチュラルと板目は裏とネックにも出る

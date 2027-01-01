@@ -5,6 +5,7 @@
  */
 import * as THREE from './toon/vendor/three.module.js';
 import { PI, outline } from './face_shapes.js';
+import { headShapeOf } from './guitar_choice.js';
 import { STRAT, TELE, JAZZMASTER, MUSTANG, PRECISION, PRECISION_5_CURVES, JAZZ_BASS, JAZZ_BASS_5_CURVES } from './guitar_shapes_fender.js';
 import { LES_PAUL, LP_SPECIAL, LP_DOUBLE_CUT, ES335, SG, FLYING_V, EXPLORER, DREADNOUGHT } from './guitar_shapes_gibson.js';
 import { NASHVILLE, WHITE_FALCON, TENNESSEE_ROSE } from './guitar_shapes_gretsch.js';
@@ -166,6 +167,15 @@ export function bodyOf(p, bass) {
   const pre = bass ? 'ba' : 'gt';
   const shape = (bass && p.baFive) || p[`${pre}Shape`]; // baFive は、組み立ての間だけ使う5弦の形の番号
   const body = (bass ? BASSES : GUITARS)[shape];
+  const model = p.real && headShapeOf(p, pre)?.body; // ヘッドの違うモデルは、胴も変わる
+  if (model) {
+    if (!variantBodies.has(model)) {
+      const own = { ...body, ...model, curves: { ...body.curves, ...model.curves } };
+      fromCurves(own);
+      variantBodies.set(model, own);
+    }
+    return variantBodies.get(model);
+  }
   const base = p.real ? realBody(body) : body;
   const guard = p[`${pre}Guard`];
   const changes = body.curves?.variants?.[guard];

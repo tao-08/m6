@@ -59,6 +59,8 @@ export const BASS_HEADS = ['bassFour', 'bassFour', 'bassFour', 'bassTwo', 'bassT
  *   rod       ナットの上の板 { edge: 上から下への右半分の縁, color, rim: 白い縁の幅, screws, screwColor }。左右対称
  *   ramp      rod が無くても、ナットの先を坂にする
  *   nameplates 面に載せる板 [{ d, color: 'metal' は金具、'sparkle' はゴールドラメ, screws }]
+ *             cover = ナットの上の板（組み立てではペグと一緒に付く）、lift = ほかの板に重ねるときに浮かせる高さ
+ *   rodHole   rod の無いヘッドで、組み立ての途中に見せるロッドの溝とネジ穴 { edge, screws }
  *   cover     ナットの上の大きい板の d。リアルでは白い板とネジ（coverScrews）で描く
  *   badges    面に付ける名前や印 [{ lines: 線の点の並び, width: 線の太さ, color, logo: メーカーのロゴか }]
  *   headColor 'body' なら胴と同じ色、無ければ選んだ色
@@ -218,15 +220,17 @@ export function curveHead(b, c, { top, front, width, face, color, edgeColor, pai
     b.add(slope, face ? face.edge : plain, { finish: (face ? face.finish : finish) || 'wood' });
     b.add(walls, plain, { finish: finish || 'wood' });
   }
-  for (const { d, color: hue, screws } of c.nameplates || (c.nameplate ? [c.nameplate] : real && c.cover ? [{ d: c.cover, color: '#f4f2ee', screws: c.coverScrews }] : [])) { // 面に載せる名前の板（文字は描かない）
+  for (const { d, color: hue, screws, screwColor = metal, lift = 0, cover: onRod } of c.nameplates || (c.nameplate ? [c.nameplate] : real && c.cover ? [{ d: c.cover, color: '#f4f2ee', screws: c.coverScrews }] : [])) { // 面に載せる名前の板（文字は描かない）
+    b.part(onRod ? 'peg' : 'neck');
     const flatPlate = new THREE.ExtrudeGeometry(curveShape(d, k * 1000), { depth: 0.0018, bevelEnabled: false, curveSegments: detail > 1 ? 12 : 5 }).translate(0, top, 0);
     const plate = detail > 2 ? finer(flatPlate, 0.007) : flatPlate; // ナットの手前の反りに沿わせる
     const v = plate.attributes.position;
-    for (let i = 0; i < v.count; i++) v.setZ(i, v.getZ(i) + surfaceAt(detail > 2 ? v.getY(i) : Math.max(v.getY(i), top + 0.012)));
+    for (let i = 0; i < v.count; i++) v.setZ(i, v.getZ(i) + surfaceAt(detail > 2 ? v.getY(i) : Math.max(v.getY(i), top + 0.012)) + lift);
     const sparkle = hue === 'sparkle'; // ゴールドラメ。色も質感もバインディングのラメと同じ
     b.add(plate, sparkle ? FaceParts.BIND_COLORS[7] : hue === 'metal' ? metal : hue, { finish: sparkle ? (real ? BIND_FINISHES[7] : 'plastic') : hue === 'metal' ? 'metal' : 'plastic' });
-    if (detail > 1) for (const [x, y] of screws) slotScrew(b, ...at(x, y), surfaceAt(at(x, y)[1]) + 0.0022, 0.0021, metal, x);
+    if (detail > 1) for (const [x, y] of screws) slotScrew(b, ...at(x, y), surfaceAt(at(x, y)[1]) + 0.0022 + lift, 0.0021, screwColor, x);
   }
+  b.part('neck');
   const kept = b.part('peg'); // 組み立てモードでは、カバーはペグと一緒に付く
   if (cover) rodCover(b, cover, { k, at, face: surfaceAt, metal, detail });
   b.part(kept);
