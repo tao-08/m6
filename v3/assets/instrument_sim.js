@@ -1822,10 +1822,10 @@ function tailGroups(show) {
   return [swatchGroup('テールピースの色', 'gtTail', [METALS[parts.gtMetal][0], ...METALS.map((m) => m[0])], ['パーツと同じ', ...METALS.map((m) => m[1])]), ...show(() => bridgeGroups('gt'))];
 }
 
-/** プリセットのあり・なし（ジャズマスター）。見本は左右のツノが入る幅で写す */
-function variationGroup(presets) {
+/** プリセットのあり・なし（ジャズマスター）、スイッチのあり・なし（ムスタング）。見本は左右のツノが入る幅で写す */
+function variationGroup({ presets, presetName }) {
   if (!presets?.includes(parts.gtGuard)) return [];
-  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: 'プリセットあり', [presets[1]]: 'プリセットなし' }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
+  return [optionGroup('バリエーション', 'gtGuard', { [presets[0]]: `${presetName}あり`, [presets[1]]: `${presetName}なし` }, ['pickups', 0.27, 0], presets, parts.gtGuard, pickGuardModel)];
 }
 
 /** 4弦・5弦（ベース）。見本は、弦の数が分かるヘッドを写す */
@@ -2055,14 +2055,14 @@ function woodGrainOf(pre) {
 const guardsNow = (pre) => guardChoices(FaceParts, pre, parts[`${pre}Shape`]);
 /** 同じ形の中の違い（プリセット・弦の数・年代） */
 const modelGroups = (pre) => [
-  ...variationGroup(guardsNow(pre).presets),
+  ...variationGroup(guardsNow(pre)),
   ...stringGroup(stringPairOf(pre, parts[`${pre}Shape`])),
   ...versionGroup(versionsOf(pre, parts[`${pre}Shape`])),
 ];
 function guardGroups(pre) {
   const guard = guardsNow(pre);
   return !guard.order.length ? [] : [
-    guard.presets ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order),
+    guard.presets && parts.gtShape === 3 ? modelGuardGroup(guard.presets) : optionGroup('ピックガード', `${pre}Guard`, guard.names, ['body', 0.48], guard.order, guard.modelOf(parts[`${pre}Guard`])),
     swatchGroup('ピックガードの色', `${pre}GuardColor`, guardSwatches(parts[`${pre}Metal`]), PICKGUARD_NAMES, PICKGUARD_ORDER),
   ];
 }
@@ -2130,10 +2130,14 @@ const stepGroups = {
   metal: () => metalGroup(instrument),
   /** 組み立ては、フロントの次にピックアップのネジの欄を置く */
   pickups() {
-    const [front, ...rest] = pickupGroups();
-    const screws = screwGroups(instrument, 'pickup', 'フロントピックアップのネジ');
+    const list = pickupGroups();
+    // ネジの欄は、付いている最初のピックアップの後に出す（フロントが「なし」なら飛ばす）
+    const choices = pickupChoices(parts, instrument, FaceParts);
+    const at = choices.findIndex(([key, , names]) => names[parts[key]] !== 'なし');
+    const screws = at < 0 ? [] : screwGroups(instrument, 'pickup', `${choices[at][1]}ピックアップのネジ`);
     for (const group of screws) group.classList.add('isim-pickup-screws');
-    return front ? [front, ...screws, ...rest] : screws;
+    list.splice(at + 1, 0, ...screws);
+    return list;
   },
   hasGuard: () => guardsNow(instrument).order.length > 0,
   guards: () => guardGroups(instrument),

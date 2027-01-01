@@ -75,7 +75,7 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
       return { foot: [x, y, low + MM], axis: at(along), way: dir, step: 2 * most / Math.max(1, count - 1), pose: (k) => [k * most - along, at(k * most)] };
     }
     if (kind === 'preset') return { foot: [x, y, low], axis: new THREE.Vector3(0, 0, 1), way: [1, 0], step: lever.travel, pose: (k) => [(k - lever.side) * lever.travel / 2, new THREE.Vector3(0, 0, 1)] };
-    if (kind === 'slide') return { foot: [x, y, low], axis: new THREE.Vector3(0, 0, 1), way: [0, 1], step: 3.2 * MM, pose: (k) => [k * 3.2 * MM, new THREE.Vector3(0, 0, 1)] };
+    if (kind === 'slide') return { foot: [x, y, low], axis: new THREE.Vector3(0, 0, 1), way: [0, 1], step: lever.travel / 2, pose: (k) => [(k - lever.side) * lever.travel / 2, new THREE.Vector3(0, 0, 1)] };
     const long = Math.hypot(axis.x, axis.y);
     return { foot: [x, y, low - 1.5 * MM], axis, way: [axis.x / long, axis.y / long], step: 0, pose: (k) => [0, new THREE.Vector3(axis.x * k, axis.y * k, axis.z).normalize()] };
   }

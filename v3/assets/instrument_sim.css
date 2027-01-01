@@ -74,6 +74,7 @@
   .isim[data-workshop] { grid-template-rows: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }
   .isim[data-workshop]:has(.isim-knob-seats), .isim[data-workshop]:has(.isim-card .isim-thumbs ~ .isim-swatches) { grid-template-rows: minmax(0, .6fr) minmax(0, 1.4fr); } /* ノブは種類が多いので、楽器を小さくする */
   .isim[data-workshop]:has(.isim-card--few) { grid-template-rows: minmax(180px, 1fr) auto; } /* 選ぶ物が少ない欄は、楽器を大きくする */
+  .isim[data-workshop]:has(.isim-card--pickup) { grid-template-rows: minmax(0, .6fr) minmax(0, 1.4fr); } /* 「なし」を選んでも大きさを変えない */
   .isim[data-workshop] .isim-panel { padding: 8px; }
   .isim[data-workshop] .isim-card { gap: 6px; }
   .isim[data-workshop] .isim-card .isim-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }

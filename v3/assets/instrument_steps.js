@@ -491,7 +491,11 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const g = sim.groups;
     const p = pre();
     const has = (name) => FaceParts.FIELDS[p + name];
-    const pickups = () => [...g.pickups().map((group) => (group.classList.contains('isim-pickup-screws') ? screwCard('pickup')(group) : group)), ...g.toggles(['Fence'])];
+    const pickups = () => [...g.pickups().map((group) => {
+      if (group.classList.contains('isim-pickup-screws')) return screwCard('pickup')(group);
+      if (titleOf(group).endsWith('ピックアップ')) group.classList.add('isim-card--pickup'); // 「なし」は色の欄が出ないが、楽器の大きさは変えない（instrument_sim.css）
+      return group;
+    }), ...g.toggles(['Fence'])];
     const closing = () => [...g.toggles(['Lid', 'Rest']), ...g.screws('guard').map(screwCard('guard'))];
     switch (id) {
       case 'body': return [
@@ -828,7 +832,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
         // 替えた部品のある側へ回る
         const back = names.some((name) => name === 'Lid' || name === 'Peg' || name === 'Plate');
         const view = back === sim.behind() ? null : viewOf(current().id, back);
-        mover.attach(sim.object(), [{ ...state(), names: flying, view, old }], state());
+        const at = pre() === 'ba' ? ['PuF', 'PuR'] : ['PuF', 'PuC', 'PuR'];
+        const slots = names.every((name) => at.includes(name)) ? names.map((name) => at.indexOf(name)) : null;
+        mover.attach(sim.object(), [{ ...state(), names: flying, view, old, slots }], state());
       } else if (names.includes('ScrewColor') && screwsBehind(current().id) !== sim.behind()) { // ネジの見える側へ回る
         change();
         mover.turnTo(viewOf(current().id, screwsBehind(current().id)));

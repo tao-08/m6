@@ -135,9 +135,10 @@ function pierce(mesh, carry) {
 /**
  * bench = 胴を出さず、板とそこに付く部品だけを見せる。
  * load = 'rest' は flying のうち胴に直に付くものだけを、'board' は板に付くものだけを動かす（残りは、rest では出さず、board では付いた所に出す）
+ * slots = 動かすピックアップの位置 [spots.pickups の番号]（選び直した所だけ）
  * seated = ノブの付いた所 [true…]。付いていない所は軸を見せる。drop = そのうち、これから落とすノブの番号
  */
-export function stage(obj, { show, cavity, flying = [], bench = false, load = null, seated = null, drop = [], old = null }) {
+export function stage(obj, { show, cavity, flying = [], bench = false, load = null, seated = null, drop = [], old = null, slots = null }) {
   const source = obj.children[0];
   unstage(obj);
   source.visible = false;
@@ -196,11 +197,15 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     if (name === 'route' && pocket?.open) group.add(own(pocket.open, bare, ORDER.inside)); // ピックアップの穴の中から、つながった差し込み口が見える
     if (name === 'hollow') group.add(own(set.mask, glass, ORDER.glass));
   }
+  const spots = source.userData.spots?.pickups;
+  const slotAt = (y) => spots.reduce((best, at, i) => (Math.abs(at - y) < Math.abs(spots[best] - y) ? i : best), 0);
   const movers = apart.flatMap((name) => {
     // old = 選び直す前の形。ピックアップとそのネジは、前から変わらない物を動かさない
-    const kept = old && ['pickup', 'pscrew'].includes(name) ? new Set(piecesOf(old, name, true).map(signOf)) : null;
-    return (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name, kept ? true : name === 'coil' || SPLIT.includes(name))).flatMap((geometry) => {
-    if (kept?.has(signOf(geometry))) { if (!carried || carried(name, geometry)) add(geometry, ORDER.parts); return []; }
+    // 位置を選び直したときは、形を比べない（選んだ所に合わせて、ほかの位置も高さや枠の幅がわずかに変わる）
+    const picked = slots && ['pickup', 'pscrew'].includes(name);
+    const kept = !picked && old && ['pickup', 'pscrew'].includes(name) ? new Set(piecesOf(old, name, true).map(signOf)) : null;
+    return (name === 'board' && uncut ? [slice(source.geometry, boards)] : piecesOf(source.geometry, name, picked || kept ? true : name === 'coil' || SPLIT.includes(name))).flatMap((geometry) => {
+    if (kept?.has(signOf(geometry)) || picked && !slots.includes(slotAt(boundsOf(geometry).getCenter(new THREE.Vector3()).y))) { if (!carried || carried(name, geometry)) add(geometry, ORDER.parts); return []; }
     const moves = !carried || carried(name, geometry) === (load !== 'rest');
     if (!moves && load !== 'board') return [];
     const mesh = add(geometry, name === 'peg' && cavity.includes('head') ? ORDER.inHead : ORDER.parts); // 穴に差すペグは、穴の中を通る所も見せる

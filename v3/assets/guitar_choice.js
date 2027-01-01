@@ -125,7 +125,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   const pick = shape ? KNOBS[shape] : c?.knobKind || (c?.knurl ? { knurl: c.knurl } : { knurl: 'barrel' });
   if (pick.none) return true;
   const resin = colour && (colour.resin || colour.hex);
-  const hex = resin || pick.hex || c?.knobColor || '#141212';
+  const hex = resin || colour?.hex || pick.hex || c?.knobColor || '#141212'; // 色を選んだら、形の色より選んだ色を優先（標準の先頭の黒が元の色に戻る不具合）
   if (detail < 2) { // 小さい絵は、色の付いた円柱
     const tall = 15 * MM;
     b.add(new THREE.CylinderGeometry(9.5 * MM, 10.5 * MM, tall, 10).rotateX(PI / 2).translate(x, y, z + tall / 2), pick.knurl ? colour?.hex || metal : hex, { finish: pick.knurl ? 'metal' : 'plastic' });
