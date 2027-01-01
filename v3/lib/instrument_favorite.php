@@ -342,7 +342,7 @@ function instrument_gallery_in_tab(string $tab, ?int $entry, int $thisYear, ?int
 
 /**
  * 展示中の楽器。名前は所有者が決まっていれば所有者（メンバー名かサークル外の名前）、なければ制作者の本名。
- * 所有者が決まっていれば owned を付け、制作者を maker に入れる。制作者を公開しない楽器は maker を付けず、所有者がいなければ名前も空。
+ * 所有者が決まっていれば owned を付ける。制作者は maker に入れる。制作者を公開しない楽器は maker を付けず、所有者がいなければ名前も空。
  * 列が無ければ空。$memberId = その人が所有者の分だけ。$viewer の所有の楽器には held を付ける。
  * $admin = 管理者が編集する一覧。制作者の user_id（by）と所有者（holder・ownerName）を付ける。
  * $keep = 所有者の入部年度を受け取って、出すかを返す（タブの絞り込み）
@@ -388,7 +388,7 @@ function instrument_gallery(PDO $pdo, ?int $memberId = null, ?int $viewer = null
         $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)($member ? $r['holder_name'] : ($held ? $r['outside'] : ($shown ? $r['maker'] : ''))), 'owner' => (int)$r['user_id'],
             'stickers' => instrument_stickers_decode($r['stickers'])]
             + ($held ? ['owned' => true] : [])
-            + ($held && $shown ? ['maker' => (string)$r['maker']] : [])
+            + ($shown ? ['maker' => (string)$r['maker']] : [])
             + ($member && (int)$r['holder'] === $viewer ? ['held' => true] : [])
             + ($admin ? ['by' => (int)$r['user_id'], 'holder' => $member ? (int)$r['holder'] : null, 'ownerName' => $r['outside'], 'showMaker' => $shown, 'exhibit' => true] : []);
         if (count($out) >= INSTRUMENT_GALLERY_MAX) {
