@@ -327,9 +327,9 @@ export function createView(canvas) {
   });
   const drops = targets(L.DROPS, '#ff9d1c', 1, ['S', 'H', 'O', 'W']);
   const cellsMesh = targets(L.CELLS, '#59e04a', -1, ['⚡', '⚡', '⚡']);
-  const gallery = targets([L.GALLERY], '#ff4f8b', 1)[0];
+  const gallery = targets([L.GALLERY], '#1f7bff', 1)[0];
   {
-    const c = new THREE.Mesh(new THREE.CircleGeometry(11, 24), new THREE.MeshBasicMaterial({ map: tex(art.sign('◎', 24, 24, '#ffffff', '#e2325f', '#e2325f')) }));
+    const c = new THREE.Mesh(new THREE.CircleGeometry(11, 24), new THREE.MeshBasicMaterial({ map: tex(art.sign('◎', 24, 24, '#ffffff', '#1456c8', '#1456c8')) }));
     c.position.set(0, 4, 4);
     gallery.add(c);
   }
