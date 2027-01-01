@@ -22,7 +22,7 @@ main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-line { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; min-height: 1.5em; white-space: nowrap; }
 .pinball-line b { font-size: var(--fs-xl); font-weight: 900; color: #ffe0a3; }
 .pinball-line span { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); font-weight: 700; }
-.pinball-stats { grid-column: 1 / -1; display: flex; gap: 14px; margin: 0; font-size: var(--fs-xs); font-weight: 800; }
+.pinball-stats { grid-column: 1 / -1; display: flex; gap: 0 12px; margin: 0; font-size: var(--fs-xs); font-weight: 800; }
 .pinball-stats div { display: flex; gap: 4px; }
 .pinball-stats div:last-child { margin-left: auto; }
 .pinball-stats .pinball-save { gap: 0; }

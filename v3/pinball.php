@@ -36,10 +36,14 @@ render_header('ミッドナイトパーク', 'tools');
             <button type="button" class="icon-btn" data-act="mute" aria-label="音を消す" title="音を消す"><?= icon('volume_up') ?></button>
             <button type="button" class="icon-btn" data-act="pause" aria-label="一時停止" title="一時停止 (Esc)" disabled><?= icon('pause') ?></button>
             <p class="pinball-line" aria-live="polite"><b data-line></b><span data-sub></span></p>
+            <?php // 2段に固定する。折り返しで段が増えると、遊んでいる途中に盤面がずれる ?>
             <dl class="pinball-stats">
                 <div><dt>得点</dt><dd data-field>×1</dd></div>
                 <div><dt>ボーナス</dt><dd data-bonus>×1</dd></div>
                 <div class="pinball-save" data-save-box hidden><dt>ボールセーブ：</dt><dd data-save></dd></div>
+            </dl>
+            <dl class="pinball-stats">
+                <div><dt>BONUS STOCK</dt><dd data-stock>0</dd></div>
                 <div><dt>JACKPOT</dt><dd data-jackpot></dd></div>
             </dl>
             <div class="pinball-power" data-power role="meter" aria-label="電力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
