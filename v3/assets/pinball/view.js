@@ -327,16 +327,16 @@ export function createView(canvas) {
   });
   const drops = targets(L.DROPS, '#ff9d1c', 1, ['S', 'H', 'O', 'W']);
   const cellsMesh = targets(L.CELLS, '#59e04a', -1, ['⚡', '⚡', '⚡']);
-  const gallery = targets([L.GALLERY], '#ff4f8b', 1)[0];
+  const gallery = targets([L.GALLERY], '#1f7bff', 1)[0];
   {
-    const c = new THREE.Mesh(new THREE.CircleGeometry(11, 24), new THREE.MeshBasicMaterial({ map: tex(art.sign('◎', 24, 24, '#ffffff', '#e2325f', '#e2325f')) }));
-    c.position.set(0, 4, 4);
+    const c = new THREE.Mesh(new THREE.CircleGeometry(15, 32), new THREE.MeshBasicMaterial({ map: tex(art.bullseye()) }));
+    c.position.set(0, 6, 4);
     gallery.add(c);
   }
   const marks = L.TARGETS.map((t, i) => { // LUCK と提灯の的
     const color = i < 4 ? '#19d3a2' : '#ff5a36';
     const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(t.x2 - t.x1, t.y2 - t.y1), 24, 7), mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.3 }));
-    m.position.copy(V((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, 12));
+    m.position.copy(V((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, (t.z || 0) + 12));
     m.rotation.y = -Math.atan2(t.y2 - t.y1, t.x2 - t.x1);
     scene.add(m);
     return m;
@@ -427,9 +427,9 @@ export function createView(canvas) {
   /* ---------- ランプと光 ---------- */
   const lamps = [];
   const lamp = (x, y, r, color, on, z = 0.8) => lamps.push({ x, y, r, color: new THREE.Color(color), on, z, now: 0 });
-  const on = (g, key) => g.mission !== null && g.mission.key === key; // その任務で狙う部品は点滅させる
+  const on = (g, key) => g.mission !== null && g.mission.key === key; // そのミッションで狙う部品は点滅させる
   const blink = (t, speed = 7) => (Math.sin(t * speed) > 0 ? 1 : 0.12);
-  L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i && g.waiting ? blink(t, 10) : 0)));
+  L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i ? blink(t, 10) : 0)));
   const arrowRow = (key, x0, y0, x1, y1, color) => {
     for (let i = 0; i < 4; i++) {
       const k = i / 3;
@@ -457,7 +457,7 @@ export function createView(canvas) {
     lamp(m.x, m.y, 26, '#4de3ff', (g, t) => (g.lucky || on(g, 'mirror') ? blink(t, 12) : g.cool.mirrorLow > 0 ? 0 : 0.35));
   }
   lamp(...art.FRENZY_AT, 20, '#ff8a5a', (g, t) => (g.frenzy > 0 ? (g.frenzy < 5 ? blink(t, 12) : 1) : 0));
-  for (let i = 0; i < 4; i++) { // 売り場への矢印。任務を始められるときに流れる
+  for (let i = 0; i < 4; i++) { // 売り場への矢印。ミッションを始められるときに流れる
     lamp(L.MID, 512 - i * 26, 8 - i, '#ffd34d', (g, t) => (g.hurry > 0 || (!g.mission && !g.parade) ? (Math.floor(t * 7) % 4 === i ? 1 : 0.25) : 0.05));
   }
   lamp(30, 836, 10, '#ff2020', (g) => (g.kickback ? 1 : 0.05));
@@ -473,7 +473,7 @@ export function createView(canvas) {
     const [x, y] = prizeAt(i);
     lamp(x, y + 6, 24, '#ffd34d', (g) => (g.ride ? (g.ride.slot === i ? 1.3 : 0) : 0.08), 84);
   });
-  // 飾りの電球（外周とレール）。任務・マルチボールで流れ方が変わる
+  // 飾りの電球（外周とレール）。ミッション・マルチボールで流れ方が変わる
   const chase = (n) => (g, t) => {
     if (g.blackout > 0) return 0;
     const fast = g.multi ? 16 : g.mission ? 8 : 3;
@@ -550,6 +550,7 @@ export function createView(canvas) {
     }
   }
   const rockets = [];
+  let nextShow = 0; // 花火大会を復旧したあとの、台の外の打ち上げまでの秒数
   function fireworks(n) { for (let i = 0; i < n; i++) rockets.push(i * 0.28 + Math.random() * 0.2); }
 
   /* ---------- 大きさ ---------- */
@@ -558,7 +559,7 @@ export function createView(canvas) {
   const home = new THREE.Vector3();
   const aim = new THREE.Vector3(0, 0, -8);
   let ratio = 1;
-  function resize(width, height, dpr = ratio) {
+  function resize(width, height, dpr = ratio, inner = width) {
     ratio = dpr;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
@@ -576,7 +577,7 @@ export function createView(canvas) {
     const seen = () => corners.map((c) => c.clone().project(camera));
     const fits = (d) => {
       place(d);
-      return seen().every((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 0.985);
+      return seen().every((p) => Math.abs(p.x) <= inner / width && Math.abs(p.y) <= 0.985);
     };
     let best = { size: 0 };
     for (let tilt = 0.96; tilt <= 1.2; tilt += 0.03) {
@@ -628,8 +629,8 @@ export function createView(canvas) {
     drops.forEach((m, i) => { m.position.y += ((g.drops[i] ? 13 : -15) - m.position.y) * Math.min(1, dt * 22); });
     for (const m of [...cellsMesh, ...marks, gallery]) m.scale.lerp(ONE, Math.min(1, dt * 12));
     stopper.position.y += ((g.balls.some((b) => b.toLanes) ? 0 : -25) - stopper.position.y) * Math.min(1, dt * 25);
-    for (const m of spinners) m.rotation.x = g.spinAngle * TAU;
-    carousel.rotation.y += dt * (0.25 + g.spin * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
+    spinners.forEach((m, i) => { m.rotation.x = g.spinAngle[i] * TAU; });
+    carousel.rotation.y += dt * (0.25 + Math.max(...g.spin) * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
     ghost.visible = g.ghostOn;
     if (g.ghostOn) {
       ghost.position.copy(V(g.ghostX, L.GHOST.y, 3 + Math.sin(time * 5) * 3));
@@ -669,6 +670,11 @@ export function createView(canvas) {
       f.s.visible = f.life > 0;
       f.s.scale.setScalar(f.size * (1.4 - f.life * 0.4));
       f.s.material.opacity = Math.max(0, f.life);
+    }
+    if (g.isFixed('fireworks') && dark === 1 && (nextShow -= dt) <= 0) { // 両わきの余白と奥の空に上げる（揺らさない）
+      nextShow = 0.5 + Math.random() * 0.9;
+      const x = Math.random() < 0.5 ? -50 + Math.random() * 60 : 490 + Math.random() * 60;
+      burst(x, Math.random() * 450, ['#ffd34d', '#ff5aa0', '#4de3ff', '#8dff7a', '#c08aff'][Math.floor(Math.random() * 5)], 26, 150, 90);
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       if ((rockets[i] -= dt) > 0) continue;

@@ -84,7 +84,7 @@ for (let v = 700; v <= 1800; v += 100) {
   assert(g.waiting && !g.relaunch);
 }
 
-// 任務: すべて成功させるとパレード（マルチボール）になり、終わると次の周へ
+// ミッション: すべて成功させるとパレード（マルチボール）になり、終わると次の周へ
 {
   const g = new Game(rng);
   for (let m = 0; m < MISSIONS.length; m++) {
@@ -114,6 +114,16 @@ for (let v = 700; v <= 1800; v += 100) {
   assert.strictEqual(seen(g, 'jackpot').length, 4);
   g.enterHaunt();
   assert.strictEqual(seen(g, 'super').length, 1);
+  // 2 球になったらスーパーは消えて、道が点き直す
+  for (const s of SHOTS) g.shot(s, 0, 0);
+  assert(g.multi.super);
+  g.saveLeft = 0;
+  g.pending = [{ t: 1 }];
+  g.balls = [{}, {}];
+  g.drain(g.balls[0]);
+  assert(!g.multi.super && g.multi.lit.rampL);
+  for (const s of SHOTS) g.shot(s, 0, 0);
+  assert(!g.multi.super && g.multi.lit.rampL);
 }
 
 // LUCK をそろえると次のミラーハウスで抽選、提灯をそろえると花火タイム。鏡に入った球はもう片方から出る
@@ -132,6 +142,7 @@ for (let v = 700; v <= 1800; v += 100) {
 
 // どの的も、正面から当たれば反応する
 L.TARGETS.forEach((t, i) => {
+  if (t.z) return; // 宙の的はコースターで点ける
   const g = new Game(rng);
   const [dx, dy] = [t.x2 - t.x1, t.y2 - t.y1];
   const len = Math.hypot(dx, dy);
@@ -139,7 +150,7 @@ L.TARGETS.forEach((t, i) => {
   assert(seen(g, 'target').some((e) => e.i === i), `的 ${i}`);
 });
 
-// 電力が切れると任務は失敗する。任務がなければ減らない
+// 電力が切れるとミッションは失敗する。ミッションがなければ減らない
 {
   const g = new Game(rng);
   g.launch(1);
@@ -149,6 +160,45 @@ L.TARGETS.forEach((t, i) => {
   g.power = 0.01;
   run(g, 0.1);
   assert(g.mission === null && seen(g, 'fail').length === 1);
+}
+
+// スキルショット: 点滅中のレーンに最初に入ると 100,000 点。レーンの高さより下に戻ったら終わり
+{
+  const g = new Game(rng);
+  g.skill = 1;
+  field(g, L.LANES[1].x, 70, 0, 60);
+  run(g, 0.4);
+  assert.strictEqual(seen(g, 'skill')[0].n, 100000);
+  const h = new Game(rng);
+  h.skill = 1;
+  field(h, 140, 100, 0, 200);
+  run(h, 0.2);
+  assert.strictEqual(h.skill, -1);
+  for (const p of [0, 0.5, 1]) {
+    const w = new Game(rng);
+    w.launch(p);
+    run(w, 4);
+    assert(w.waiting || w.skill === -1, `打ち出し ${p} で点滅が残る`);
+  }
+}
+
+// 回る板は左右で別々に回る
+{
+  const g = new Game(rng);
+  const s = L.SPINNERS[1];
+  field(g, (s.x1 + s.x2) / 2, s.y + 5, 0, -900);
+  run(g, 0.2);
+  assert(g.spin[1] > 0 && g.spin[0] === 0 && g.spinAngle[0] === 0);
+}
+
+// 赤いコースター（左の坂）で、その上の提灯が点く
+{
+  const g = new Game(rng);
+  g.shot('rampR', 0, 0);
+  assert.strictEqual(g.targets[4], false);
+  g.shot('rampL', 0, 0);
+  g.shot('rampL', 0, 0);
+  assert.deepStrictEqual(g.targets.slice(4), [true, false, false, false]);
 }
 
 console.log('OK');

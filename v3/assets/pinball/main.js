@@ -4,6 +4,7 @@
  * ===================================================================== */
 import { Game, STEP, MISSIONS, BALLS, POWER_MAX } from './game.js';
 import { createView } from './view.js';
+import { ICONS } from './art.js';
 import { createSound } from './sound.js';
 
 const app = document.getElementById('pinball-app');
@@ -19,7 +20,7 @@ const retryBtn = $('[data-act="retry"]');
 const overBox = $('[data-over]');
 const errBox = $('[data-error]');
 const pops = $('[data-pops]');
-const hud = Object.fromEntries(['score', 'ball', 'line', 'sub', 'power', 'field', 'bonus', 'jackpot'].map((k) => [k, $(`[data-${k}]`)]));
+const hud = Object.fromEntries(['score', 'ball', 'line', 'sub', 'power', 'field', 'bonus', 'jackpot', 'save', 'stock'].map((k) => [k, $(`[data-${k}]`)]));
 const rankBox = document.getElementById('pinball-ranking');
 const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 const post = (body) => apiPost('api_pinball_score.php', body, '記録を保存できませんでした');
@@ -55,6 +56,23 @@ function idleText() {
   if (g.lucky) return ['くじ引き', 'ミラーハウスで抽選'];
   return [MISSIONS[g.pick].name, 'チケット売り場で復旧開始'];
 }
+// 台の外の灯り: ミッションの要素を左右に 6 個ずつ。復旧した順に点く
+const restored = $('[data-restored]');
+const lights = ICONS.map((icon, i) => {
+  const el = document.createElement('span');
+  el.textContent = icon;
+  app.querySelectorAll('.pinball-lights')[i < ICONS.length / 2 ? 0 : 1].append(el);
+  return el;
+});
+function paintLights(g) {
+  const dark = g.blackout > 0; // 停電中はすべて消える
+  lights.forEach((el, i) => {
+    el.classList.toggle('is-lit', !dark && (g.fixed[i] || g.parade > 0));
+    el.classList.toggle('is-running', !dark && g.mission?.key === MISSIONS[i].key);
+  });
+  const label = `復旧 ${g.fixed.filter(Boolean).length}/${ICONS.length}`;
+  if (restored.getAttribute('aria-label') !== label) restored.setAttribute('aria-label', label);
+}
 const shown = {};
 function put(key, value) {
   if (shown[key] === value) return;
@@ -73,7 +91,11 @@ function paint() {
   put('sub', b);
   put('field', `×${g.fieldX}`);
   put('bonus', `×${g.bonusX}`);
+  put('stock', fmt(g.bonus));
   put('jackpot', fmt(g.jackpot));
+  const save = Math.ceil(g.saveLeft);
+  put('save', `${save}s`);
+  $('[data-save-box]').hidden = save <= 0;
   const power = Math.round((g.power / POWER_MAX) * 100);
   if (shown.power !== power) {
     shown.power = power;
@@ -82,6 +104,7 @@ function paint() {
     hud.power.setAttribute('aria-valuenow', String(power));
   }
   hud.power.classList.toggle('is-on', g.mission !== null);
+  paintLights(g);
 }
 
 /** 当たった場所に点を出す */
@@ -124,7 +147,7 @@ function handle(e) {
     case 'hurry': say('HURRY UP', 'チケット売り場で獲得', 1.6, 2); break;
     case 'lucky': say('くじ引き', 'ミラーハウスで抽選', 1.8, 3); break;
     case 'lottery': say(e.name, '当たり', 2.2, 4); break;
-    case 'frenzy': say('花火タイム', '的とバンパーの得点 ×3', 2, 3); break;
+    case 'frenzy': say('花火タイム', 'ターゲットとバンパーの得点 ×3', 2, 3); break;
     case 'wish': say('願い星', fmt(e.n), 1.8, 3); break;
     case 'hurryGet': case 'skill': say(e.type === 'skill' ? 'SKILL SHOT' : 'HURRY UP', fmt(e.n), 1.8, 3); break;
     case 'jackpot': say('JACKPOT', fmt(e.n), 1.6, 4); break;
@@ -187,10 +210,10 @@ function resize() {
   const navH = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
   const top = stage.getBoundingClientRect().top + window.scrollY;
   const h = Math.max(340, window.innerHeight - top - navH - 8);
-  const w = Math.min(app.clientWidth, h * 0.78);
+  const w = app.clientWidth;
   stage.style.width = `${w}px`;
   stage.style.height = `${h}px`;
-  view.resize(w, h);
+  view.resize(w, h, view.ratio, Math.min(w - 24, h * 0.78)); // 台の大きさは幅 inner で決め、残りは余白
 }
 
 /* ---------- 始める・終わる ---------- */
@@ -324,6 +347,34 @@ startBtn.addEventListener('click', start);
 pauseBtn.addEventListener('click', pause);
 retryBtn.addEventListener('click', submit);
 muteBtn.addEventListener('click', () => { sound.toggle(); paintMute(); });
+
+/* ---------- ルール ---------- */
+const rules = document.getElementById('pinball-rules');
+const RULES_SEEN = 'pinball-rules-seen';
+for (const m of MISSIONS) {
+  const row = document.createElement('div');
+  const name = document.createElement('dt');
+  const todo = document.createElement('dd');
+  name.textContent = m.name;
+  todo.textContent = `${m.todo} ×${m.goal}`;
+  row.append(name, todo);
+  rules.querySelector('[data-missions]').append(row);
+}
+// 開くのは app_tutorial.js（data-tutorial-open）。開く前に一時停止する
+const rulesBtn = $('[data-act="rules"]');
+rulesBtn.addEventListener('click', pause);
+// 初めての人には一度だけ自動で開く。保存できない端末では毎回開く
+rules.addEventListener('close', () => { try { localStorage.setItem(RULES_SEEN, '1'); } catch (e) { /* 保存できない */ } });
+let seen = false;
+try { seen = localStorage.getItem(RULES_SEEN) !== null; } catch (e) { /* 読めない */ }
+if (!seen) {
+  // load まで待つ（app.js がボタンに開く動きを付けたあと）。初回チュートリアルが開くページでは、閉じてから
+  window.addEventListener('load', () => {
+    const tutorial = document.querySelector('[data-tutorial-dialog][data-tutorial-auto]');
+    if (tutorial) tutorial.addEventListener('close', () => rulesBtn.click(), { once: true });
+    else rulesBtn.click();
+  });
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('blur', pause);
 

@@ -17,7 +17,7 @@
  *    LUCK    … 的を 4 枚そろえると、次のミラーハウスで抽選
  *    frenzy  … 提灯を 4 つそろえると花火タイム。20 秒間、部品に当てた点が 3 倍
  *    bonus   … 球を落としたときに bonus × bonusX
- *  任務（アトラクションの復旧）はチケット売り場で始まる。制限は電力で、切れると停電して失敗。6 つ・12 すべての復旧でパレード
+ *  ミッション（アトラクションの復旧）はチケット売り場で始まる。制限は電力で、切れると停電して失敗。6 つ・12 すべての復旧でパレード
  * ===================================================================== */
 import * as L from './layout.js';
 
@@ -37,25 +37,25 @@ const RIDE_SLOTS = 3.2;   // 1 秒に替わる賞品の数
 const SCORE_MAX = 2000000000; // lib/pinball.php の PINBALL_MAX_SCORE と同じ
 export const BALLS = 3;
 export const POWER_MAX = 100;
-const POWER_DRAIN = 1.5; // 任務の間、1 秒あたり
+const POWER_DRAIN = 1.5; // ミッションの間、1 秒あたり
 export const BUMPER_POINTS = [500, 1000, 2000, 4000];
 export const JACKPOT_MIN = 50000;
 const JACKPOT_MAX = 500000;
 export const SHOTS = ['orbitL', 'rampL', 'rampR', 'orbitR'];
-export const RANKS = ['見習い', '案内係', '整備士', '花形', '班長', '支配人', '副園長', '園長', '伝説の園長'];
-const RANK_AT = [0, 1, 2, 3, 4, 6, 8, 10, 12]; // 復旧した数
+export const RANKS = ['見習い', '案内係', '中堅キャスト', 'ベテランキャスト', 'キャストリーダー', '副支配人', '支配人', '伝説の支配人'];
+const RANK_AT = [0, 1, 2, 4, 6, 8, 10, 12]; // 復旧した数
 
 export const MISSIONS = [
   { key: 'circus', name: 'サーカス', todo: 'バンパー', goal: 20 },
-  { key: 'lottery', name: 'くじ引き', todo: 'LUCKの的', goal: 5 },
+  { key: 'lottery', name: 'くじ引き', todo: 'LUCKのターゲット', goal: 5 },
   { key: 'coaster', name: 'コースター', todo: '左右の坂', goal: 3 },
   { key: 'stars', name: 'プラネタリウム', todo: '床の星', goal: 8 },
   { key: 'carousel', name: 'メリーゴーランド', todo: 'スピナー', goal: 25 },
-  { key: 'plant', name: '発電所', todo: 'POWERの的', goal: 6 },
-  { key: 'gallery', name: '射的', todo: '的', goal: 10 },
+  { key: 'plant', name: '発電所', todo: 'POWERのターゲット', goal: 6 },
+  { key: 'gallery', name: '射的', todo: 'ターゲット', goal: 10 },
   { key: 'gokart', name: 'ゴーカート', todo: '左右の周回', goal: 3 },
   { key: 'ghost', name: 'お化け退治', todo: '動くお化け', goal: 4 },
-  { key: 'fireworks', name: '花火大会', todo: '提灯の的', goal: 4 },
+  { key: 'fireworks', name: '花火大会', todo: '提灯のターゲット', goal: 4 },
   { key: 'mirror', name: 'ミラーハウス', todo: 'MIRRORの穴', goal: 3 },
   { key: 'lights', name: 'イルミネーション', todo: '光る道', goal: 4 },
 ];
@@ -113,7 +113,7 @@ export class Game {
     this.parade = 0;        // パレードの残り秒数
     this.power = POWER_MAX;
     this.mission = null;
-    this.pick = 0;          // 次に始まる任務
+    this.pick = 0;          // 次に始まるミッション
     this.fixed = MISSIONS.map(() => false);
     this.totalFixed = 0;
     this.lap = 0;
@@ -128,8 +128,8 @@ export class Game {
     this.saveArmed = true;
     this.skill = 0;         // 打ち出しで狙うレーン（-1 = 終わった）
     this.skillN = 0;
-    this.spin = 0;
-    this.spinAngle = 0;
+    this.spin = [0, 0];      // 回る板の速さと角度（左・右）
+    this.spinAngle = [0, 0];
     this.ghostX = L.GHOST.x;
     this.cool = { booth: 0, haunt: 0, mirrorLow: 0, mirrorTop: 0 };
     this.blackout = 0;
@@ -199,13 +199,16 @@ export class Game {
       this.add(3000, x, y);
     }
     this.laneGain(key, x, y);
+    if (key === 'rampL' && !this.targets[4]) this.hitTarget(4); // 赤いコースターの上の提灯
     if (this.multi && this.multi.lit[key]) {
       this.multi.lit[key] = false;
       const n = this.add(this.jackpot * (this.parade > 0 ? 2 : 1), x, y, 'JACKPOT');
       this.emit('jackpot', { n, key });
       if (!SHOTS.some((s) => this.multi.lit[s])) {
-        this.multi.super = true;
-        this.emit('superLit', {});
+        if (this.balls.length + this.pending.length >= 3) { // スーパーは 3 球以上の間だけ
+          this.multi.super = true;
+          this.emit('superLit', {});
+        } else this.relight();
       }
     }
     if (key === 'rampL' || key === 'rampR') this.progress('coaster');
@@ -241,7 +244,7 @@ export class Game {
     const list = [
       ['JACKPOT', () => { this.add(this.jackpot, 250, 40, 'JACKPOT'); this.jackpot = JACKPOT_MIN; }],
       ['得点 ×' + Math.min(5, this.fieldX + 1), () => this.raiseField()],
-      this.mission ? ['任務 +1', () => { if (this.mission) this.progress(this.mission.key); }] : ['50,000', () => this.add(50000, 250, 40, 'PRIZE')],
+      this.mission ? ['ミッション +1', () => { if (this.mission) this.progress(this.mission.key); }] : ['50,000', () => this.add(50000, 250, 40, 'PRIZE')],
       ['バンパー強化', () => { this.bumperLv = Math.min(3, this.bumperLv + 1); }],
       this.rideExtra ? ['EXTRA BALL', () => { if (this.rideExtra) { this.rideExtra = false; this.giveExtra(); } }] : ['100,000', () => this.add(100000, 250, 40, 'PRIZE')],
     ];
@@ -312,8 +315,12 @@ export class Game {
     this.emit('extra', {});
   }
 
-  startMulti(balls) {
+  relight() {
     this.multi = { lit: { orbitL: true, rampL: true, rampR: true, orbitR: true }, super: false };
+  }
+
+  startMulti(balls) {
+    this.relight();
     this.saveLeft = Math.max(this.saveLeft, 15);
     for (let i = 0; i < balls; i++) this.pending.push({ t: 0.7 + i * 0.8 });
   }
@@ -333,7 +340,7 @@ export class Game {
       if (this.multi.super) {
         const n = this.add(this.jackpot * 4, L.HAUNT.x, L.HAUNT.y, 'SUPER JACKPOT');
         this.jackpot = Math.min(JACKPOT_MAX, this.jackpot + 50000);
-        this.multi = { lit: { orbitL: true, rampL: true, rampR: true, orbitR: true }, super: false };
+        this.relight();
         this.emit('super', { n });
       }
       return;
@@ -410,7 +417,7 @@ export class Game {
     this.stars = L.STARS.map(() => false);
     this.wishes++;
     this.charge(POWER_MAX);
-    if (this.wishes === 1) this.saveLeft = Math.max(this.saveLeft, 6);
+    this.saveLeft = Math.max(this.saveLeft, 10);
     const n = this.add(20000 * Math.min(3, this.wishes), L.MID, 432, '願い星');
     this.emit('wish', { n });
   }
@@ -454,19 +461,17 @@ export class Game {
       f.a += move;
       f.w = move / dt;
     }
-    if (this.spin > 0.5) {
-      const before = Math.floor(this.spinAngle);
-      this.spinAngle += this.spin * dt;
-      this.spin *= 1 - 1.0 * dt;
-      if (Math.floor(this.spinAngle) > before) {
-        this.add(this.mission && this.mission.key === 'carousel' ? 1000 : 200, 35, L.SPINNERS[0].y);
-        this.bonus += 20;
-        this.emit('tick', {});
-        this.progress('carousel');
-      }
-    } else {
-      this.spin = 0;
-    }
+    L.SPINNERS.forEach((sp, i) => {
+      if (this.spin[i] <= 0.5) { this.spin[i] = 0; return; }
+      const before = Math.floor(this.spinAngle[i]);
+      this.spinAngle[i] += this.spin[i] * dt;
+      this.spin[i] *= 1 - 1.0 * dt;
+      if (Math.floor(this.spinAngle[i]) === before) return;
+      this.add(this.mission && this.mission.key === 'carousel' ? 1000 : 200, (sp.x1 + sp.x2) / 2, sp.y);
+      this.bonus += 20;
+      this.emit('tick', {});
+      this.progress('carousel');
+    });
     this.ghostX = L.GHOST.x + Math.sin(this.time * 1.3) * L.GHOST.swing;
     if (this.pending.length) {
       for (const p of this.pending) p.t -= dt;
@@ -555,7 +560,7 @@ export class Game {
     if (b.x < 110 && b.y < 385 && b.y > 345 && this.hitSeg(b, L.GALLERY) > 40) this.hitGallery();
     for (let i = 0; i < L.TARGETS.length; i++) {
       const t = L.TARGETS[i];
-      if (Math.abs(b.x - t.x1) < 45 && Math.abs(b.y - t.y1) < 45 && this.hitSeg(b, t) > 40) this.hitTarget(i);
+      if (!t.z && Math.abs(b.x - t.x1) < 45 && Math.abs(b.y - t.y1) < 45 && this.hitSeg(b, t) > 40) this.hitTarget(i);
     }
     if (b.y < 300 || (b.y > 460 && b.y < 520)) {
       for (let i = 0; i < L.BUMPERS.length; i++) {
@@ -632,13 +637,15 @@ export class Game {
         this.emit('stopper', {});
       }
     }
+    // 打ち出した球がレーンの高さより下に戻ったら、スキルショットは終わり
+    if (this.skill >= 0 && b.vy > 0 && b.py <= 110 && b.y > 110 && b.x < 458) this.skill = -1;
     if (b.y < 130) {
       L.LANES.forEach((l, i) => {
         if ((b.py - l.y) * (b.y - l.y) > 0 || b.py === b.y || Math.abs(b.x - l.x) > 18) return;
         if (this.skill >= 0) {
           if (this.skill === i) {
             this.skillN++;
-            const n = this.add(25000 * this.skillN, l.x, l.y, 'SKILL SHOT');
+            const n = this.add(100000 * this.skillN, l.x, l.y, 'SKILL SHOT');
             this.emit('skill', { n });
           }
           this.skill = -1;
@@ -658,10 +665,11 @@ export class Game {
         }
       });
     }
-    if (L.SPINNERS.some((s) => b.x > s.x1 - 2 && b.x < s.x2 + 2 && (b.py - s.y) * (b.y - s.y) < 0)) {
-      this.spin = Math.max(this.spin, Math.min(26, Math.abs(b.vy) / 48));
+    L.SPINNERS.forEach((s, i) => {
+      if (b.x <= s.x1 - 2 || b.x >= s.x2 + 2 || (b.py - s.y) * (b.y - s.y) >= 0) return;
+      this.spin[i] = Math.max(this.spin[i], Math.min(26, Math.abs(b.vy) / 48));
       this.emit('spin', {});
-    }
+    });
     if (b.vy < -100) {
       for (const o of L.ORBITS) {
         if (b.x > o.x1 && b.x < o.x2 && b.py > o.y && b.y <= o.y) {
@@ -694,9 +702,9 @@ export class Game {
       for (const r of L.ROLLS) {
         if (Math.abs(b.x - r.x) > 18 || b.py > r.y || b.y <= r.y) continue;
         const outer = r.key.startsWith('out');
-        this.add(outer ? 5000 : 1000, r.x, r.y);
-        this.bonus += 200;
-        if (!outer) {
+        if (!outer) { // 外レーンは点もボーナスもなし
+          this.add(1000, r.x, r.y);
+          this.bonus += 200;
           this.charge(6);
           this.boost = BOOST_SEC;
         }
@@ -881,6 +889,7 @@ export class Game {
       return;
     }
     const left = this.balls.length + this.pending.length;
+    if (left === 2 && this.multi && this.multi.super) this.relight();
     if (left === 1 && this.multi) {
       this.multi = null;
       if (this.parade > 0) this.endParade();
@@ -903,7 +912,7 @@ export class Game {
     } else {
       this.ballNo++;
     }
-    // 次の球: 任務の進み・お化け・ジャックポットは残し、倍率は戻す
+    // 次の球: ミッションの進み・お化け・ジャックポットは残し、倍率は戻す
     Object.assign(this, { bonus: 0, bonusX: 1, fieldX: 1, fieldLeft: 0, combo: 0, comboLeft: 0, hurry: 0, frenzy: 0, boost: 0, rides: 0, kickback: true, saveArmed: true,
       bumperLv: Math.max(0, this.bumperLv - 1), lanes: [false, false, false] });
     if (this.mission) this.power = Math.max(this.power, 50);

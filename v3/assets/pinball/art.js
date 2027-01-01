@@ -5,14 +5,14 @@
 import * as L from './layout.js';
 
 export const ICONS = ['🎪', '🎫', '🎢', '🌟', '🎠', '🔋', '🎯', '🚗', '👻', '🎆', '🌀', '✨']; // game.js の MISSIONS と同じ順
-export const HUB = { x: L.MID, y: 606, r: 84 };            // 任務の丸い表示
+export const HUB = { x: L.MID, y: 606, r: 84 };            // ミッションの丸い表示
 export const iconAt = (i) => {
   const a = -Math.PI / 2 + (i * Math.PI) / 6;
   return [HUB.x + Math.cos(a) * 65, HUB.y + Math.sin(a) * 65];
 };
 // 的のそばの床の印（LUCK・提灯）と、花火タイムの丸
 export const LUCK_AT = [[164, 456], [178, 402], [290, 402], [304, 456]];
-export const LANTERN_AT = [[163, 83], [337, 83], [36, 648], [432, 638]];
+export const LANTERN_AT = [[92, 168], [337, 83], [36, 648], [432, 638]];
 export const FRENZY_AT = [316, 684];
 const TAU = Math.PI * 2;
 const FONT = '900 {}px "Arial Black", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
@@ -122,7 +122,7 @@ export function floor() {
   path([198, 800, 320, 640, 340, 420], '#5dff9b');
   path([192, 800, 410, 660, 431, 400], '#4de3ff');
   path([234, 790, 234, 560, 234, 400], '#ffd34d');
-  // 中央の任務の丸
+  // 中央のミッションの丸
   g.fillStyle = '#12072f';
   g.beginPath();
   g.arc(HUB.x, HUB.y, HUB.r + 8, 0, TAU);
@@ -221,6 +221,18 @@ export function sign(str, w, h, bg, fg, edge = '#ffd34d') {
   g.lineWidth = h * 0.12;
   g.strokeRect(0, 0, w, h);
   label(g, str, w / 2, h / 2 + 1, Math.min(h * 0.62, (w * 1.05) / [...str].length), fg);
+  return c;
+}
+
+/** 射的の的（青と白の同心円） */
+export function bullseye() {
+  const [c, g] = make(64, 64, 4);
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = i % 2 ? '#ffffff' : '#1456c8';
+    g.beginPath();
+    g.arc(32, 32, 32 - i * 6.5, 0, Math.PI * 2);
+    g.fill();
+  }
   return c;
 }
 
