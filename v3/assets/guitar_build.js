@@ -93,7 +93,7 @@ function stringed(p, bass, detail = 1) {
   b.slots(p.metalSlots || 0);
   startSlots();
   b.faces = faceMemo(JSON.stringify([bass, detail, Object.entries(p).filter(([k]) => !/Metal$|^gtTail$|^metalSlots$/.test(k))])); // 胴の表は金具の色が違っても同じ
-  /* フレットの線。0 普通, 1 フレットレス（打たない）, 2 オイルスリック, 3 黒, 4 金, 5 銀 */
+  /* フレットの線。0 ノーマル,1 フレットレス（打たない）, 2 オイルスリック, 3 黒, 4 金, 5 銀 */
   const fret = [METAL, null, OIL, '#2a2a30', '#d2ab4c', '#f2f5fa'][p[`${bass ? 'ba' : 'gt'}Fret`] || 0];
   const fretLook = fret === METAL || fret === OIL ? undefined : { finish: 'metal' };
   if (!skins) { // 材質が色を付けないときは、頂点の色で塗り分ける
