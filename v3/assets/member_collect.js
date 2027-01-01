@@ -1,29 +1,43 @@
-// メンバーページの「コレクション」欄。開いたときに初めて 3D を読んで、絵の無い楽器とアバターを描く
+// メンバーページの「白本・コレクション」欄。開いたときに初めて 3D を読んで、アバターを描き、楽器の画面（ギャラリーと同じ）を用意する。
+// アバターと持ち物は、押すと大きく出す
 let tools = null;
-async function draw(box) {
-  const waiting = [...box.querySelectorAll('img[data-face]:not([src]), img[data-inst]:not([src])')];
-  if (!waiting.length) return;
+function load3d() {
   tools ||= import('./face_world.js').then((world) => {
     const stage = world.createStage();
-    return stage && { world, stage, preview: world.createPreview('head', 2) };
+    return stage && { stage, head: world.createPreview('head', 2), portrait: world.createPreview('portrait', 2) };
   });
-  const got = await tools;
-  if (!got) return; // 3D が使えない端末では代わりの文字（alt）のまま
-  const { world, stage, preview } = got;
-  for (const img of waiting) {
-    if (img.dataset.face) {
-      await preview.setPerson(JSON.parse(img.dataset.face));
-      img.src = stage.snapshot(preview, 288, 288);
-    } else {
-      const { kind, parts } = JSON.parse(img.dataset.inst);
-      const view = world.createThing(kind === 'kb' ? 'key' : kind, window.FaceParts.normalize(parts));
-      img.src = stage.snapshot(view, 360, 480);
-      view.dispose();
-    }
-  }
+  return tools;
 }
-// 絞り込みで欄ごと入れ替わるので document で受ける。toggle は伝わらないので capture
+async function snap(img, frame, width, height) {
+  const got = await load3d();
+  if (!got) return null; // 3D が使えない端末では代わりの文字（alt）のまま
+  await got[frame].setPerson(JSON.parse(img.dataset.face));
+  return got.stage.snapshot(got[frame], width, height);
+}
+// 3D の舞台は1つなので、順番に描く
 let queue = Promise.resolve();
+const enqueue = (job) => { queue = queue.then(job).catch((err) => console.error(err)); };
+
 document.addEventListener('toggle', (e) => {
-  if (e.target.matches?.('[data-collect][open]')) queue = queue.then(() => draw(e.target)).catch((err) => console.error(err));
+  const box = e.target;
+  if (!box.matches?.('[data-collect][open]')) return;
+  if (box.dataset.gallery) import(new URL(box.dataset.gallery, document.baseURI).href).catch((err) => console.error(err));
+  enqueue(async () => {
+    for (const img of box.querySelectorAll('img[data-face]:not([src])')) {
+      const url = await snap(img, 'head', 288, 288);
+      if (url) img.src = url;
+    }
+  });
 }, true);
+
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-view]');
+  if (!button?.closest('[data-collect]')) return;
+  const img = button.querySelector('img');
+  const big = document.querySelector('[data-collect-big]');
+  big.src = img.src;
+  big.alt = button.dataset.view;
+  document.querySelector('#collect-view .modal__title').textContent = button.dataset.view;
+  window.openSheet('collect-view');
+  if (img.dataset.face) enqueue(async () => { const url = await snap(img, 'portrait', 600, 700); if (url && big.alt === button.dataset.view) big.src = url; });
+});

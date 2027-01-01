@@ -2601,6 +2601,8 @@ button.setlist__listen { padding: 0; border: 0; cursor: pointer; color: #fff; }
 .collect__inst { display: block; width: 96px; height: 128px; }
 .collect__face { display: block; width: 96px; height: 96px; }
 .collect__item { display: flex; flex-direction: column; align-items: center; width: 88px; text-align: center; }
+.collect__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.collect__big { display: block; width: 100%; height: 60vh; object-fit: contain; }
 /* 閉じているとき: 6枚目以降と「アルバムを追加」を隠す。
    js-collapsible は JS が付けるクラス → JS が動かないときは何も隠れない（全部見える） */
 .album-box.js-collapsible:not(.is-open) .albums > li:nth-child(n+6),

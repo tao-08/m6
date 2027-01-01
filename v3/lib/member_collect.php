@@ -22,7 +22,8 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
     $owner = $st->fetch() ?: ['user_id' => 0, 'game_name' => null]; // アカウントが無い人は 0
     $ownerId = (int)$owner['user_id'];
     $named = $ownerId && ($isMe || $owner['game_name'] === null || sees_real_names($viewer));
-    $instruments = $named ? instrument_shot_attach(instrument_gallery($pdo, $ownerId)) : [];
+    // 名前を空にして、モーダルの見出しを機種名にする
+    $instruments = $named ? array_map(static fn(array $it): array => ['name' => ''] + $it, instrument_shot_attach(instrument_gallery($pdo, $ownerId))) : [];
     $items = [];
     if ($named) {
         $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');
@@ -41,16 +42,14 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
 
     ob_start();
     ?>
-<details class="card album-box collect" data-collect>
+<details class="card album-box collect" data-collect<?= $instruments ? ' data-gallery="' . asset_url('assets/instrument_gallery.js') . '"' : '' ?>>
     <summary class="album-box__toggle"><span class="album-box__chevron" aria-hidden="true">▸</span> 白本・コレクション</summary>
     <?= $book ?>
     <?php if ($instruments || $isMe): ?>
         <?= $head('マイ楽器', 'ギャラリーに公開した楽器が表示されます') ?>
-        <ul class="collect__list">
-            <?php foreach ($instruments as $it): ?>
-            <li><a href="instrument_gallery"><img class="collect__inst" alt="<?= h($it['memo'] !== '' ? $it['memo'] : '楽器') ?>" width="360" height="480" loading="lazy"<?= isset($it['shot'])
-                ? ' src="' . h($it['shot']) . '"'
-                : ' data-inst="' . $json(['kind' => $it['kind'], 'parts' => $it['parts']]) . '"' ?>></a></li>
+        <ul class="collect__list" id="igal-list">
+            <?php foreach ($instruments as $i => $it): ?>
+            <li><button type="button" class="collect__open" data-index="<?= $i ?>"><img class="collect__inst" data-shot="<?= $i ?>" alt="<?= h($it['memo'] !== '' ? $it['memo'] : '楽器') ?>" width="360" height="480"<?= isset($it['shot']) ? ' src="' . h($it['shot']) . '"' : '' ?>></button></li>
             <?php endforeach; ?>
         </ul>
         <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="instrument_sim"><?= icon('add') ?> 楽器を作る</a><?php endif; ?>
@@ -59,7 +58,7 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
         <?= $head('アバター', 'アビーコレクションで公開した自分の顔が表示されます') ?>
         <ul class="collect__list">
             <?php foreach ($faces as $f): ?>
-            <li><a href="face"><img class="collect__face" alt="<?= h($f['nickname'] ?? $f['name']) ?>" width="144" height="144" data-face="<?= $json($f['parts']) ?>"></a></li>
+            <li><button type="button" class="collect__open" data-view="<?= h($f['nickname'] ?? $f['name']) ?>"><img class="collect__face" alt="<?= h($f['nickname'] ?? $f['name']) ?>" width="144" height="144" data-face="<?= $json($f['parts']) ?>"></button></li>
             <?php endforeach; ?>
         </ul>
         <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="face"><?= icon('add') ?> アバターを作る</a><?php endif; ?>
@@ -68,15 +67,26 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
         <?= $head('カジノ', 'アビーカジノのショップで買った物が表示されます') ?>
         <ul class="collect__list">
             <?php foreach ($items as $id): ?>
-            <li class="collect__item"><img src="<?= asset_url("assets/casino/$id.svg") ?>" alt="" width="64" height="64" loading="lazy"><span class="small"><?= h(CASINO_ITEMS[$id][1]) ?></span></li>
+            <li><button type="button" class="collect__open collect__item" data-view="<?= h(CASINO_ITEMS[$id][1]) ?>"><img src="<?= asset_url("assets/casino/$id.svg") ?>" alt="" width="64" height="64" loading="lazy"><span class="small"><?= h(CASINO_ITEMS[$id][1]) ?></span></button></li>
             <?php endforeach; ?>
         </ul>
         <?php if (!$items): ?><a class="btn btn--ghost btn--sm" href="casino"><?= icon('add') ?> ショップを見る</a><?php endif; ?>
     <?php endif; ?>
+</details>
+<?= sheet_open('collect-view', 'コレクション') ?>
+    <img class="collect__big" alt="" data-collect-big>
+<?= sheet_close() ?>
+<?php if ($instruments): ?>
+    <link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
+    <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
+    <?php // assets/instrument_gallery.js をギャラリーと同じモーダルで使う。流れる列はこのページでは出さない ?>
+    <div id="igal" hidden<?= instrument_sound_attrs() ?> data-items="<?= $json($instruments) ?>"><ul class="igal__track"></ul></div>
+    <?php $mine = $isMe; $editable = false; $lazy = true; require __DIR__ . '/../partials/instrument_view.php'; ?>
+<?php else: ?>
     <script type="importmap"><?= instrument_import_map(['face_model', 'face_pose', 'face_world', 'face_camera']) ?></script>
     <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
-    <script type="module" src="<?= asset_url('assets/member_collect.js') ?>"></script>
-</details>
+<?php endif; ?>
+<script type="module" src="<?= asset_url('assets/member_collect.js') ?>"></script>
     <?php
     return (string)ob_get_clean();
 }
