@@ -41,3 +41,34 @@ test('ジャガーの音は、ジャガーのピックアップの位置で拾�
   const [jaguar, jazzmaster] = [ys(1), ys(2)];
   assert.ok(Math.abs(jaguar[0] - 135) < 3 && Math.abs(jazzmaster[0] - 145) < 3, `駒から ${jaguar[0].toFixed(1)}・${jazzmaster[0].toFixed(1)}mm`);
 });
+
+const { bodyOf } = await import('../assets/guitar_shapes.js');
+const { spans } = await import('../assets/guitar_geometry.js');
+/** 部品の頂点 [x, y] を名前で集める */
+function spotsOf(shape, more, name) {
+  const { geometry: g } = createGuitar({ ...partsOf(shape, more), real: true, making: true }, 3);
+  const { names, owner } = g.userData.parts;
+  const { position } = g.attributes;
+  return Array.from({ length: position.count }, (_, i) => i).filter((i) => names[owner[i]] === name).map((i) => [position.getX(i), position.getY(i)]);
+}
+for (const [name, more] of [['Normal', {}], ['角付きヘッド', { gtFit: 10000 }]]) {
+  test(`エクスプローラー（${name}）: 指板の端と前のピックアップの枠の間に木が見えない`, () => {
+    const board = Math.min(...spotsOf(8, more, 'board').map(([, y]) => y));
+    const ring = Math.max(...spotsOf(8, more, 'pickup').map(([, y]) => y));
+    const gap = (board - ring) / (0.707 * 0.8) * 628.65;
+    assert.ok(gap >= 0 && gap < 0.6, `すき間が ${gap.toFixed(2)}mm`);
+  });
+  test(`エクスプローラー（${name}）: 下のピンは下の縁の中央、裏のピンは付け根`, () => {
+    const pins = spotsOf(8, more, 'pin');
+    const low = pins.filter(([, y]) => y < 0);
+    const xs = low.map(([x]) => x);
+    const under = spans(bodyOf({ ...partsOf(8, more), real: true }, false).pts, 0, 0)[0];
+    assert.ok(Math.abs(Math.min(...xs) + Math.max(...xs)) / 2 < 0.006, '中央から外れている');
+    assert.ok(Math.abs(Math.max(...low.map(([, y]) => y)) - under) < 0.012, '下の縁から離れている');
+    assert.ok(pins.some(([x, y]) => Math.abs(x) < 0.008 && y > 0.13 && y < 0.16), '裏のピンが無い');
+  });
+}
+test('フライングVの下のピンは、左の羽の先のまま', () => {
+  const low = spotsOf(7, {}, 'pin').filter(([, y]) => y < 0);
+  assert.ok(low.length && low.every(([x]) => x < -0.05));
+});
