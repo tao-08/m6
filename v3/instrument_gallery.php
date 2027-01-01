@@ -113,7 +113,7 @@ render_header('ギャラリー', 'tools');
                 <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : ($it['name'] !== '' ? $it['name'] . 'の楽器' : '楽器')) ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <?= $state($it, $i) ?>
-                <?php if (isset($it['maker'])): ?><span class="muted small">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
+                <?php if (isset($it['maker'])): ?><span class="igal__maker muted">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
                 <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
             </button>
         </li>
@@ -133,7 +133,7 @@ render_header('ギャラリー', 'tools');
                     <span class="igal-row__text">
                         <span class="igal__name" data-shape="<?= $i ?>"></span>
                         <?php if (!$mine): ?><span class="muted small"><?= h($it['name']) ?></span><?php endif; ?>
-                        <?php if (isset($it['maker'])): ?><span class="muted small">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
+                        <?php if (isset($it['maker'])): ?><span class="igal__maker muted">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
                         <span class="igal-row__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
                     </span>
                     <?= $state($it, $i) ?>

@@ -13,7 +13,7 @@
         </div>
         <div class="isim-stage__pop" data-view-pop hidden></div>
     </div>
-    <p class="igal-view__memo muted small" data-view-maker></p>
+    <p class="igal-view__memo igal__maker muted" data-view-maker></p>
     <?php if ($editable): ?>
     <?php require __DIR__ . '/instrument_memo.php'; ?>
     <?php else: ?>

@@ -293,7 +293,7 @@ function instrument_owner_notify(PDO $pdo, int $makerId, int $memberId, bool $sh
     }
     $st = $pdo->prepare('SELECT name FROM user_account WHERE user_id = ?');
     $st->execute([$makerId]);
-    $title = ($showMaker ? $st->fetchColumn() . 'さんの' : '') . '楽器の所有者になりました';
+    $title = $showMaker ? $st->fetchColumn() . 'さんがあなたの楽器を制作しました' : 'あなたの楽器が制作されました';
     $st = $pdo->prepare('SELECT 1 FROM notice WHERE target_user_id = ? AND title = ? AND created_at > NOW() - INTERVAL 1 DAY');
     $st->execute([$ownerId, $title]);
     if ($st->fetchColumn()) {
