@@ -14,7 +14,7 @@ check('スロット: 引いた絵柄', array_diff(casino_slot_spin(), array_keys
 $slotMults = array_map(static fn(int $i): float => casino_slot_high_mult($i * CASINO_SLOT_HIGH_WINDOW), range(0, 999));
 $slotMultCounts = array_count_values(array_map('strval', $slotMults));
 check('スロット: 20分枠内は同じ倍率', casino_slot_high_mult(1200) === casino_slot_high_mult(2399), true);
-check('スロット: 倍率の候補は 1/1.5/2/5/8 のみ', array_diff(array_keys($slotMultCounts), ['1', '1.5', '2', '5', '8']), []);
+check('スロット: 倍率の候補は 1/1.5/2/5/0.7 のみ', array_diff(array_keys($slotMultCounts), ['1', '1.5', '2', '5', '0.7']), []);
 check('スロット: 1倍が最も多く約60%', ($slotMultCounts['1'] ?? 0) > 500 && ($slotMultCounts['1'] ?? 0) < 700, true);
 
 // ルーレット: どの賭け方も 37 通りの合計が 36 倍

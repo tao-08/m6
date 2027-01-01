@@ -204,7 +204,7 @@ function casino_is_bet(mixed $bet): bool
 const CASINO_SLOT_HIGH_WINDOW = 1200; // スイカ以上の倍率を切り替える間隔（20分）
 const CASINO_SLOT_HIGH_LOW = ['cherry', 'lemon']; // これ以外の絵柄（スイカ以上）に倍率を掛ける
 
-/** 現在の 20 分枠でのスイカ以上の当選倍率（1 が 60%、1.5・2・5・8 が各 10%） */
+/** 現在の 20 分枠でのスイカ以上の当選倍率（1 が 60%、1.5・2・5・0.7 が各 10%） */
 function casino_slot_high_mult(?int $now = null): float
 {
     $bucket = intdiv($now ?? time(), CASINO_SLOT_HIGH_WINDOW);
@@ -213,7 +213,7 @@ function casino_slot_high_mult(?int $now = null): float
         6 => 1.5,
         7 => 2.0,
         8 => 5.0,
-        9 => 8.0,
+        9 => 0.7,
         default => 1.0,
     };
 }
