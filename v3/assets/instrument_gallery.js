@@ -225,13 +225,19 @@ const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.client
 
 /* マイギャラリーのメモと公開（自動保存）。保存できたら一覧にも映す */
 const memoForm = document.getElementById('isim-memo');
+let stale = false; // 管理者が持ち主か公開を変えた（一覧の名前・並びは読み直して直す）
 if (memoForm) {
   let sent = null;
+  memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.addEventListener('change', (e) => {
+    // 非公開にすると管理者は戻せないので確かめる
+    if (viewing?.by && !e.target.checked && !window.confirm('非公開にしますか？')) e.target.checked = true;
+  });
   memoForm.autoformHooks = {
     begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.disabled ? undefined : memoForm.elements.owner?.value }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
+      if (item.by && ((sent.holder !== undefined && String(item.holder ?? '') !== sent.holder) || !sent.exhibit)) stale = true;
       if (sent.holder !== undefined) item.holder = sent.holder;
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
@@ -249,6 +255,7 @@ async function fillMemo(item) {
   await window.autoform?.flush(memoForm, { force: true }); // 前の保存が終わる前に欄を入れ替えない
   memoForm.elements.kind.value = item.kind;
   memoForm.elements.parts.value = JSON.stringify(item.parts);
+  if (memoForm.elements.by) memoForm.elements.by.value = item.by;
   memoForm.elements.memo.value = item.memo;
   if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, item.holder);
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
@@ -362,7 +369,7 @@ dialog.addEventListener('close', () => {
   pinched = false;
   player?.set(null, '');
   viewer?.hide();
-  if (memoForm) window.autoform?.flush(memoForm, { force: true });
+  if (memoForm) window.autoform?.flush(memoForm, { force: true }).then(() => { if (stale && !returning && !dialog.open) location.reload(); });
 });
 resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 // シミュレーターに読み込ませる（このタブの中だけ。元の投稿は変わらない）
