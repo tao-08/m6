@@ -25,6 +25,9 @@ main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-stats { grid-column: 1 / -1; display: flex; gap: 14px; margin: 0; font-size: var(--fs-xs); font-weight: 800; }
 .pinball-stats div { display: flex; gap: 4px; }
 .pinball-stats div:last-child { margin-left: auto; }
+.pinball-stats .pinball-save { gap: 0; }
+.pinball-stats .pinball-save[hidden] { display: none; }
+.pinball-stats .pinball-save :is(dt, dd) { color: #8dff7a; }
 .pinball-stats dt { color: #b9793a; }
 .pinball-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 /* 電力。ミッションの間だけ明るい */

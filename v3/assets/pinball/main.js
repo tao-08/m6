@@ -20,7 +20,7 @@ const retryBtn = $('[data-act="retry"]');
 const overBox = $('[data-over]');
 const errBox = $('[data-error]');
 const pops = $('[data-pops]');
-const hud = Object.fromEntries(['score', 'ball', 'line', 'sub', 'power', 'field', 'bonus', 'jackpot'].map((k) => [k, $(`[data-${k}]`)]));
+const hud = Object.fromEntries(['score', 'ball', 'line', 'sub', 'power', 'field', 'bonus', 'jackpot', 'save'].map((k) => [k, $(`[data-${k}]`)]));
 const rankBox = document.getElementById('pinball-ranking');
 const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 const post = (body) => apiPost('api_pinball_score.php', body, '記録を保存できませんでした');
@@ -92,6 +92,9 @@ function paint() {
   put('field', `×${g.fieldX}`);
   put('bonus', `×${g.bonusX}`);
   put('jackpot', fmt(g.jackpot));
+  const save = Math.ceil(g.saveLeft);
+  put('save', `${save}s`);
+  $('[data-save-box]').hidden = save <= 0;
   const power = Math.round((g.power / POWER_MAX) * 100);
   if (shown.power !== power) {
     shown.power = power;

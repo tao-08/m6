@@ -39,6 +39,7 @@ render_header('ミッドナイトパーク', 'tools');
             <dl class="pinball-stats">
                 <div><dt>得点</dt><dd data-field>×1</dd></div>
                 <div><dt>ボーナス</dt><dd data-bonus>×1</dd></div>
+                <div class="pinball-save" data-save-box hidden><dt>ボールセーブ：</dt><dd data-save></dd></div>
                 <div><dt>JACKPOT</dt><dd data-jackpot></dd></div>
             </dl>
             <div class="pinball-power" data-power role="meter" aria-label="電力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
