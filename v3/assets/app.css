@@ -2589,7 +2589,16 @@ button.setlist__listen { padding: 0; border: 0; cursor: pointer; color: #fff; }
   transition: transform var(--t-base) ease; }
 /* 見出しの文字は baseline でそろえているが、三角は中身の無い箱なので下に寄る → 三角だけ上下の真ん中に置く */
 .album-box__chevron { align-self: center; }
-.album-box.is-open .album-box__chevron { transform: rotate(90deg); } /* ▸ を90度回して ▾ にする */
+.album-box.is-open .album-box__chevron, .album-box[open] .album-box__chevron { transform: rotate(90deg); } /* ▸ を90度回して ▾ にする */
+/* メンバーページの「コレクション」（lib/member_collect.php） */
+.collect > summary { display: flex; list-style: none; }
+.collect > summary::-webkit-details-marker { display: none; }
+.collect__title { margin: 14px 0 8px; font-size: var(--fs-md); font-weight: 700; }
+.collect__info { cursor: help; color: var(--muted); }
+.collect__list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.collect__inst { display: block; width: 96px; height: 128px; }
+.collect__face { display: block; width: 96px; height: 96px; }
+.collect__item { display: flex; flex-direction: column; align-items: center; width: 88px; text-align: center; }
 /* 閉じているとき: 6枚目以降と「アルバムを追加」を隠す。
    js-collapsible は JS が付けるクラス → JS が動かないときは何も隠れない（全部見える） */
 .album-box.js-collapsible:not(.is-open) .albums > li:nth-child(n+6),

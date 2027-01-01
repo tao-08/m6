@@ -14,6 +14,7 @@ require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/albums.php';
 require_once __DIR__ . '/lib/stats_filter.php';
 require_once __DIR__ . '/lib/drive.php'; // MIX の印（mix_tag・band_mix_ids）
+require_once __DIR__ . '/lib/member_collect.php';
 $user = require_login();
 
 $memberId = (int)($_GET['id'] ?? 0);
@@ -655,6 +656,8 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
     </div>
     <?php endif; ?>
 </section>
+
+<?= member_collect_html($pdo, $memberId, $user, $isMe) ?>
 
 <div class="split">
     <section>
