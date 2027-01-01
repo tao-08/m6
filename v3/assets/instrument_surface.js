@@ -17,6 +17,9 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
  */
 const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
 
+/* 胴の木目（grain()）の平均の明るさ。これで割り戻し、木目があっても塗装色の平均の明るさを変えない。木目の式を直したら測り直す。染めた杢（6〜11）は平均が暗くならないので入れない */
+const GRAIN_MEAN = { 1: 0.907, 2: 0.801, 3: 0.866, 4: 0.824, 5: 0.855, 13: 0.986, 14: 0.991, 15: 0.969, 16: 0.955, 17: 0.955, 18: 0.989, 19: 0.986, 20: 0.967, 21: 0.963, 22: 1.047 };
+
 export const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float gNoise(vec2 p) {
@@ -498,7 +501,7 @@ export function surface(material, { kind = 0, hotei = 0, depth = 1, age = 0, mar
   const own = material.onBeforeCompile, ownKey = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : ''; // 先に書き換えてある材質（オイルスリック）には重ねる
   const key = `${ownKey}${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}-${hotei}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
+  Object.assign(material.defines ??= {}, { GRAIN_MEAN: (GRAIN_MEAN[kind] ?? 1).toFixed(3), GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, HOTEI: hotei, POROUS: porous, GLASS: glass, STICKER_SIDES });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader, renderer) => {
@@ -550,12 +553,16 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
 #if POROUS == 1
   worn = clamp((1.0 - shade) * 1.2, 0.0, 0.8);
 #endif
+  float even = 1.0; // 胴の木目は、暗くなる分を割り戻す。ネックと指板の樹種は色ごと決めてあるので戻さない
+#if GRAIN_KIND < NECK_KIND
+  even = max(0.1, 1.0 - (1.0 - GRAIN_MEAN) * GRAIN_DEPTH * pale);
+#endif
 #if GRAIN_KIND >= 25 && GRAIN_KIND <= 27
   diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
 #elif GRAIN_KIND == 24 || GRAIN_KIND == 28 || GRAIN_KIND == 18 || GRAIN_KIND == 19
-  diffuseColor.rgb *= pow(vec3(shade), vec3(0.75, 1.25, 1.8)); // 年輪は黒でなく茶色
+  diffuseColor.rgb *= pow(vec3(shade / even), vec3(0.75, 1.25, 1.8)); // 年輪は黒でなく茶色
 #else
-  diffuseColor.rgb *= pow(vec3(shade), vec3(1.0, 1.25, 1.5));
+  diffuseColor.rgb *= pow(vec3(shade / even), vec3(1.0, 1.25, 1.5));
 #endif
 #endif
 #if HOTEI
