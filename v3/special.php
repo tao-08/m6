@@ -140,6 +140,7 @@ render_header('スペシャルコンテンツ', 'tools');
         </div>
     </div>
     <input type="search" autocomplete="off" class="search" placeholder="タイトル・ライブ名・作者で検索" data-filter=".special-card" aria-label="検索">
+    <?php if (is_executive()): ?><a class="btn" href="shirohon"><?= icon('menu_book') ?> 白本</a><?php endif; ?>
     <button type="button" class="btn btn--primary" data-special-add><?= icon('add') ?> 追加</button>
 </div>
 

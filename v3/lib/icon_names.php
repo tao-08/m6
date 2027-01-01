@@ -182,6 +182,7 @@ return [
     'map',
     'meeting_room',
     'memory',
+    'menu_book',
     'merge',
     'message',
     'metro',

@@ -12,6 +12,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/repository.php';
 require_once __DIR__ . '/lib/albums.php';
+require_once __DIR__ . '/lib/shirohon.php';
 require_once __DIR__ . '/lib/stats_filter.php';
 require_once __DIR__ . '/lib/drive.php'; // MIX の印（mix_tag・band_mix_ids）
 $user = require_login();
@@ -655,6 +656,8 @@ $filterHtml = stats_filter_form($sf, ['id' => $memberId], ' data-live'); ?>
     </div>
     <?php endif; ?>
 </section>
+
+<?= shirohon_member_html($pdo, $memberId) ?>
 
 <div class="split">
     <section>

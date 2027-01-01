@@ -1940,5 +1940,13 @@ $q = dfg_deal(['game' => 2, 'prev' => [4, 3, 2, 1]] + $q, 0); // 席0 = 大貧�
 $n = dfg_quit(dfg_quit($q, 0, 100), 1, 200);
 check('途中終了: 交換を選んでいなくても対戦へ進む', [$q['phase'], $n['phase'], array_sum(array_map('count', $n['hands']))], ['swap', 'play', 54]);
 
+echo "白本\n";
+require_once __DIR__ . '/../lib/shirohon.php';
+$ms = [1 => '斉藤弘汰', 2 => '高橋一郎', 3 => '同姓同名', 4 => '同姓 同名'];
+check('空白と異体字をそろえて当てる', [shirohon_match($ms, '齋藤 弘汰'), shirohon_match($ms, '髙橋一郎')], [1, 2]);
+check('同じ名前が2人・いない人・空は決めない', [shirohon_match($ms, '同姓同名'), shirohon_match($ms, '山田'), shirohon_match($ms, '')], [null, null, null]);
+$c = shirohon_clean(['kind' => 'ranking', 'name' => 'x', 'ranks' => [['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => '', 'rank' => 1, 'name' => 'B'], ['category' => '癒し', 'rank' => 0, 'name' => 'C']]]);
+check('読み取り結果の重複・欠けた行は捨てる', [$c['name'], count($c['ranks'])], ['', 1]);
+
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

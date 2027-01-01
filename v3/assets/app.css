@@ -4340,3 +4340,20 @@ span.signal { cursor: default; }
 .playlist-songs .check { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; }
 .playlist-songs__artist { margin-left: auto; padding-left: 8px; font-size: var(--fs-xs); }
 .playlist-fold { margin: 0 0 12px; }
+
+/* 白本（shirohon.php・メンバーページの欄） */
+.card.shirohon { margin-bottom: 16px; }
+.shirohon__edit { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; align-items: start; margin-bottom: 12px; }
+@media (max-width: 640px) { .shirohon__edit { grid-template-columns: minmax(0, 1fr); } }
+.shirohon__edit img, .shirohon__book img { display: block; width: 100%; height: auto; border-radius: var(--r-sm); }
+.shirohon__edit:not(:has(option[value="profile"]:checked)) .shirohon__profile,
+.shirohon__edit:not(:has(option[value="ranking"]:checked)) .shirohon__ranking { display: none; }
+.shirohon__ranking { display: grid; gap: 8px; }
+.shirohon__ranking .shirohon__rank { display: grid; grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr); gap: 6px; margin: 0; }
+.shirohon__name { display: flex; align-items: center; gap: 4px; }
+.shirohon__name input { flex: 1; }
+.shirohon__miss { display: inline-flex; color: var(--danger); cursor: help; }
+.shirohon__book { display: grid; gap: 12px; max-width: 720px; margin-inline: auto; }
+.shirohon__ranks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; list-style: none; }
+.shirohon__pages { display: flex; flex-wrap: wrap; gap: 8px; }
+.shirohon__pages img { display: block; width: 160px; height: auto; border-radius: var(--r-sm); }

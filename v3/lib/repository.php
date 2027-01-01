@@ -2319,6 +2319,17 @@ function merge_members(PDO $pdo, int $fromId, int $toId): void
         }
     }
 
+    // 白本の紐付けと非表示の設定も統合先へ（表がまだ無いサーバーでは何もしない）
+    try {
+        $pdo->prepare('UPDATE shirohon_page SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
+        $pdo->prepare('UPDATE shirohon_rank SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
+        $pdo->prepare('INSERT IGNORE INTO shirohon_hide (member_id) SELECT ? FROM shirohon_hide WHERE member_id = ?')->execute([$toId, $fromId]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') {
+            throw $e;
+        }
+    }
+
     // 統合元を消す（まだアカウントが紐付いていても ON DELETE SET NULL で外れる）
     $pdo->prepare('DELETE FROM member WHERE member_id = ?')->execute([$fromId]);
 }
