@@ -32,7 +32,7 @@ render_header('ミッドナイトパーク', 'tools');
         <div class="pinball-board">
             <b class="pinball-score" data-score aria-label="点数">0</b>
             <span class="pinball-balls" data-ball <?= tip_attr('残りの球') ?>></span>
-            <button type="button" class="icon-btn" data-act="rules" aria-label="ルール" title="ルール"><?= icon('help') ?></button>
+            <button type="button" class="icon-btn" data-act="rules" data-tutorial-open="pinball-rules" aria-label="ルール" title="ルール"><?= icon('help') ?></button>
             <button type="button" class="icon-btn" data-act="mute" aria-label="音を消す" title="音を消す"><?= icon('volume_up') ?></button>
             <button type="button" class="icon-btn" data-act="pause" aria-label="一時停止" title="一時停止 (Esc)" disabled><?= icon('pause') ?></button>
             <p class="pinball-line" aria-live="polite"><b data-line></b><span data-sub></span></p>
@@ -62,27 +62,40 @@ render_header('ミッドナイトパーク', 'tools');
 
     <?php $rankingId = 'pinball-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
-<?= sheet_open('pinball-rules', 'ルール') ?>
-<div class="pinball-rules">
-    <h4>操作</h4>
-    <ul>
-        <li><?= icon('touch_app') ?><span>画面の左右を押してフリッパー</span></li>
-        <li><?= icon('upload') ?><span>長押しして離すと打ち出し</span></li>
-        <li class="pinball-rules__keys"><?= icon('keyboard') ?><span><kbd>Z</kbd> <kbd>/</kbd> フリッパー　<kbd>Space</kbd> 打ち出し　<kbd>Esc</kbd> 一時停止</span></li>
-    </ul>
-    <h4>得点</h4>
-    <ul>
-        <li><?= icon('view_week') ?><span>SHOW の的を4枚倒すと得点倍率アップ</span></li>
-        <li><?= icon('stars') ?><span>上の3レーンをそろえるとボーナス倍率とバンパーの得点アップ</span></li>
-        <li><?= icon('bolt') ?><span>お化け屋敷に3回入るとマルチボール。光る道でジャックポット、4本そろえるとスーパージャックポット</span></li>
-    </ul>
-    <h4>ミッション</h4>
-    <ul>
-        <li><?= icon('confirmation_number') ?><span>チケット売り場で開始。電力が切れる前に復旧。6件目と12件目の復旧でパレード</span></li>
-    </ul>
-    <dl data-missions></dl>
-</div>
-<?= sheet_close() ?>
+<?php
+// ルール（1要素 = 1ページ）。見た目と動きはチュートリアルと同じ部品（assets/app_tutorial.js）
+$rules = [
+    'このゲームについて' => '<p>停電した夜の遊園地を、ボールで復旧するピンボール。</p><p>3球でどこまで得点を伸ばせるか。</p>',
+    '操作' => '<ul><li>画面の左右を押してフリッパー</li><li>長押しして離すと打ち出し</li>'
+        . '<li class="pinball-rules__keys">PCは <kbd>Z</kbd> と <kbd>/</kbd> でフリッパー、<kbd>Space</kbd> で打ち出し、<kbd>Esc</kbd> で一時停止</li></ul>',
+    '得点' => '<ul><li>SHOW のターゲットを4枚倒すと得点倍率アップ</li><li>上の3レーンをそろえるとボーナス倍率とバンパーの得点アップ</li>'
+        . '<li>お化け屋敷に3回入るとマルチボール。光る道でジャックポット、4本そろえるとスーパージャックポット</li></ul>',
+    'ミッション' => '<p>チケット売り場で開始。電力が切れる前に復旧。6件目と12件目の復旧でパレード</p><dl data-missions></dl>',
+];
+?>
+<dialog class="modal tutorial pinball-rules" id="pinball-rules" data-tutorial-dialog data-tutorial-done="閉じる" aria-labelledby="pinball-rules-title-0">
+    <?php $i = 0; foreach ($rules as $title => $body): ?>
+    <section class="tutorial__slide" data-tutorial-slide <?= $i === 0 ? '' : 'hidden' ?>>
+        <div class="tutorial__text">
+            <p class="tutorial__step"><?= $i + 1 ?> / <?= count($rules) ?></p>
+            <h2 class="modal__title" id="pinball-rules-title-<?= $i++ ?>"><?= h($title) ?></h2>
+            <?= $body // 上の固定の文だけ ?>
+        </div>
+    </section>
+    <?php endforeach; ?>
+    <div class="tutorial__nav">
+        <button type="button" class="btn btn--ghost" data-tutorial-skip>閉じる</button>
+        <div class="tutorial__dots" role="tablist" aria-label="ページ">
+            <?php for ($i = 0; $i < count($rules); $i++): ?>
+            <button type="button" class="tutorial__dot" data-tutorial-dot="<?= $i ?>" aria-label="<?= $i + 1 ?>ページ目"<?= $i === 0 ? ' aria-current="true"' : '' ?>></button>
+            <?php endfor; ?>
+        </div>
+        <div class="tutorial__btns">
+            <button type="button" class="btn" data-tutorial-prev hidden><?= icon('chevron_left') ?>戻る</button>
+            <button type="button" class="btn btn--primary" data-tutorial-next>次へ<?= icon('chevron_right') ?></button>
+        </div>
+    </div>
+</dialog>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/pinball/main.js') ?>" type="module"></script>

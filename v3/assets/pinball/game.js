@@ -47,15 +47,15 @@ const RANK_AT = [0, 1, 2, 3, 4, 6, 8, 10, 12]; // 復旧した数
 
 export const MISSIONS = [
   { key: 'circus', name: 'サーカス', todo: 'バンパー', goal: 20 },
-  { key: 'lottery', name: 'くじ引き', todo: 'LUCKの的', goal: 5 },
+  { key: 'lottery', name: 'くじ引き', todo: 'LUCKのターゲット', goal: 5 },
   { key: 'coaster', name: 'コースター', todo: '左右の坂', goal: 3 },
   { key: 'stars', name: 'プラネタリウム', todo: '床の星', goal: 8 },
   { key: 'carousel', name: 'メリーゴーランド', todo: 'スピナー', goal: 25 },
-  { key: 'plant', name: '発電所', todo: 'POWERの的', goal: 6 },
-  { key: 'gallery', name: '射的', todo: '的', goal: 10 },
+  { key: 'plant', name: '発電所', todo: 'POWERのターゲット', goal: 6 },
+  { key: 'gallery', name: '射的', todo: 'ターゲット', goal: 10 },
   { key: 'gokart', name: 'ゴーカート', todo: '左右の周回', goal: 3 },
   { key: 'ghost', name: 'お化け退治', todo: '動くお化け', goal: 4 },
-  { key: 'fireworks', name: '花火大会', todo: '提灯の的', goal: 4 },
+  { key: 'fireworks', name: '花火大会', todo: '提灯のターゲット', goal: 4 },
   { key: 'mirror', name: 'ミラーハウス', todo: 'MIRRORの穴', goal: 3 },
   { key: 'lights', name: 'イルミネーション', todo: '光る道', goal: 4 },
 ];

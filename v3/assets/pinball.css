@@ -54,11 +54,7 @@ main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-over__err { font-size: var(--fs-sm); color: #ffb4bd; }
 .pinball-big { min-height: 48px; padding-inline: 28px; font-size: var(--fs-lg); }
 
-/* ルール */
-.pinball-rules h4 { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--muted); }
-.pinball-rules ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pinball-rules li { display: flex; align-items: flex-start; gap: 10px; }
-.pinball-rules li .icon { color: var(--accent); }
+/* ルール（チュートリアルと同じ部品。ここは中身だけ） */
 .pinball-rules dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 0; }
 .pinball-rules dl div { padding: 6px 10px; background: var(--surface-2); border-radius: var(--r-sm); }
 .pinball-rules dt { font-size: var(--fs-sm); font-weight: 700; }

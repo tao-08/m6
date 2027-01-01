@@ -124,7 +124,7 @@ function handle(e) {
     case 'hurry': say('HURRY UP', 'チケット売り場で獲得', 1.6, 2); break;
     case 'lucky': say('くじ引き', 'ミラーハウスで抽選', 1.8, 3); break;
     case 'lottery': say(e.name, '当たり', 2.2, 4); break;
-    case 'frenzy': say('花火タイム', '的とバンパーの得点 ×3', 2, 3); break;
+    case 'frenzy': say('花火タイム', 'ターゲットとバンパーの得点 ×3', 2, 3); break;
     case 'wish': say('願い星', fmt(e.n), 1.8, 3); break;
     case 'hurryGet': case 'skill': say(e.type === 'skill' ? 'SKILL SHOT' : 'HURRY UP', fmt(e.n), 1.8, 3); break;
     case 'jackpot': say('JACKPOT', fmt(e.n), 1.6, 4); break;
@@ -337,16 +337,20 @@ for (const m of MISSIONS) {
   row.append(name, todo);
   rules.querySelector('[data-missions]').append(row);
 }
-const showRules = () => { pause(); rules.showModal(); };
-$('[data-act="rules"]').addEventListener('click', showRules);
+// 開くのは app_tutorial.js（data-tutorial-open）。開く前に一時停止する
+const rulesBtn = $('[data-act="rules"]');
+rulesBtn.addEventListener('click', pause);
 // 初めての人には一度だけ自動で開く。保存できない端末では毎回開く
 rules.addEventListener('close', () => { try { localStorage.setItem(RULES_SEEN, '1'); } catch (e) { /* 保存できない */ } });
 let seen = false;
 try { seen = localStorage.getItem(RULES_SEEN) !== null; } catch (e) { /* 読めない */ }
 if (!seen) {
-  const tutorial = document.querySelector('dialog[data-tutorial-auto]'); // 初回チュートリアルが開くページでは、閉じてから
-  if (tutorial) tutorial.addEventListener('close', showRules, { once: true });
-  else showRules();
+  // load まで待つ（app.js がボタンに開く動きを付けたあと）。初回チュートリアルが開くページでは、閉じてから
+  window.addEventListener('load', () => {
+    const tutorial = document.querySelector('[data-tutorial-dialog][data-tutorial-auto]');
+    if (tutorial) tutorial.addEventListener('close', () => rulesBtn.click(), { once: true });
+    else rulesBtn.click();
+  });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('blur', pause);
