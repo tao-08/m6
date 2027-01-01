@@ -512,7 +512,10 @@ const THUMB_KEYS = {
 
 function optionThumb(key, val, focus, looks = null) {
   const pre = instrument;
-  if (['gtPuF', 'gtPuR'].includes(key) && !val && parts.gtShape === 3 && parts.gtGuard === 1) val = 8; // ピックガードを外して写すとジャズマスターになるので、ジャガーの標準は番号で指定する
+  if (['gtPuF', 'gtPuR'].includes(key) && !val) { // ピックガードを外して写すと、ジャガーはジャズマスターに、テレキャスターのカスタムとデラックスは普通の型になるので、標準を番号で指定する
+    if (parts.gtShape === 3 && parts.gtGuard === 1) val = 8;
+    if (parts.gtShape === 1 && (parts.gtGuard === 2 || (parts.gtGuard === 4 && key === 'gtPuF'))) val = 7;
+  }
   const name = key.slice(2);
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
@@ -1335,10 +1338,11 @@ const sameAsStandard = (pre, title) => {
   if (title === 'ストラップピン') return { dish: 1, small: 2, lock: 4 }[pinKind({ ...parts, [`${pre}Fit`]: 0 }, pre)];
   const slot = ['フロント', 'センター', 'リア'].findIndex((name) => title === `${name}ピックアップ`);
   if (slot < 0 || !c.pickups?.length) return undefined;
-  const own = pre === 'gt' ? bodyOf({ ...parts, real: true }, false).curves.pickups : c.pickups; // ジャガーとジャズマスターは、同じ形でもピックアップが違う
+  const now = pre === 'gt' ? bodyOf({ ...parts, real: true }, false).curves : c; // ジャガーやテレキャスターのデラックスは、同じ形でもピックアップが違う
+  const own = (parts.gtGuard === 2 && now.largeGuard?.pickups) || now.pickups;
   const route = own[slot === 2 ? own.length - 1 : slot];
   const kind = route?.[5] || 'single';
-  return (pre === 'gt' ? { single: 2, pill: 2, ring: 3, ringd: 3, bare: 3, open: 3, slab: 3, p90: 4, tron: 5, eared: 7, jaguar: 8 } : { split: 2, box: 5 })[kind];
+  return (pre === 'gt' ? { single: 2, pill: 2, ring: 3, ringd: 3, bare: 3, open: 3, slab: 3, p90: 4, tron: 5, range: 7, jaguar: 8, eared: 10 } : { split: 2, box: 5 })[kind];
 };
 /** 標準にしかない部品の名前。形の名前を使う */
 const standardName = (pre, title) => {
@@ -1438,7 +1442,7 @@ const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリ�
 /* 色の欄の見本（番号は PICKUP_TONE_NAMES）。0 は出さず、種類ごとの標準の色を選んだ形にする */
 const PICKUP_TONE_SWATCHES = [null, null, '#17171a', 'linear-gradient(90deg, #17171a 50%, #efe4c2 50%)', '#f4f2ee', '#efe4c2', OIL_SWATCH];
 /** 種類ごとの標準の色（guitar_pickup.js の drawPickup と同じ） */
-const autoTone = (type) => [0, 0, 4, PICKUP_BLACK_HUM.includes(parts.gtShape) ? 2 : 1, 5, 1, 2, 5, 4][type];
+const autoTone = (type) => [0, 0, 4, PICKUP_BLACK_HUM.includes(parts.gtShape) ? 2 : 1, 5, 1, 2, 1, 4, 2, 5][type];
 /** 位置の欄に色を足す。slot = 0 フロント, 1 センター, 2 リア */
 function pickupLook(group, label, pre, slot, type, names, order) {
   if (type > 1) {
