@@ -209,8 +209,21 @@ render_header($book ? (string)$book['title'] : '白本', 'tools');
         // 当たる人がいない名前には印を付ける
         $nameInput = static fn(string $field, string $value, mixed $memberId): string => '<input type="text" name="' . $field . '" maxlength="50" value="' . h($value) . '" data-suggest-list="member-names" autocomplete="off" aria-label="名前">'
             . ($value !== '' && $memberId === null ? '<span class="shirohon__miss" data-tip="該当するメンバーがいません">' . icon('error') . '</span>' : '');
-        foreach ($pages as $p): $no = (int)$p['page_no']; ?>
-            <div class="card shirohon__edit">
+        // 振り分けの一覧: 押すとそのページの直しへ。当たる人がいない名前があるページには印
+        ?>
+        <ul class="card shirohon__list">
+            <?php foreach ($pages as $p): $no = (int)$p['page_no']; $rows = $ranks[$no] ?? [];
+                $what = match ($p['kind']) {
+                    'profile' => '自己紹介 ' . $p['name'],
+                    'ranking' => 'ランキング ' . implode('・', array_unique(array_column($rows, 'category'))),
+                    default => 'その他',
+                };
+                $miss = ($p['kind'] === 'profile' && $p['member_id'] === null) || in_array(null, array_column($rows, 'member_id'), true); ?>
+                <li><a href="#p<?= $no ?>"><?= $no ?>ページ</a> <?= h($what) ?><?php if ($miss): ?> <span class="shirohon__miss" data-tip="該当するメンバーがいません"><?= icon('error') ?></span><?php endif; ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php foreach ($pages as $p): $no = (int)$p['page_no']; ?>
+            <div class="card shirohon__edit" id="p<?= $no ?>">
                 <a href="shirohon?id=<?= $id ?>&amp;p=<?= $no ?>&amp;f=jpg" target="_blank" rel="noopener"><img src="shirohon?id=<?= $id ?>&amp;p=<?= $no ?>&amp;f=jpg" alt="<?= $no ?>ページ" loading="lazy"></a>
                 <form method="post" action="shirohon?id=<?= $id ?>" data-autoform class="form-card">
                     <?= csrf_field() ?>

@@ -4353,6 +4353,7 @@ span.signal { cursor: default; }
 .shirohon__name { display: flex; align-items: center; gap: 4px; }
 .shirohon__name input { flex: 1; }
 .shirohon__miss { display: inline-flex; color: var(--danger); cursor: help; }
+.shirohon__list { list-style: none; display: grid; gap: 6px; margin: 0 0 12px; }
 .shirohon__book { display: grid; gap: 12px; max-width: 720px; margin-inline: auto; }
 .shirohon__ranks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; list-style: none; }
 .shirohon__pages { display: flex; flex-wrap: wrap; gap: 8px; }
