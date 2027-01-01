@@ -2539,11 +2539,17 @@ CREATE TABLE instrument_favorite (
     memo       VARCHAR(100) NOT NULL DEFAULT '',
     exhibited_at DATETIME   NULL DEFAULT NULL,      -- 「ギャラリー」に公開した日時（migrations/202_instrument_exhibit.sql）
     stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）
-    owner_user_id INT UNSIGNED NULL DEFAULT NULL,   -- 持ち主。NULL = 作った人（migrations/209_instrument_favorite_owner.sql）
+    owner_user_id INT UNSIGNED NULL DEFAULT NULL,   -- 使っていない（migrations/209_instrument_favorite_owner.sql）
+    owner_member_id INT UNSIGNED NULL DEFAULT NULL, -- 所有者のメンバー（migrations/210_instrument_favorite_owner_member.sql）
+    owner_name VARCHAR(50) NULL DEFAULT NULL,        -- サークル外の所有者の名前。この2つが NULL なら制作者
+    show_maker TINYINT(1) NOT NULL DEFAULT 1,        -- 0 = ギャラリーで制作者の名前を出さない
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, kind, parts),
     KEY idx_instrument_favorite_exhibited (exhibited_at),
     KEY idx_instrument_favorite_owner (owner_user_id),
+    KEY idx_instrument_favorite_owner_member (owner_member_id),
+    CONSTRAINT fk_instrument_favorite_owner_member FOREIGN KEY (owner_member_id) REFERENCES member (member_id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
     CONSTRAINT fk_instrument_favorite_owner FOREIGN KEY (owner_user_id) REFERENCES user_account (user_id)
         ON UPDATE CASCADE ON DELETE SET NULL,
     CONSTRAINT fk_instrument_favorite_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)

@@ -2330,6 +2330,15 @@ function merge_members(PDO $pdo, int $fromId, int $toId): void
         }
     }
 
+    // 楽器の所有者も統合先へ（列がまだ無いサーバーでは何もしない）
+    try {
+        $pdo->prepare('UPDATE instrument_favorite SET owner_member_id = ? WHERE owner_member_id = ?')->execute([$toId, $fromId]);
+    } catch (PDOException $e) {
+        if (!in_array($e->getCode(), ['42S02', '42S22'], true)) {
+            throw $e;
+        }
+    }
+
     // 統合元を消す（まだアカウントが紐付いていても ON DELETE SET NULL で外れる）
     $pdo->prepare('DELETE FROM member WHERE member_id = ?')->execute([$fromId]);
 }

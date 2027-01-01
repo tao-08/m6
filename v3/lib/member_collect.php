@@ -2,9 +2,8 @@
 /**
  * lib/member_collect.php — メンバーページの「白本・コレクション」欄（白本・マイ楽器・アバター・カジノの持ち物）
  *   楽器 = ギャラリーに公開した分、アバター = 本人が自分を描いた公開の顔、カジノ = ショップで買った物
- *   ゲーム名（game_name）を使っている人の楽器と持ち物は、ギャラリーやランキングでは別名で出ている。
- *   本名のページに並べると誰の別名か分かるので、本人と本名が見える管理者にだけ出す
- *   （ほかの人が作った楽器の持ち主にされた分はギャラリーも本名なので、そのまま出す）
+ *   ゲーム名（game_name）を使っている人の持ち物は、ランキングでは別名で出ている。
+ *   本名のページに並べると誰の別名か分かるので、本人と本名が見える管理者にだけ出す（楽器はギャラリーも本名）
  */
 declare(strict_types=1);
 require_once __DIR__ . '/instrument_favorite.php';
@@ -23,10 +22,9 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
     $owner = $st->fetch() ?: ['user_id' => 0, 'game_name' => null]; // アカウントが無い人は 0
     $ownerId = (int)$owner['user_id'];
     $named = $ownerId && ($isMe || $owner['game_name'] === null || sees_real_names($viewer));
-    // ほかの人が作ってこの人を持ち主にした楽器（maker あり）は、ギャラリーでも本名なので誰にでも出す
-    $gallery = $ownerId ? array_filter(instrument_gallery($pdo, $ownerId, $viewerUserId), static fn(array $it): bool => $named || isset($it['maker'])) : [];
+    $gallery = instrument_gallery($pdo, $memberId, (int)($viewer['member_id'] ?? 0)); // ギャラリーは本名なので誰にでも出す
     // 名前を空にして、モーダルの見出しを機種名にする
-    $instruments = array_map(static fn(array $it): array => ['name' => ''] + $it, instrument_shot_attach(array_values($gallery)));
+    $instruments = array_map(static fn(array $it): array => ['name' => ''] + $it, instrument_shot_attach($gallery));
     $items = [];
     if ($named) {
         $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');

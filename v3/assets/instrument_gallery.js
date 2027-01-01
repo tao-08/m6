@@ -225,7 +225,7 @@ const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.client
 
 /* マイギャラリーのメモと公開（自動保存）。保存できたら一覧にも映す */
 const memoForm = document.getElementById('isim-memo');
-let stale = false; // 管理者が持ち主か公開を変えた（一覧の名前・並びは読み直して直す）
+let stale = false; // 管理者が所有者か公開を変えた（一覧の名前・並びは読み直して直す）
 if (memoForm) {
   let sent = null;
   memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.addEventListener('change', (e) => {
@@ -233,12 +233,12 @@ if (memoForm) {
     if (viewing?.by && !e.target.checked && !window.confirm('非公開にしますか？')) e.target.checked = true;
   });
   memoForm.autoformHooks = {
-    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.disabled ? undefined : memoForm.elements.owner?.value }; },
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), showMaker: memoForm.querySelector('[type="checkbox"][name="show_maker"]')?.checked, ...window.suggestOwner(memoForm) }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
-      if (item.by && ((sent.holder !== undefined && String(item.holder ?? '') !== sent.holder) || !sent.exhibit)) stale = true;
-      if (sent.holder !== undefined) item.holder = sent.holder;
+      if (item.by && ((sent.holder !== undefined && (String(item.holder ?? '') !== sent.holder || (item.ownerName ?? '') !== sent.ownerName)) || (sent.showMaker !== undefined && sent.showMaker !== item.showMaker) || !sent.exhibit)) stale = true;
+      if (sent.holder !== undefined) Object.assign(item, { holder: sent.holder, ownerName: sent.ownerName, showMaker: sent.showMaker });
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
         item.exhibit = sent.exhibit;
@@ -257,7 +257,9 @@ async function fillMemo(item) {
   memoForm.elements.parts.value = JSON.stringify(item.parts);
   if (memoForm.elements.by) memoForm.elements.by.value = item.by;
   memoForm.elements.memo.value = item.memo;
-  if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, item.holder);
+  const maker = memoForm.querySelector('[type="checkbox"][name="show_maker"]');
+  if (maker) maker.checked = item.showMaker !== false;
+  if (memoForm.elements.owner) window.fillSuggestId(memoForm.querySelector('[data-suggest-id]'), item.holder, item.ownerName);
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);
@@ -342,7 +344,7 @@ async function openItem(item) {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
-  dialog.querySelector('[data-view-maker]').textContent = item.maker ? `作った人: ${item.maker}` : '';
+  dialog.querySelector('[data-view-maker]').textContent = item.maker ? `制作者: ${item.maker}` : '';
   const disown = dialog.querySelector('[data-view-disown]');
   disown.hidden = !item.held;
   disown.elements.kind.value = item.kind;
@@ -376,7 +378,7 @@ resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 const copy = async (e) => {
   const link = e.currentTarget;
   const { kind, parts, stickers } = viewing;
-  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') && !viewing.maker })); } catch { /* 使えない環境では何も読み込まれない */ }
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') && !viewing.owned })); } catch { /* 使えない環境では何も読み込まれない */ }
   if (!memoForm) return;
   e.preventDefault(); // 書きかけのメモを保存してから移る
   await window.autoform?.flush(memoForm, { force: true });
