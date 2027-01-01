@@ -410,7 +410,7 @@ export class Game {
     this.stars = L.STARS.map(() => false);
     this.wishes++;
     this.charge(POWER_MAX);
-    if (this.wishes === 1) this.saveLeft = Math.max(this.saveLeft, 6);
+    this.saveLeft = Math.max(this.saveLeft, 10);
     const n = this.add(20000 * Math.min(3, this.wishes), L.MID, 432, '願い星');
     this.emit('wish', { n });
   }
