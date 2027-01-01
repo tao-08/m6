@@ -32,7 +32,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules, FLOOR } from './guitar_tail_parts.js';
 import { mustangVibrato, mustangWrap, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
+import { chosenKnob, knobAt, knobColorAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, mustangSlide, SLIDE_HOLE, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
@@ -623,12 +623,22 @@ function stringed(p, bass, detail = 1) {
     const plate = new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: segments }).rotateZ(turn).translate(x, y, front + from);
     b.add(arched ? finer(plate, 0.02) : plate, metal);
   };
+  const pattern = p[`${pre}GuardColor`];
+  const guardTop = [TORTOISE, TORTOISE_PLAIN, PEARL, AURORA].includes(pattern) || MARBLES[pattern] ? 0.0114 : 0.0105; // 柄のある板は、柄の層の分だけ厚い
   /** リアルのつまみを、下の面（ピックガード・金具の板・胴）まで下ろす深さ */
   const knobDrop = (x, y) => {
     const on = overGuard(x, y);
-    const under = overPlate(x, y) ? front + PLATE_TOP : on ? front + 0.0105 - GUARD_DROP : plateHigh !== null || body.control ? front + PLATE_TOP : plainHeight(x, y);
-    return Math.max(0, front + 0.013 - under + 0.0004);
+    const under = overPlate(x, y) ? front + PLATE_TOP : on ? front + guardTop - GUARD_DROP : plateHigh !== null || body.control ? front + PLATE_TOP : plainHeight(x, y);
+    return Math.max(0, front + 0.013 - under + 0.0001);
   };
+  /** 胴にじかに載るつまみを、まわりの面に沿わせる [横の傾き, 縦の傾き, 浮かせる高さ]。水平のままだと、ふくらんだ胴の高い側へ裾がめり込む。shortcut: 回さずに上下へずらすだけなので、側面は傾かない。傾きが20度を超える胴が増えたら回す */
+  const knobSlope = (x, y) => {
+    if (overPlate(x, y) || overGuard(x, y) && !draped) return [0, 0, 0];
+    const r = 13 * MM, n = 16, ring = Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2, [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r]; return [dx, dy, height(x + dx, y + dy) - height(x, y)]; });
+    const [sx, sy] = [0, 1].map((k) => ring.reduce((sum, v) => sum + v[k] * v[2], 0) * 2 / n / r / r);
+    return [sx, sy, Math.max(0, ...ring.map(([dx, dy, h]) => h - sx * dx - sy * dy))];
+  };
+  const slopes = []; // つまみごとの knobSlope
   const knobSpans = []; // [始め, 持ち上げる高さ]
   const controls = []; // 組み立てモードで中に入れる電装 { x, y, z, kind, dir, lift }
   const knobsFrom = b.size();
@@ -637,7 +647,7 @@ function stringed(p, bass, detail = 1) {
   for (const [n, [x, y, r]] of knobs.entries()) {
     const full = halfway(pre, bass ? FIVE_OF[p.baShape] ?? p.baShape : p.gtShape, n, knobs.length) ? 0 : FULL;
     const kind = knobAt(p, pre, n);
-    const own = { ...p, [`${pre}Knob`]: kind };
+    const own = { ...p, [`${pre}Knob`]: kind, [`${pre}KnobColor`]: knobColorAt(p, pre, n) };
     owns.push(own);
     const knobFrom = b.size();
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
@@ -647,7 +657,7 @@ function stringed(p, bass, detail = 1) {
       bareShaft(b, { x, y, z: front + 0.013, detail, turn: 0.7 + n * 1.3, solid: Boolean(c?.knurl) });
       b.part('knob');
     }
-    const lower = () => { if (p.real) { const d = knobDrop(x, y); b.shift(knobFrom, () => d); } };
+    const lower = () => { if (p.real) { const d = knobDrop(x, y), [sx, sy, up] = slopes[n] = knobSlope(x, y); b.shift(knobFrom, (py, pz, px) => d - up - sx * (px - x) - sy * (py - y)); } };
     const under = overPlate(x, y) ? metal : overGuard(x, y) && p[`${pre}GuardColor`] !== CLEAR_GUARD ? guardPaint : color;
     if (p.real && chosenKnob(b, own, pre, c, { n, x, y, z: front + 0.013, metal, detail, under, full })) { lower(); continue; } // 形か色を選んだノブ
     if (p.real && detail > 1) { // 実物の形。ストラトは裾の広い樹脂、色の指定が無いものは刻みの付いた金属、ほかは帽子の形
@@ -698,7 +708,7 @@ function stringed(p, bass, detail = 1) {
     lower();
   }
   const knobsTo = b.size();
-  const knobRanges = knobs.map(([x, y], n) => ({ x, y, from: knobSpans[n][0], to: knobSpans[n + 1]?.[0] ?? knobsTo })); // 回すつまみの頂点（instrument_turn.js）
+  const knobRanges = knobs.map(([x, y], n) => ({ x, y, tilt: slopes[n] || [0, 0], from: knobSpans[n][0], to: knobSpans[n + 1]?.[0] ?? knobsTo })); // 回すつまみの頂点（instrument_turn.js）
   b.part('pin');
   // ストラップの留め具。胴の下の縁の中央に付ける。下の中央がえぐれた形（左右とも中央より下まで伸びる）は、左の羽の先
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
@@ -1022,12 +1032,10 @@ function stringed(p, bass, detail = 1) {
   const switchSpans = []; // [始め, 持ち上げる高さ(x, y)]
   b.part('switch');
   const switchesFrom = b.size();
-  const tip = p.real ? { ...tipOf(p, pre), rod: p.making } : null; // 選んだスイッチの先。rod = 組み立てる途中は、先がかぶさる前の棒を中まで描く
+  const tipFor = (n) => (p.real ? { ...tipOf(p, pre, n), rod: p.making } : null); // 選んだスイッチの先。rod = 組み立てる途中は、先がかぶさる前の棒を中まで描く
   let tipSpot = null; // 先を付けられるスイッチの1つ目
   const levers3d = [...presets]; // 切り替えの、動く部分の頂点（instrument_turn.js）
   if (c && (!c.switchesOnGuard || guard === 2)) {
-    const pattern = p[`${pre}GuardColor`];
-    const guardTop = [TORTOISE, TORTOISE_PLAIN, PEARL, AURORA].includes(pattern) || MARBLES[pattern] ? 0.0114 : 0.0105;
     /** 置く面: 金属の板、ピックガード、胴の順に上 */
     const seat = (x, y) => (overPlate(x, y) ? front + (p.real ? PLATE_TOP : plateHigh) : overGuard(x, y) ? front + guardTop - (p.real ? GUARD_DROP : 0) : plainHeight(x, y));
     const put = ([dx, dy], draw, wide = 0.009, kind = 'mini', dir = null) => {
@@ -1045,7 +1053,7 @@ function stringed(p, bass, detail = 1) {
     const levers = c.toggles || (c.toggle ? [c.toggle] : []);
     const [firstTip] = [...levers.map((toggle) => toggle.at), ...(c.slots || []).map(([sx, sy, sw, sh]) => [sx + sw / 2, sy + sh / 2])];
     if (firstTip) tipSpot = { x: firstTip[0] * u, y: -firstTip[1] * u };
-    for (const toggle of levers) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail, head: tip }), (toggle.plate || 12) * u, 'toggle');
+    for (const [n, toggle] of levers.entries()) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail, head: tipFor(n) }), (toggle.plate || 12) * u, 'toggle');
     for (const spot of c.slideSwitches || []) put(spot, (to, at) => mustangSlide(to, at, { k: MM, deep: p.real ? (at[2] - front) / MM - 0.3 : -0.3, detail }), undefined, 'slide', [0, 1]);
     for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], lean: c.miniLean, detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
@@ -1061,7 +1069,7 @@ function stringed(p, bass, detail = 1) {
         to.part(before);
         // 溝の真ん中を軸に振れるので、寄っている側へ倒れる
         const moving = { from: to.size(), along: along * u, slot: sh * u };
-        leverSwitch(to, [x, y, z], { dir, tilt: 0.1 + along / sh * 0.9, color, kind, metal, detail, head: tip });
+        leverSwitch(to, [x, y, z], { dir, tilt: 0.1 + along / sh * 0.9, color, kind, metal, detail, head: tipFor(i) });
         return moving;
       }, undefined, 'blade', dir);
     });
@@ -2022,8 +2030,8 @@ function stringed(p, bass, detail = 1) {
   m.userData.jack = inlet && { at: [inlet.at.x * scale, inlet.at.y * scale, inlet.at.z], way: inlet.way.toArray() }; // シールドを刺す所
   if (inside && bass) for (const set of Object.values(inside)) for (const g of Object.values(set)) g.scale(scale, scale, 1);
   if (bass) m.geometry.scale(scale, scale, 1);
-  m.userData.knobs = knobRanges.map(({ x, y, from, to }) => { // r = 見た目の半径、z = 上の面
-    const { position } = m.geometry.attributes, at = { x: x * scale, y: y * scale, z: -Infinity, r: 0, from, to, lenses: (b.lenses || []).filter(([a]) => a >= from && a < to) };
+  m.userData.knobs = knobRanges.map(({ x, y, from, to, tilt: [sx, sy] }) => { // r = 見た目の半径、z = 上の面、tilt = 面の傾き
+    const { position } = m.geometry.attributes, at = { x: x * scale, y: y * scale, z: -Infinity, r: 0, from, to, tilt: [sx / scale, (sy + (raise(y + MM) - raise(y - MM)) / 2 / MM) / scale], lenses: (b.lenses || []).filter(([a]) => a >= from && a < to) };
     for (let i = from; i < to; i++) { at.z = Math.max(at.z, position.getZ(i)); at.r = Math.max(at.r, Math.hypot(position.getX(i) - at.x, position.getY(i) - at.y)); }
     return at;
   });
@@ -2062,8 +2070,10 @@ function stringed(p, bass, detail = 1) {
     button: own?.tuner?.color || metal,
     knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl && !c.knobKind ? metal : c?.knobKind?.hex || c?.knobColor || metal),
     paintKnob: owns.some((own) => paintsKnob(own, pre, c)),
+    knobLooks: owns.map((own) => ({ paint: paintsKnob(own, pre, c), metal: metalKnob(own, pre, c) })), // 場所ごと
     metalKnob: owns.some((own) => metalKnob(own, pre, c)),
     screws: [...b.screws?.used || []],
+    tips: p.real && tipSpot && c.toggles ? c.toggles.map(({ at: [x, y] }) => spotAt({ x: x * u, y: -y * u })) : [], // 2本以上ある形の、スイッチの場所
     tip: firstTip && (firstTip.tip === 'metal' ? metal : firstTip.color || metal),
   };
   let carry; // 板が無い、つまみが胴に付く形は undefined

@@ -13,11 +13,11 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
-import { FITS, fitOf, withFit, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith } from './guitar_choice.js';
+import { FITS, fitOf, withFit, standardKnob, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith, knobColorAt, knobColorsWith, tipAt, tipsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, CAP_COLORS, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
-import { GUITARS, BASSES, bodyOf } from './guitar_shapes.js';
+import { GUITARS, BASSES, curvesOf, bodyOf } from './guitar_shapes.js';
 import { pinKind } from './guitar_strap.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, unfold, SIZE } from './instrument_stickers.js';
@@ -519,11 +519,14 @@ function optionThumb(key, val, focus, looks = null) {
     if (parts.gtShape === 1 && (parts.gtGuard === 2 || (parts.gtGuard === 4 && key === 'gtPuF'))) val = 7;
   }
   const name = key.slice(2);
+  const knobKindAt = (guard) => curvesOf({ ...parts, real: true, [`${pre}Guard`]: guard }, pre === 'ba')?.knobKind;
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
+  if (name === 'Knob') changes[`${pre}KnobColor`] = knobColorAt(parts, pre, Math.max(0, knobSeat)); // 選んでいる所の色で写す
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
   // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）。Off は穴まで作るので、板に付く部品があるように外さない
   if (name === 'Off') delete changes[`${pre}Guard`];
+  else if (key === `${pre}Knob` && !val && knobKindAt(parts[`${pre}Guard`]) !== knobKindAt(0)) changes[`${pre}Guard`] = parts[`${pre}Guard`]; // 標準のノブがピックガードで替わる形
   else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
@@ -556,7 +559,8 @@ async function closeup(kind, p, [spot, width, at = 0, turn = 0], metals = null) 
   const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(point.x || 0, point.y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
-  const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
+  const cap = spot === 'knob' && mesh.userData.knobs.find((k) => Math.hypot(k.x - (point.x || 0), k.y - point.y) < 0.001);
+  const deep = cap ? center.z + cap.z - 0.007 : turn ? 0.025 : 0; // 回して写すときは、ネックかノブの奥行きを中心にする
   camera.position.set(center.x + Math.sin(turn), center.y, deep + Math.cos(turn));
   camera.lookAt(center.x, center.y, deep);
   const scene = new THREE.Scene().add(obj);
@@ -667,7 +671,7 @@ function setParts(changes, user = true) {
     }
     next[`${pre}Fit`] = withFit(next[`${pre}Fit`], 'HeadShape', 0); // ヘッドは形ごとの物なので引き継がない
   }
-  for (const pre of ['gt', 'ba']) if (changes[`${pre}Knob`] !== undefined && changes[`${pre}Knobs`] === undefined) next[`${pre}Knobs`] = 0; // 全部を選び直したら、場所ごとの違いは消す
+  for (const pre of ['gt', 'ba']) for (const name of ['Knob', 'KnobColor', 'Tip']) if (changes[pre + name] !== undefined && changes[`${pre}${name}s`] === undefined) next[`${pre}${name}s`] = 0; // 全部を選び直したら、場所ごとの違いは消す
   FaceParts.settleGuard(next, parts, changes, touched);
   // 5弦に無い型（’51）から移るとピックガードが標準の型になる。色も標準のままだったなら、その型の色にする
   if (onlyStrings('ba', changes) && next.baGuard !== parts.baGuard && parts.baGuardColor === FaceParts.guardColorOf('ba', parts.baShape, parts.baGuard)) {
@@ -767,7 +771,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['Hotei', 'NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['Hotei', 'NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'KnobColors', 'Tip', 'Tips', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1332,14 +1336,7 @@ const sameAsStandard = (pre, title) => {
   const tuner = other?.head.tuner || body.head?.tuner || c.tuner;
   if (title === 'ペグ') return known.Peg ?? (pre === 'gt' ? { kluson: 1, sealed: 2, grover: 3, prs: 4 } : { bassOpen: 1, bassSealed: 2, bassLight: 3, bassReso: 4 })[tuner?.kind];
   if (title === 'ペグのつまみ') return known.PegButton ?? (pre === 'gt' ? { oval: 1, keystone: 2, wing: 3, imperial: 4, facet: 5, flare: 6, bean: 7 } : { clover: 1, bow: 2, yKey: 3, lollipop: 4 })[tuner?.button];
-  if (title === 'ノブ') {
-    if (known.Knob) return known.Knob;
-    const own = c.knobKind;
-    if (own) return own.kind === 'strat' ? 2 : own.kind === 'witch' ? 3 : own.kind === 'speed' ? 6 : own.kind === 'hat' ? (own.hex === '#dba94a' ? 4 : own.disc ? 5 : undefined) : own.kind === 'fluted' && !body.curves.rickBridge ? 8 : undefined;
-    if (c.knobClear) return 7;
-    if (c.knobShape || c.knurl === 'drum' || c.knurl === 'round') return undefined;
-    return c.knobDome || /^dome/.test(c.knurl || '') ? 9 : 10;
-  }
+  if (title === 'ノブ') return known.Knob || standardKnob(curvesOf({ ...parts, real: true }, pre === 'ba') || {}); // ピックガードでノブの替わる形がある
   if (title === 'ナット') return c.nutColor === '#f1e3bd' ? 2 : !c.nutColor || c.nutColor === '#f4f2ee' ? 1 : 3;
   if (title === 'ジョイントプレート') return c.heelCaps ? 4 : c.boltRows === 3 ? 3 : undefined;
   if (title === 'ストラップピン') return { dish: 1, small: 2, lock: 4 }[pinKind({ ...parts, [`${pre}Fit`]: 0 }, pre)];
@@ -1889,14 +1886,36 @@ function knobGroup(pre, now, pick) {
   return group;
 }
 function knobGroups(pre) {
-  const { knob, paintKnob, metalKnob } = choicesNow();
-  const oil = KNOB_COLOR_NAMES.length - 1; // オイルスリックは金属のノブだけ
-  const order = KNOB_COLOR_NAMES.map((_, i) => i).filter((i) => metalKnob || i !== oil);
+  const { knob, paintKnob } = choicesNow();
   if (!knob) return [];
   return [
     knobGroup(pre, parts[`${pre}Knob`], (i) => setParts({ [`${pre}Knob`]: i })),
-    ...(paintKnob ? [swatchGroup('ノブの色', `${pre}KnobColor`, [knob, ...KNOB_COLOR_SWATCHES], KNOB_COLOR_NAMES, order, (v) => (order.includes(v) ? v : 0))] : []),
+    ...(paintKnob ? [knobColorGroup(pre)] : []),
   ];
+}
+/**
+ * 場所ごとに替えられる色の欄。2つ以上あれば、まとめて替えるか、1つずつ替えるかを選ぶ
+ * name = KnobColor か Tip、seats = 替えられる場所の番号、seat = 選んでいる場所（-1 は全部）、go(番号) = 場所を選ぶ、at・withSpot = 番号の読み書き（guitar_choice.js）
+ */
+function spotColorGroup(pre, name, { title, list, names, order = null, count, seats, labels, seat, go, at, withSpot }) {
+  const key = pre + name;
+  const colors = [...new Set((seat < 0 ? seats : [seat]).map((n) => at(parts, pre, n)))];
+  const now = colors.length > 1 ? null : !order || order.includes(colors[0]) ? colors[0] : 0;
+  const pick = (i) => setParts(seat < 0 ? { [key]: i } : { [key]: 0, [`${key}s`]: withSpot(parts, pre, count, seat, i) });
+  const group = swatchGroup(title, key, list, names, order, () => now, undefined, pick, standardOf(key));
+  if (count > 1) pickTabs(group, [[-1, 'すべて'], ...seats.map((n) => [n, labels[n]])], seat, go);
+  return group;
+}
+let [colorSeat, tipSeat] = [-1, -1]; // 色を替えるノブとスイッチ。-1 は全部
+/** ノブの色。色の無いノブ（透明・なし）はタブに出さない */
+function knobColorGroup(pre) {
+  const { knob, metalKnob, knobLooks } = choicesNow();
+  const count = Math.min(KNOB_SPOTS, knobLooks.length);
+  const seats = knobLooks.slice(0, count).flatMap(({ paint }, n) => (paint ? [n] : []));
+  if (!seats.includes(colorSeat)) colorSeat = -1;
+  const oil = KNOB_COLOR_NAMES.indexOf('オイルスリック'); // 金属のノブだけ
+  const order = KNOB_COLOR_NAMES.map((_, i) => i).filter((i) => i !== oil || (colorSeat < 0 ? metalKnob : knobLooks[colorSeat].metal));
+  return spotColorGroup(pre, 'KnobColor', { title: 'ノブの色', list: [knob, ...KNOB_COLOR_SWATCHES], names: KNOB_COLOR_NAMES, order, count, seats, labels: knobNamesOf(parts, pre, count), seat: colorSeat, go: (n) => { colorSeat = n; }, at: knobColorAt, withSpot: knobColorsWith });
 }
 /** 欄の中で、どれを変えるかを選ぶタブ。list = [値, 名前] */
 function pickTabs(group, list, now, pick) {
@@ -1930,9 +1949,13 @@ function screwPicker(pre) {
   return [group];
 }
 function tipGroups(pre) {
-  const { tip } = choicesNow();
+  const { tip, tips } = choicesNow();
   if (!tip) return [];
-  const group = swatchGroup('スイッチの先', `${pre}Tip`, [tip, ...TIP_SWATCHES], TIP_NAMES);
+  const seats = tips.length ? tips.map((_, n) => n) : [0];
+  if (!seats.includes(tipSeat)) tipSeat = -1;
+  // 2本以上あるのはグレッチだけ。並びは音の切り替え（instrument_sound.js の switchesOf）と同じ
+  const group = spotColorGroup(pre, 'Tip', { title: 'スイッチの先', list: [tip, ...TIP_SWATCHES], names: TIP_NAMES, count: seats.length, seats, labels: ['ピックアップ', 'トーン', 'スタンバイ'], seat: tipSeat, go: (n) => { tipSeat = n; }, at: tipAt, withSpot: tipsWith });
+  if (tipSeat > 0) group.dataset.seat = tipSeat;
   group.classList.add('isim-zoom-tip'); // 組み立てでは、この欄の間はスイッチの先に寄る
   return [group];
 }

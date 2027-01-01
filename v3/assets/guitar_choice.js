@@ -6,7 +6,7 @@ import { CLEAR_GUARD, METALS, OIL } from './guitar_paint.js';
 import { EXPLORER_HORN } from './guitar_shapes_gibson.js';
 import { BOLT_ON, HEAD_ANGLES, MM } from './guitar_rules.js';
 import { tunerRoom } from './instrument_hardware.js';
-import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob, FULL, LINED } from './guitar_knob.js';
+import { clearKnob, cutKnob, knurledKnob, printedKnob, flutedKnob, rimmedKnob, chickenKnob, woodKnob, saucerKnob, FULL, LINED } from './guitar_knob.js';
 import { dieKnob, skullKnob, letterKnob, RED } from './guitar_knob_art.js';
 
 /* ----- ペグ ----- */
@@ -85,17 +85,28 @@ export const headAngleOf = (p, pre) => (p.real && headShapeOf(p, pre)?.angle) ||
 
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く
-export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }, { hex: OIL }];
+export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }, { hex: OIL },
+  { hex: '#2e7d43' }, { hex: '#e8c02a' }, { hex: '#e07a1f' }, { hex: '#e58aa9' }, { hex: '#5f3a92' }, { hex: METALS[2], resin: '#3a3b42' }];
 const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' }, 9: { hex: OIL } };
-/** スイッチの先。null = 標準、{ none } = 付けない、{ hex, finish } = その色 */
-export const tipOf = (p, pre) => (p[`${pre}Tip`] === FaceParts.TIP_NONE ? { none: true } : TIP_COLORS[p[`${pre}Tip`]] || null);
+/**
+ * 場所ごとに替えた色（KnobColors・Tips）。32進数の1桁に1か所で、桁の順は胴の knobs・toggles の順。0 は KnobColor・Tip と同じ。count = 選べる番号の数
+ */
+const spotAt = (name, count) => (p, pre, n) => { const v = Math.floor((p[`${pre}${name}s`] || 0) / 32 ** n) % 32; return (v < count && v) || p[pre + name] || 0; };
+/** n か所目だけを pick に替えた番号。全部まとめて選んだ色は、場所ごとに持ち直す */
+const spotsWith = (at) => (p, pre, count, n, pick) => Array.from({ length: count }, (_, i) => (i === n ? pick : at(p, pre, i)) * 32 ** i).reduce((sum, v) => sum + v, 0);
+export const knobColorAt = spotAt('KnobColor', KNOB_COLORS.length);
+export const knobColorsWith = spotsWith(knobColorAt);
+export const tipAt = spotAt('Tip', 10);
+export const tipsWith = spotsWith(tipAt);
+/** n 本目のスイッチの先。null = 標準、{ none } = 付けない、{ hex, finish } = その色 */
+export const tipOf = (p, pre, n) => { const tip = tipAt(p, pre, n); return tip === FaceParts.TIP_NONE ? { none: true } : TIP_COLORS[tip] || null; };
 
 /* ----- ノブ ----- */
 const SILVER_DISC = '#d6d6d4';
 const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true },
   { die: 1, hex: '#f4f1e6' }, { skull: true }, { letter: true, hex: RED },
-  ...[2, 3, 4, 5, 6].map((die) => ({ die, hex: '#f4f1e6' }))];
+  ...[2, 3, 4, 5, 6].map((die) => ({ die, hex: '#f4f1e6' })), { knurl: 'stackLow', over: 'stackTop' }, { knurl: 'saucer' }, { kind: 'notch', hex: '#dba94a' }, { kind: 'bell', hex: '#dba94a' }];
 /** 色を塗れないノブ（透明） */
 /**
  * Knobs = 場所ごとに替えたノブ。1か所を1桁にまとめた番号で、桁の順は胴の knobs の順。0 は Knob と同じ。
@@ -112,6 +123,15 @@ export const withKnobAt = (value, n, kind) => { const list = knobDigits(value).m
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
 /** 金属のノブか。オイルスリックは、金属のノブだけで選べる */
 export const metalKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; if (pick) return Boolean(pick.knurl); if (c?.knobKind) return c.knobKind.kind === 'rimmed'; return !c?.knobClear && Boolean(c?.knurl || c?.knobDome || !c?.knobColor); };
+/** 標準のノブと同じ形の番号。標準にしかない形は undefined。c = curvesOf */
+export const standardKnob = (c) => {
+  const own = c.knobKind;
+  if (own?.finish === 'ivory') return undefined; // 番号のある物は黒なので、別の物として並べる
+  if (own) return own.kind === 'strat' ? 2 : own.kind === 'witch' ? 3 : own.kind === 'speed' ? 6 : own.kind === 'hat' ? (own.hex === '#dba94a' ? 4 : own.disc ? 5 : undefined) : own.kind === 'fluted' && !c.rickBridge ? 8 : undefined;
+  if (c.knobClear) return 7;
+  if (c.knobShape || c.knurl === 'drum' || c.knurl === 'round') return undefined;
+  return c.knobDome || /^dome/.test(c.knurl || '') ? 9 : 10;
+};
 const bright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
 /**
  * 形か色を選んだノブを1つ描く。描いた（または「なし」で描かなかった）ら true。標準のままなら false を返し、呼んだ側が形ごとのノブを描く。
@@ -135,7 +155,12 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   const dial = { ...at, turn: full }; // 数字のあるつまみ
   if (pick.clear) { clearKnob(b, { ...dial, paint: forColor(metal, (m) => (m === METALS[1] ? 'gold' : 'black')) }); return true; }
   if (pick.cut) { cutKnob(b, { ...dial, under }); return true; }
-  if (pick.knurl) { knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail }); return true; }
+  if (pick.knurl === 'saucer') { saucerKnob(b, { ...at, hex: colour?.hex || metal }); return true; }
+  if (pick.knurl) {
+    knurledKnob(b, { kind: pick.knurl, x, y, z, color: colour?.hex || metal, detail });
+    if (pick.over) knurledKnob(b, { kind: pick.over, x, y, z: z + 10.8 * MM, color: colour?.hex || metal, detail });
+    return true;
+  }
   if (pick.chicken) { chickenKnob(b, { ...at, hex }); return true; }
   if (pick.die) { dieKnob(b, { ...at, face: pick.die, hex }); return true; }
   if (pick.skull) { skullKnob(b, { ...at, hex: colour?.hex || metal, detail }); return true; }
