@@ -177,6 +177,12 @@ test('裸のネックに上の面があり、ナットを付けるまで指板�
   for (const more of [{ gtWood: 2 }, { gtWood: 10 }, { gtNeck: 8 }, { gtHead: 4 }]) assert.deepEqual(woodCuts({ ...base, ...more }, 'gt'), woodCuts(base, 'gt'));
 });
 
+test('ブリッジの柱が通る所は、ピックガードにも穴がある', async () => {
+  const { buildInstrument } = await import('../assets/instrument_build.js');
+  const holes = (i, guard) => buildInstrument('gt', { ...FaceParts.normalize({ gtShape: i, gtGuard: guard }), real: true, screws: true, making: true }, 3).children[0].userData.postHoles.length;
+  assert.deepEqual([holes(3, 1), holes(3, 2), holes(14, 1)], [2, 2, 0]); // ムスタングの板は、柱の手前で終わる
+});
+
 test('ピックガードのネジは縁からはみ出さず、頭がちぎれない', async () => {
   const { buildInstrument } = await import('../assets/instrument_build.js');
   for (const [i, guard] of [[1, 1], [1, 4], [7, 2], [8, 2]]) {

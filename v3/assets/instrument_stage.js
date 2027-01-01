@@ -184,7 +184,9 @@ export function stage(obj, { show, cavity, flying = [], bench = false, load = nu
     add(share(pocket.body), ORDER.body);
     group.add(own(pocket.open, wood, ORDER.body));
   }
-  add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name)), ORDER.parts);
+  const drilled = cavity.includes('bridge') && wanted.has('guard') && source.userData.postHoles?.length; // ブリッジの柱の穴は、ピックガードにも開いている
+  add(slice(source.geometry, (name) => name !== 'body' && wanted.has(name) && !(drilled && name === 'guard')), ORDER.parts);
+  if (drilled) pierce(add(slice(source.geometry, (name) => name === 'guard'), ORDER.parts), source.userData.drilled ??= { holes: source.userData.postHoles });
   for (const name of wanted.has('body') && !wanted.has('jack') ? [...cavity, 'bore'] : cavity) { // bore = 胴の横の差し込み口の穴
     if (name === 'head') continue; // ネックの穴は、ネックを描いたあと
     const set = source.userData.inside?.[name];
