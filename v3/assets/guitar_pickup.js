@@ -621,11 +621,9 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     dogEar(b, { x, y, ear: front + (on ? 0.0131 : 0.0025), top: front + (low ? 0.0165 : 0.0201), xs }, { front, metal, detail, screws, hex });
   }
   if (kind === 'capped') { // 磁石の見えない、両端の丸いふた
-    if ([DARK, '#f4f2ee', cream, ...CAP_COLORS.slice(0, 3)].includes(hex)) b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0092, 0.0022, 0.0002, x, y, front + up + 0.008, turn, detail > 2 ? 12 : 6), hex, { finish: hex === DARK ? 'matte' : 'plastic' }); // 樹脂。黒はつや消し（ユーザーの写真）
-    else { // 金属は、縁を丸めて上を少し膨らませる（リップスティック）
-      b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + up + 0.008, turn), darker(hex, 0.18));
-      b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + up + 0.018, turn), hex);
-    }
+    const resin = [DARK, '#f4f2ee', cream, ...CAP_COLORS.slice(0, 3)].includes(hex);
+    const soft = resin ? 0.0007 : 0.0013; // 縁の丸み。上は平ら
+    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0114 - soft, soft, 0, x, y, front + up + 0.008, turn, detail > 2 ? 12 : 6), hex, resin ? { finish: hex === DARK ? 'matte' : 'plastic' } : undefined); // 黒はつや消し（ユーザーの写真）
   } else if (kind === 'single') {
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0068, 0.0012, 0, x, y, front + up + 0.008, turn, 10), hex); // 縁を丸める
     for (let i = 0; i < 6; i++) {
