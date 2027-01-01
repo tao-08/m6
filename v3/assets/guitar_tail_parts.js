@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere, mixColor } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { BRASS, bridgeTools, domeScrew, slotScrew, fastener, heldScrew } from './guitar_screws.js';
+import { BRASS, ballColor, bridgeTools, domeScrew, slotScrew, fastener, heldScrew } from './guitar_screws.js';
 
 export const TAIL = { TRAPEZE: 12, THROUGH: 13, SHORT_VIBROLA: 14, V_PLATE: 15, FINE: 16, LES_TREM: 17, SIDEWAYS: 18, FREQUENSATOR: 19, RICK_R: 20 };
 
@@ -63,7 +63,7 @@ function tailKit(b, { bridge, low, front, metal, detail, m, on }) {
     barAcross: (r, long, d, h, hex, x = 0, seg = 16) => t.barX(r * m, long * m, x * m, Y(d), Z(h, d), hex, fine ? seg : 8),
     post: (r, x, d, h0, h1, hex, seg = 18) => t.stud(r * m, x * m, Y(d), Z(h0, d), Z(h1, d), hex, fine ? seg : 8),
     head: (r, x, d, h, holds = true) => domeScrew(b, x * m, Y(d), Z(h, d), r * m, metal, 0.5, detail, holds),
-    ball: (x, d, h) => t.add(cylinder(2 * m, 2 * m, 3.6 * m, V(x * m, Y(d), Z(h, d)), 10), BRASS),
+    ball: (x, d, h, i, count) => t.add(cylinder(2 * m, 2 * m, 3.6 * m, V(x * m, Y(d), Z(h, d)), 10), ballColor(i, count)),
     /** 胴の端で折れて側面へ下り、3本のネジで留まる板。from = 表で板が始まる所、wide = 幅 */
     footing(wide, from, high = 1.5) {
       const end = kit.end;
@@ -91,7 +91,7 @@ function trapeze(k, xs) {
   k.barAcross(1.7, 43, hinge, 5.6, k.dim(0.2));
   k.sheet([[-18.5, hinge], [18.5, hinge], [17, hinge + 7], [15, hinge + 9, 17, hinge + 12], [20, end - 1], [-20, end - 1], [-17, hinge + 12], [-15, hinge + 9, -17, hinge + 7]], 1.8, (d) => lerp(7, 0.8, smooth((d - hinge) / 12)));
   k.footing(40, end - 4);
-  for (const x of xs) k.ball(x, near + 25.6, 9.5);
+  xs.forEach((x, i) => k.ball(x, near + 25.6, 9.5, i, xs.length));
   return xs.map(() => [[near + 0.5, 9], [near + 24, 9]]);
 }
 
@@ -114,7 +114,7 @@ function cutoutTail(k, xs) {
   const close = (n) => n.map((v, i) => (i % 2 && v > from + 120 * s ? lerp(v, end - 1, smooth((v - from - 120 * s) / (14 * s))) : v)); // 下の角は胴の端まで伸ばす
   k.sheet(q(plate).map(close), 2.5, high, undefined, k.fine ? [...slots, g, mark].map(q) : []);
   k.folded([[end - 7, 3.2], [end - 2, 2.7], [end + 1, 1], [end + 1.4, -2], [end + 1.4, -26]], 2.4, -25, 25);
-  if (k.fine) for (const x of xs) k.ball(x, from + (lerp(33, 21, (x + 26) / 52) + 0.4) * s, high(from + 26 * s) + 0.4);
+  if (k.fine) xs.forEach((x, i) => k.ball(x, from + (lerp(33, 21, (x + 26) / 52) + 0.4) * s, high(from + 26 * s) + 0.4, i, xs.length));
   return xs.map((x) => { const d = from + lerp(17, 1, (x + 34) / 68) * s; return [[d, high(d) - 3], [from + lerp(33, 21, (x + 26) / 52) * s, high(d) - 1]]; });
 }
 
@@ -131,7 +131,7 @@ function frequensator(k, xs) {
       k.barY(2.5 * k.m, 4 * k.m, (x + s * 9.8) * k.m, k.Y(at - 2.4), k.Z(11.5, at), undefined, 12);
     }
     k.barAcross(2.6, 23, hook, 6, undefined, x);
-    for (const n of list) k.ball(n, at + 19.6, 9.6);
+    for (const n of list) k.ball(n, at + 19.6, 9.6, xs.indexOf(n), xs.length);
   }
   k.sheet([[-32, hook - 1], [32, hook - 1], [32.5, hook + 6], [31, hook + 13, 26, end - 1], [-26, end - 1], [-31, hook + 13, -32.5, hook + 6]], 2, (d) => lerp(5, 1, smooth((d - hook) / 14)));
   k.footing(46, end - 4);
@@ -199,7 +199,7 @@ function fineTuners(k, xs, d) {
   for (const x of xs) {
     k.post(1.4, x, far - 3.5, 6, 15, k.dim(0.2), 10);
     knurled(k, 4.5, x, far - 3.5, 13.2, 17.4, 20, '#37322b');
-    k.ball(x, near + 12, 11.4);
+    k.ball(x, near + 12, 11.4, xs.indexOf(x), xs.length);
   }
   return xs.map(() => [[near + 1, 11.6], [near + 12, 11.4]]);
 }
@@ -265,7 +265,7 @@ function shortVibrola(k, xs, at, { arm: px = 57 }) { // arm = アームの軸の
   k.hinge({ kind: 'leaf', y: k.Y(near + 26), z: k.Z(4, near + 26), pin: [px * k.m, k.Y(near + 25)] });
   k.folded([[near + 17, 13.6], [near + 20, 15.4], [near + 26, 16.4], [near + 32, 15.4], [near + 36, 12.4], [near + 37.4, 8.4], [near + 36, 4.6], [near + 31, 2.4], [near + 8, 1.6]], 1.8, -34.5, 34.5);
   k.barAcross(2.6, 86, near + 26, 11.6, k.dim(0.15));
-  if (k.fine) for (const x of xs) k.ball(x, near + 18, 12.4);
+  if (k.fine) xs.forEach((x, i) => k.ball(x, near + 18, 12.4, i, xs.length));
   // 高い弦の側の軸から立つ柱と、平らな腕
   const pd = near + 25;
   k.barAcross(3, 14, pd, 11.6, k.dim(0.1), 50.5);

@@ -4,7 +4,7 @@ import { PI, lerp, darker, box, V, rod, outline } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { DARK, TORTOISE, TORTOISE_PLAIN, CLEAR_GUARD, guardFinish } from './guitar_paint.js';
 import { MM, TREMOLO } from './guitar_rules.js';
-import { domeScrew } from './guitar_screws.js';
+import { domeScrew, ballColor } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /*
@@ -163,12 +163,12 @@ export function drawSprings(target, bay, { height: surface, paint: colour, skin,
   for (const x of strings) top2d.holes.push(new THREE.Path().absarc(x, 0, 2.3, 0, PI * 2, true));
   b.add(new THREE.ShapeGeometry(top2d, fine ? 6 : 3).rotateX(PI).scale(MM, MM, MM).translate(0, bay.y0, back + BLOCK.face * MM), '#9fa1a0', { finish: 'metal' });
   for (const x of HOOKS) if (!LANES.includes(x)) b.add(circle(1.15 * MM, 0, 0, 0, 10).rotateX(PI).translate(x * MM, bay.y0 + 1.8 * MM, back + (BLOCK.face - 0.05) * MM), '#0a0808'); // スプリングを掛けていない穴
-  for (const x of strings) {
+  for (const [i, x] of strings.entries()) {
     const hole = Array.from({ length: fine ? 12 : 6 }, (_, i) => { const a = i / (fine ? 6 : 3) * PI; return [Math.cos(a), Math.sin(a)]; });
     sheet([[0, 0.45], [4, 0.1]].map(([more, dim]) => hole.map(([c, s]) => ({ at: at(x + c * 2.3, s * 2.3, BLOCK.face + more), n: [-c, -s, 0], c: shade(steel, dim) }))), 'metal', false, true);
     b.add(circle(2.3 * MM, 0, 0, 0, 10).rotateX(PI).translate(x * MM, bay.y0, back + (BLOCK.face + 4) * MM), '#0a0808');
     const ball = [[1.2, -1.6], [1.8, -1.1], [1.1, 0], [1.8, 1.1], [1.2, 1.6]].map(([w, h]) => new THREE.Vector2(w * MM, h * MM)); // 弦の玉。糸巻きの形
-    b.add(new THREE.LatheGeometry(ball, fine ? 8 : 5).rotateZ(PI / 2).translate(x * MM, bay.y0, back + (BLOCK.face + 2.4) * MM), '#c79a4a', { finish: 'metal' });
+    b.add(new THREE.LatheGeometry(ball, fine ? 8 : 5).rotateZ(PI / 2).translate(x * MM, bay.y0, back + (BLOCK.face + 2.4) * MM), ballColor(i, strings.length), { finish: 'metal' });
   }
   });
 

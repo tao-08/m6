@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { cylinder, V, PI, box, lerp } from './face_shapes.js';
 import { finer, smooth, smoothExtrude } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { BRASS, bridgeTools, slotScrew } from './guitar_screws.js';
+import { ballColor, bridgeTools, slotScrew } from './guitar_screws.js';
 import { GUITARS, curveShape } from './guitar_shapes.js';
 
 /** リッケンバッカーどうしで弦留めを取り替えた形。12 = 660 の板（トラピーズ）、20 = R の形。位置は胴の端に合わせる */
@@ -35,7 +35,7 @@ export function rickTail(b, c, { u, front, rim, metal, step, count, edge, detail
     add(box(wide, 0.0022, rim + front * 0.4, V(x, edge - 0.0042, front + 0.0045 - (rim + front * 0.4) / 2)));
   };
   const xs = Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
-  const ball = (x, y, z) => add(cylinder(0.0021, 0.0021, 0.004, V(x, y, z), 10), BRASS);
+  const ball = (i, y, z) => add(cylinder(0.0021, 0.0021, 0.004, V(xs[i], y, z), 10), ballColor(i, count));
   if (c.trapeze) {
     const { d, legs, from } = c.trapeze;
     const [y0, y1] = from.map((v) => -v * u);
@@ -45,7 +45,7 @@ export function rickTail(b, c, { u, front, rim, metal, step, count, edge, detail
     for (const x of legs) hang(16.5 * u, low + 0.002, x * u);
     return (i) => {
       const y = lerp(y0, y1, i / (count - 1)) - 0.004;
-      ball(xs[i], y - 0.003, front + high(y) + 0.0032);
+      ball(i, y - 0.003, front + high(y) + 0.0032);
       return [y, high(y) + 0.0034];
     };
   }
@@ -70,7 +70,7 @@ export function rickTail(b, c, { u, front, rim, metal, step, count, edge, detail
   // 屋根の下へ入って、奥で留まる
   return (i) => {
     const y = y0 + lerp(-0.001, 0.02, i / (count - 1));
-    ball(xs[i], y - 0.0025, front + high(y) - 0.0018);
+    ball(i, y - 0.0025, front + high(y) - 0.0018);
     return [y, high(y) - 0.0016];
   };
 }
@@ -104,7 +104,7 @@ export function stopTail(b, x, y, front, step, strings, metal) {
   for (let i = 0; i < strings; i++) { // 弦の端の玉。穴の中に収まる
     const sx = x + (i - (strings - 1) / 2) * step;
     t.barY(0.0027, 0.0006, sx, y - 0.0096, front + 0.0115, DARK, 16);
-    t.barY(0.0018, 0.0008, sx, y - 0.0097, front + 0.0115, BRASS, 12);
+    t.barY(0.0018, 0.0008, sx, y - 0.0097, front + 0.0115, ballColor(i, strings), 12);
     t.barY(0.0016, 0.0003, sx, y + 0.006, front + 0.0115, DARK, 14); // ネック側の、弦が出る穴
   }
 }

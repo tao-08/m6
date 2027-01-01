@@ -4,7 +4,7 @@ import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box, mixColor } 
 import { roundPlate, finer, smoothExtrude, smoothNormals } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { bridgeTools, BRASS, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
+import { bridgeTools, ballColor, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /*
@@ -32,7 +32,7 @@ export function mustangVibrato(b, c, { u, front, metal, detail, step, count, hw 
   if (hw) for (let i = 0; i < count; i++) b.moving('rock', () => { // 弦の端の玉
     const x = (i - (count - 1) / 2) * step;
     t.barY(0.0024, 0.001, x, end + 0.0026, front + 0.0112, DARK, 10);
-    t.barY(0.002, 0.0016, x, end + 0.003, front + 0.0112, BRASS, 10);
+    t.barY(0.002, 0.0016, x, end + 0.003, front + 0.0112, ballColor(i, count), 10);
   });
 }
 /** ジャズマスター・ジャガーの弦留めの板にあける、弦を掛ける金具の穴 [左, 下, 右, 上]。half = 金具の幅の半分 */
@@ -74,7 +74,7 @@ export function offsetTail(b, { top, end, half, u, metal, step, count, button, c
   for (let i = 0; i < count; i++) b.moving('rock', () => {
     const x = (i - (count - 1) / 2) * step;
     b.add(new THREE.CircleGeometry(0.0015, 12).rotateX(-PI / 2).translate(x, end + 0.0001, top + hole), DARK);
-    t.barX(0.0019, 0.0032, x, end - thick - 0.0019, top + hole, BRASS, 10); // 弦の端の玉
+    t.barX(0.0019, 0.0032, x, end - thick - 0.0019, top + hole, ballColor(i, count), 10); // 弦の端の玉
   });
   const turned = ([x, y], line, hex = metal) => t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(PI / 2).translate(x, y, top), hex);
   // 揺れを止めるボタンと、横へずらすための細い穴
@@ -120,7 +120,6 @@ export const BIGSBY_TILT = 7 * PI / 180;
 /** 弦を留める棒の半径。両端の弦の間隔の 0.18 倍ほどの太さ（写真を測った比） */
 export const BIGSBY_BAR = 0.0046;
 const HEAD_R = 0.0114; // アームの付け根の丸い頭
-const BALLS = ['#d9b45a', '#b3262e', '#17171a', '#157a5c', '#5a35a8', '#d5d7dc']; // 弦の端の玉。6弦（太い弦）から順
 /** 2つの円 [x, y, 半径] を包む、丸みのある形 */
 function linkShape([x1, y1, r1], [x2, y2, r2]) {
   const turn = Math.atan2(y2 - y1, x2 - x1);
@@ -285,7 +284,7 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
   add(rod(V(left, y, z), V(outer + 0.002, y, z), bar, fine ? 24 : 10), darker(metal, 0.06));
   if (detail > 1) strings.forEach((x, i) => {
     add(rod(V(x, y + bar * 0.8, z - bar * 0.3), V(x, y + bar + 0.0034, z - bar * 0.1), 0.0008, 6), darker(metal, 0.3)); // 玉を掛けるピン
-    b.add(new THREE.TorusGeometry(0.0014, 0.00075, fine ? 5 : 4, fine ? 10 : 6).rotateX(PI / 2 - 0.25).translate(x, y + bar + 0.0016, z - bar * 0.15), BALLS[Math.round(i * 5 / Math.max(1, strings.length - 1))], { finish: 'metal' });
+    b.add(new THREE.TorusGeometry(0.0014, 0.00075, fine ? 5 : 4, fine ? 10 : 6).rotateX(PI / 2 - 0.25).translate(x, y + bar + 0.0016, z - bar * 0.15), ballColor(i, strings.length), { finish: 'metal' });
   });
   // 腕: 棒の端から立ち上がって、ばねの上の皿へつながる
   const link = linkShape([outer + arm / 2, y - 0.0052, arm / 2 - 0.0002], [px, py, HEAD_R * 0.86]);
@@ -357,7 +356,8 @@ export function bigsbyRocker(b, { left, right, y, z, wide, bar = BIGSBY_BAR, piv
 }
 /** 棒の上を通って後ろへ回り、下から玉へ戻る弦の道 [y, z, true]。y・z = 棒の中心 */
 export function bigsbyWrap(y, z, bar = BIGSBY_BAR) {
-  return [95, 125, 155, 185, 215, 245, 275, 310].map((deg) => [y + (bar + 0.0004) * Math.cos(deg * PI / 180), z + (bar + 0.0004) * Math.sin(deg * PI / 180), true]);
+  return [...[95, 125, 155, 185, 215, 245, 275, 310].map((deg) => [y + (bar + 0.0004) * Math.cos(deg * PI / 180), z + (bar + 0.0004) * Math.sin(deg * PI / 180), true]),
+    [y + bar + 0.0009, z - 0.0006 - bar * 0.55, true], [y + bar + 0.0016, z - 0.0006 - bar * 0.15, true]]; // 最後は玉の中心。bigsbyRocker の玉に合わせる
 }
 /** 弦の端の、より合わせた太い所。棒の後ろの面に、巻いた段が見える。over・under = bigsbyWrap の道の、棒の真上と真下の点 [y, front からの高さ] */
 export function bigsbyTwist(b, x, over, under, front, wide, skin, bar = BIGSBY_BAR) {
@@ -505,8 +505,8 @@ export function maestro(b, { bridge, low, front, metal, detail, step = 0.0105, a
   const pieces = [left + 0.0004, ...cuts.flatMap((x) => [x - 0.0012, x + 0.0012]), right - 0.0004];
   const lip = [[40, 14.6], [41, 14.5], [41.9, 14], [42.8, 13.4], [43.8, 13.1], [46.2, 12.9], [47.3, 12.5], [48, 11.6], [48.2, 10.4]].map(([d, h]) => [Y(d), Z(h)]);
   b.moving('rock', () => { for (let i = 0; i < pieces.length; i += 2) sheet(lip, 0.0015, pieces[i], pieces[i + 1]); });
-  for (const x of cuts) b.moving('rock', () => { // 弦の玉。段の後ろに掛かり、弦が巻き付いて見える
-    add(cylinder(0.002, 0.002, 0.0034, V(), 12).rotateZ(PI / 2).translate(x, Y(47.4), Z(12)), BRASS);
+  for (const [i, x] of cuts.entries()) b.moving('rock', () => { // 弦の玉。段の後ろに掛かり、弦が巻き付いて見える
+    add(cylinder(0.002, 0.002, 0.0034, V(), 12).rotateZ(PI / 2).translate(x, Y(47.4), Z(12)), ballColor(i, cuts.length));
     for (const d of [-0.0008, 0.0008]) add(new THREE.TorusGeometry(0.0022, 0.0004, 5, 12).rotateY(PI / 2).translate(x + d, Y(47.4), Z(12)), darker(metal, 0.05));
   });
   // ふたの前の帯。ゆるく上る平らな面の後ろに、2段の筋が付く

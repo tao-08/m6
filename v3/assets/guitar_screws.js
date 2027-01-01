@@ -10,6 +10,10 @@ import { roundPlate, circle, flatMesh } from './guitar_geometry.js';
  * 高さは胴の面（front）から測る。弦の下の面が front + 0.023 なので、駒の上はそこにそろえる
  */
 export const BRASS = '#c9a55c';
+// 弦の端の玉の色。ダダリオの色分けで、太い弦から: 真鍮、赤、黒、緑、紫、銀
+const BALL_COLORS = ['#c9a04a', '#c4342c', '#2b292e', '#2e9b55', '#7a4bb3', '#d4d7dd'];
+/** i 本目（太い弦が 0）の玉の色。6本と12本の組だけ色を分け、ベースは真鍮 */
+export const ballColor = (i, count) => (count === 6 ? BALL_COLORS[i] : count === 12 ? BALL_COLORS[Math.floor(i / 2)] : BRASS);
 export function bridgeTools(b, metal) {
   const add = (geo, hex = metal) => b.add(geo, hex, { finish: 'metal' });
   const dim = (k) => darker(metal, k);
