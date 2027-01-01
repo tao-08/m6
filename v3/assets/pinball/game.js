@@ -696,9 +696,9 @@ export class Game {
       for (const r of L.ROLLS) {
         if (Math.abs(b.x - r.x) > 18 || b.py > r.y || b.y <= r.y) continue;
         const outer = r.key.startsWith('out');
-        this.add(outer ? 5000 : 1000, r.x, r.y);
-        this.bonus += 200;
-        if (!outer) {
+        if (!outer) { // 外レーンは点もボーナスもなし
+          this.add(1000, r.x, r.y);
+          this.bonus += 200;
           this.charge(6);
           this.boost = BOOST_SEC;
         }
