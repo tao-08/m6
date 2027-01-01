@@ -32,6 +32,7 @@ render_header('ミッドナイトパーク', 'tools');
         <div class="pinball-board">
             <b class="pinball-score" data-score aria-label="点数">0</b>
             <span class="pinball-balls" data-ball <?= tip_attr('残りの球') ?>></span>
+            <button type="button" class="icon-btn" data-act="rules" aria-label="ルール" title="ルール"><?= icon('help') ?></button>
             <button type="button" class="icon-btn" data-act="mute" aria-label="音を消す" title="音を消す"><?= icon('volume_up') ?></button>
             <button type="button" class="icon-btn" data-act="pause" aria-label="一時停止" title="一時停止 (Esc)" disabled><?= icon('pause') ?></button>
             <p class="pinball-line" aria-live="polite"><b data-line></b><span data-sub></span></p>
@@ -61,6 +62,27 @@ render_header('ミッドナイトパーク', 'tools');
 
     <?php $rankingId = 'pinball-ranking'; require __DIR__ . '/partials/ranking_card.php'; ?>
 </div>
+<?= sheet_open('pinball-rules', 'ルール') ?>
+<div class="pinball-rules">
+    <h4>操作</h4>
+    <ul>
+        <li><?= icon('touch_app') ?><span>画面の左右を押してフリッパー</span></li>
+        <li><?= icon('upload') ?><span>長押しして離すと打ち出し</span></li>
+        <li class="pinball-rules__keys"><?= icon('keyboard') ?><span><kbd>Z</kbd> <kbd>/</kbd> フリッパー　<kbd>Space</kbd> 打ち出し　<kbd>Esc</kbd> 一時停止</span></li>
+    </ul>
+    <h4>得点</h4>
+    <ul>
+        <li><?= icon('view_week') ?><span>SHOW の的を4枚倒すと得点倍率アップ</span></li>
+        <li><?= icon('stars') ?><span>上の3レーンをそろえるとボーナス倍率とバンパーの得点アップ</span></li>
+        <li><?= icon('bolt') ?><span>お化け屋敷に3回入るとマルチボール。光る道でジャックポット、4本そろえるとスーパージャックポット</span></li>
+    </ul>
+    <h4>任務</h4>
+    <ul>
+        <li><?= icon('confirmation_number') ?><span>チケット売り場で開始。電力が切れる前に復旧。6件目と12件目の復旧でパレード</span></li>
+    </ul>
+    <dl data-missions></dl>
+</div>
+<?= sheet_close() ?>
 <script src="<?= asset_url('assets/ranking.js') ?>" defer></script>
 <script src="<?= asset_url('assets/game_end.js') ?>" defer></script>
 <script src="<?= asset_url('assets/pinball/main.js') ?>" type="module"></script>

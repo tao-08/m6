@@ -324,6 +324,30 @@ startBtn.addEventListener('click', start);
 pauseBtn.addEventListener('click', pause);
 retryBtn.addEventListener('click', submit);
 muteBtn.addEventListener('click', () => { sound.toggle(); paintMute(); });
+
+/* ---------- ルール ---------- */
+const rules = document.getElementById('pinball-rules');
+const RULES_SEEN = 'pinball-rules-seen';
+for (const m of MISSIONS) {
+  const row = document.createElement('div');
+  const name = document.createElement('dt');
+  const todo = document.createElement('dd');
+  name.textContent = m.name;
+  todo.textContent = `${m.todo} ×${m.goal}`;
+  row.append(name, todo);
+  rules.querySelector('[data-missions]').append(row);
+}
+const showRules = () => { pause(); rules.showModal(); };
+$('[data-act="rules"]').addEventListener('click', showRules);
+// 初めての人には一度だけ自動で開く。保存できない端末では毎回開く
+rules.addEventListener('close', () => { try { localStorage.setItem(RULES_SEEN, '1'); } catch (e) { /* 保存できない */ } });
+let seen = false;
+try { seen = localStorage.getItem(RULES_SEEN) !== null; } catch (e) { /* 読めない */ }
+if (!seen) {
+  const tutorial = document.querySelector('dialog[data-tutorial-auto]'); // 初回チュートリアルが開くページでは、閉じてから
+  if (tutorial) tutorial.addEventListener('close', showRules, { once: true });
+  else showRules();
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('blur', pause);
 
