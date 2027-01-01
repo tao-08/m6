@@ -756,7 +756,7 @@ export class Game {
   hitCell(i) {
     this.add(1000, 424, L.CELLS[i].y1 + 15);
     this.bonus += 100;
-    this.charge(30);
+    this.charge(15);
     this.emit('cell', { i });
     this.progress('plant');
     this.cellsHit[i] = true;
