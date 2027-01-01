@@ -13,7 +13,7 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢, 14 柾目（アルダー）, 15 淡板目（アルダー）, 16 粗板目（アッシュ）, 17 粗柾目（アッシュ）, 18 細柾目（メイプル）, 19 大板目（メイプル）。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12（空き。布袋柄は hotei で重ねる）, 13 淡虎杢, 14 柾目（アルダー）, 15 淡板目（アルダー）, 16 粗板目（アッシュ）, 17 粗柾目（アッシュ）, 18 細柾目（メイプル）, 19 大板目（メイプル）。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
 
@@ -492,14 +492,14 @@ const STICKER_ROUGHNESS = 0.55; // ステッカーの表面の粗さ。塗装の
  * 材質に、木目・加工・マーブル模様・ステッカーを描き足す。面は増やさない。
  * kind・depth = 木目の種類と濃さ、under = 杢の下に重ねる柾目の濃さ（0 = なし、1〜3）、cut = 木目のパターン（guitar_rules.js の woodCuts）、porous = 塗膜で埋まっていない導管の艶を落とすか、age = 加工、marble = ピックガードの模様、stain = 藍染め、stickers = { front, back }（uniform）
  */
-export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0, glass = 0 }, stickers) {
+export function surface(material, { kind = 0, hotei = 0, depth = 1, age = 0, marble = 0, stain = 0, metallic = 0, under = 0, cut = 0, porous = 0, glass = 0 }, stickers) {
   const glitter = age === 5 ? 1 : 0; // 「ラメ」は加工の1つとして選ぶが、使い込んだ加工とは別に描く
   if (glitter) age = 0;
   const own = material.onBeforeCompile, ownKey = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : ''; // 先に書き換えてある材質（オイルスリック）には重ねる
-  const key = `${ownKey}${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}`;
+  const key = `${ownKey}${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}-${hotei}`;
   material.customProgramCacheKey = () => key;
   Object.assign(material.defines ??= {}, { GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
-    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, POROUS: porous, GLASS: glass, STICKER_SIDES });
+    NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, HOTEI: hotei, POROUS: porous, GLASS: glass, STICKER_SIDES });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader, renderer) => {
     own.call(material, shader, renderer);
@@ -527,19 +527,10 @@ export function surface(material, { kind = 0, depth = 1, age = 0, marble = 0, st
   diffuseColor.rgb = stain(vWood, diffuseColor.r);
 #endif
 diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.29)) * NECK_UNDER), vec3(1.0, 1.25, 1.5)); // 杢のヘッドの下の柾目
-#if GRAIN_KIND == 12
-  {
-    const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
-    float d = 1.0;
-    for (int i = 0; i < ${G_RECTS.length}; i++) {
-      vec2 q = max(bars[i].xy - vWood.xy, vWood.xy - bars[i].zw);
-      d = min(d, max(q.x, q.y));
-    }
-    float soft = max(fwidth(vWood.x) + fwidth(vWood.y), 0.0002) * 0.5;
-    float pale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, pale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
-  }
-#elif GRAIN_KIND > 5 && GRAIN_KIND < 13
+#if HOTEI
+  float hoteiPale = step(0.52, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))); // 明るい塗装は黒い線。杢で色が変わる前の塗装で決める
+#endif
+#if GRAIN_KIND > 5 && GRAIN_KIND < 12
   float tilt = look.y * 1.6 + look.x;
   float light = clamp(0.5 + (dyed(vWood, tilt) - 0.5) * GRAIN_DEPTH, 0.0, 1.0);
   vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 0.7 + diffuseColor.rgb * 0.12;
@@ -566,6 +557,18 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
 #else
   diffuseColor.rgb *= pow(vec3(shade), vec3(1.0, 1.25, 1.5));
 #endif
+#endif
+#if HOTEI
+  {
+    const vec4 bars[${G_RECTS.length}] = vec4[${G_RECTS.length}](${G_RECTS.map(vec4).join(', ')});
+    float d = 1.0;
+    for (int i = 0; i < ${G_RECTS.length}; i++) {
+      vec2 q = max(bars[i].xy - vWood.xy, vWood.xy - bars[i].zw);
+      d = min(d, max(q.x, q.y));
+    }
+    float soft = max(fwidth(vWood.x) + fwidth(vWood.y), 0.0002) * 0.5;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(${linear(G_TONES[1])}, ${linear(G_TONES[0])}, hoteiPale), (1.0 - smoothstep(-soft, soft, d)) * min(1.0, float(GRAIN_DEPTH)));
+  }
 #endif
 #if METALLIC == 2
   {
