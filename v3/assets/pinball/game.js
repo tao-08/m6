@@ -205,8 +205,10 @@ export class Game {
       const n = this.add(this.jackpot * (this.parade > 0 ? 2 : 1), x, y, 'JACKPOT');
       this.emit('jackpot', { n, key });
       if (!SHOTS.some((s) => this.multi.lit[s])) {
-        this.multi.super = true;
-        this.emit('superLit', {});
+        if (this.balls.length + this.pending.length >= 3) { // スーパーは 3 球以上の間だけ
+          this.multi.super = true;
+          this.emit('superLit', {});
+        } else this.relight();
       }
     }
     if (key === 'rampL' || key === 'rampR') this.progress('coaster');
@@ -313,8 +315,12 @@ export class Game {
     this.emit('extra', {});
   }
 
-  startMulti(balls) {
+  relight() {
     this.multi = { lit: { orbitL: true, rampL: true, rampR: true, orbitR: true }, super: false };
+  }
+
+  startMulti(balls) {
+    this.relight();
     this.saveLeft = Math.max(this.saveLeft, 15);
     for (let i = 0; i < balls; i++) this.pending.push({ t: 0.7 + i * 0.8 });
   }
@@ -334,7 +340,7 @@ export class Game {
       if (this.multi.super) {
         const n = this.add(this.jackpot * 4, L.HAUNT.x, L.HAUNT.y, 'SUPER JACKPOT');
         this.jackpot = Math.min(JACKPOT_MAX, this.jackpot + 50000);
-        this.multi = { lit: { orbitL: true, rampL: true, rampR: true, orbitR: true }, super: false };
+        this.relight();
         this.emit('super', { n });
       }
       return;
@@ -883,6 +889,7 @@ export class Game {
       return;
     }
     const left = this.balls.length + this.pending.length;
+    if (left === 2 && this.multi && this.multi.super) this.relight();
     if (left === 1 && this.multi) {
       this.multi = null;
       if (this.parade > 0) this.endParade();

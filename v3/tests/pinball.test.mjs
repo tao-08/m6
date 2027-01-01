@@ -114,6 +114,16 @@ for (let v = 700; v <= 1800; v += 100) {
   assert.strictEqual(seen(g, 'jackpot').length, 4);
   g.enterHaunt();
   assert.strictEqual(seen(g, 'super').length, 1);
+  // 2 球になったらスーパーは消えて、道が点き直す
+  for (const s of SHOTS) g.shot(s, 0, 0);
+  assert(g.multi.super);
+  g.saveLeft = 0;
+  g.pending = [{ t: 1 }];
+  g.balls = [{}, {}];
+  g.drain(g.balls[0]);
+  assert(!g.multi.super && g.multi.lit.rampL);
+  for (const s of SHOTS) g.shot(s, 0, 0);
+  assert(!g.multi.super && g.multi.lit.rampL);
 }
 
 // LUCK をそろえると次のミラーハウスで抽選、提灯をそろえると花火タイム。鏡に入った球はもう片方から出る
