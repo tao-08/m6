@@ -34,13 +34,13 @@ const WIRING = {
 export const wiringOf = (pre, shape) => WIRING[pre][shape];
 /** 形のつまみの役目。count = 絵のつまみの数 */
 export const potsOf = (spec, count) => (count === 2 && spec.two || spec.pots).split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
-/** つまみの役目の名前。roles = その楽器の役目の並び、eq = TRBX の電池で動く回路、on = そのアクティブ側 */
-export function knobName(roles, name, { eq = false, on = true } = {}) {
+/** つまみの役目の名前。roles = その楽器の役目の並び、eq = TRBX の電池で動く回路、on = そのアクティブ側、master = グレッチのように全体の音量・トーンがある形 */
+export function knobName(roles, name, { eq = false, on = true, master = false } = {}) {
   if (eq) return { V: 'マスターボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'マスタートーン' }[name];
   const [kind, n] = name;
   if (kind === 'B' || kind === 'M' || kind === 'F') return { B: 'ベース', M: 'ミドル', F: 'ブレンド' }[kind];
   const text = kind === 'V' ? 'ボリューム' : 'トーン';
-  if (n === undefined) return `マスター${text}`;
+  if (n === undefined) return master ? `マスター${text}` : text; // マスターは グレッチ（全体の音量・トーン）だけ
   return `${n === '0' ? 'フロント' : roles.includes('V0') ? 'リア' : 'センター・リア'}${text}`;
 }
 /** n 番目のつまみが、真ん中を基準に上げ下げするものか（電池で動く形の低音・中音・高音とバランサー） */
