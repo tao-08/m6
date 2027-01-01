@@ -556,7 +556,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + up + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
     b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + up + 0.018, turn), metal);
   } else if (kind === 'single') {
-    b.add(roundPlate(w, h, h / 2 - 0.0005, 0.008, x, y, front + up + 0.008, turn), hex);
+    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0068, 0.0012, 0, x, y, front + up + 0.008, turn, 10), hex); // 縁を丸める
     for (let i = 0; i < 6; i++) {
       const d = (i - 2.5) * w * 0.128;
       magnet(b, x + d * Math.cos(turn), y + d * Math.sin(turn), front + up + 0.0163, '#a9adb6', detail);
