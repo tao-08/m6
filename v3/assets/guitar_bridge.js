@@ -95,6 +95,8 @@ function threadedSaddle(b, t, x, y, f, wide, metal, { out = 0.0057, z = 0.0174, 
  * 壁は中央が高く、両端の柱の手前で板まで下りる。2本の柱に載り、胴やピックガードから浮く。
  * low = 板の下の面、thick = 板の厚み、high = 壁の高さ。返す値は [ネック側の壁の外の面, 後ろの壁の外の面]
  */
+// ジャズマスターのブリッジは少し後ろへ。実物はリアのピックアップとの間が約13mm（ジャガーは別の配置）
+const jazzBack = (p) => (p.gtShape === 3 && p.gtGuard !== 1 ? 0.003 : 0);
 function channelBridge(b, t, { y, f, low, thick, high }) {
   const [w, h, wall, post] = [88 * MM, 19 * MM, 1.5 * MM, 36.5 * MM];
   t.plate(w, h, h * 0.47, 0, y, f + low, f + low + thick);
@@ -554,9 +556,10 @@ export function detailedBridge(b, kind, c, p, at) {
   if (kind === 'offset') { // 両端の丸い台に、ねじ山の駒が6つ
     const saddle = forColor(metal, (m) => (c.saddleColor && m === METALS[0] ? c.saddleColor : m));
     const [z, out] = [0.0186, 0.0048]; // 駒の中心の高さと太さ
-    const [, back] = channelBridge(b, t, { y: y - 0.001, f, low: 0.0121, thick: 0.0015, high: 0.0068 });
+    const seat = y - jazzBack(p);
+    const [, back] = channelBridge(b, t, { y: seat - 0.001, f, low: 0.0121, thick: 0.0015, high: 0.0068 });
     return xs.map((x, i) => {
-      const yi = y + STAGGER[i] * 0.7 + 0.0018;
+      const yi = seat + STAGGER[i] * 0.7 + 0.0018;
       threadedSaddle(b, t, x, yi, f, step * 0.94, saddle, { out, z, thread: 0.0013 });
       intonationScrew(t, x, yi - 0.0042, back, f + 0.0168, metal);
       t.barY(0.0011, 0.0025, x, yi + 0.005, f + 0.0168, t.dim(0.15)); // 駒を抜けたネジの先
@@ -630,9 +633,10 @@ export function detailedBridge(b, kind, c, p, at) {
     return xs.map(() => [[y, TOP]]);
   }
   if (kind === 'mustang') { // ムスタング型。溝を切った丸い筒の駒が6つ。前後の反った壁の間に並び、後ろの壁のネジで前後を合わせる
-    const [, back] = channelBridge(b, t, { y: y - 0.001, f, low: 0.0119, thick: 0.0012, high: 0.0068 });
+    const seat = y - jazzBack(p);
+    const [, back] = channelBridge(b, t, { y: seat - 0.001, f, low: 0.0119, thick: 0.0012, high: 0.0068 });
     return xs.map((x, i) => {
-      const yi = y + STAGGER[i] * 0.7 + 0.0018;
+      const yi = seat + STAGGER[i] * 0.7 + 0.0018;
       const wide = step * 0.94;
       t.barX(0.0047, wide, x, yi, f + 0.018, metal, 18);
       for (const d of [-0.3, 0.3]) t.barX(0.0049, 0.0007, x + d * wide, yi, f + 0.018, t.dim(0.3), 18); // 弦の溝の両わきの筋
