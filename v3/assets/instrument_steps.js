@@ -119,9 +119,10 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   const fresh = () => ({ step: { gt: 'body', ba: 'body' }, card: { gt: 0, ba: 0 }, wood: {}, neck: {}, painted: {}, board: {}, figure: {}, varnished: {}, seated: {}, screwed: {} });
   const pre = () => sim.kind();
-  let seat = 0; // ノブを付ける所
+  let seat = 0; // ノブを付ける所。-1 は全部
+  let landing = []; // いま初めてノブを付けた所
   let glance = false; // 胴の塗装の艶を選ぶ欄を出している（胴に光が映る角度から見る）
-  let zoom = ''; // 寄って見る欄を出している。'tip' = スイッチの先、'neck' = ネックのネジ
+  let zoom = ''; // 寄って見る欄を出している。'tip' = スイッチの先（後ろの数字は、選んだスイッチの番号）、'neck' = ネックのネジ
   const value = (name) => sim.parts()[pre() + name];
   const headless = () => pre() === 'gt' && FaceParts.HEADLESS_GT.includes(value('Shape'));
   const acoustic = () => pre() === 'gt' && value('Shape') === FaceParts.ACOUSTIC;
@@ -221,8 +222,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
 
   /** 工程ごとの見る所 { spot: 高さの名前（または y）, dx・dy ずらす分(m), w・h 写す広さ(m), yaw, pitch }。behind = 裏から */
   function viewOf(id, behind = false) {
-    const tip = zoom === 'tip' && id === 'knob' && sim.object()?.children[0].userData.spots.tip;
-    if (tip) return { yaw: 0.2, pitch: -0.45, spot: 'tip', dx: tip.x, w: 0.11, h: 0.13 }; // 小さい部品なので寄る
+    const { spots, choices } = sim.object()?.children[0].userData || {};
+    const tip = zoom.startsWith('tip') && id === 'knob' && (choices?.tips[zoom.slice(3)] || spots?.tip);
+    if (tip) return { yaw: 0.2, pitch: -0.45, y: tip.y, dx: tip.x, w: 0.11, h: 0.13 }; // 小さい部品なので寄る
     if (zoom === 'neck' && id === 'join') return { yaw: Math.PI + 0.5, pitch: 0.3, spot: 'plate', w: 0.13, h: 0.16 };
     if (glance && id === 'paint') return { ...viewAt(id, behind), yaw: -0.45, pitch: -0.5 }; // 前の灯り（instrument_real.js の lamps）が映る向き
     return viewAt(id, behind);
@@ -448,14 +450,14 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const grain = keep === undefined ? chosen ?? (INSTRUMENT_BURST_SWATCHES[color] ? own.figure[p] ?? 0 : 0) : keep ? chosen || own.figure[p] || woodOf().grain : 0;
     sim.setParts({ [`${p}Color`]: color, [`${p}Grain`]: grain, ...(first ? { [`${p}BodyFinish`]: 0, ...(apart() ? {} : { [`${p}NeckFinish`]: 0 }) } : {}) });
   }
-  /** n か所目に kind のノブを付ける。軸の上へ落とす */
+  /** n か所目（-1 は全部）に kind のノブを付ける。軸の上へ落とす */
   function pickKnob(n, kind) {
-    const p = pre();
-    const value = knobsWith(sim.parts(), p, knobCount(), n, kind);
-    const same = value === sim.parts()[`${p}Knobs`] && !sim.parts()[`${p}Knob`];
-    (own.seated[p] ||= [])[n] = true;
-    if (!same) sim.setParts({ [`${p}Knob`]: 0, [`${p}Knobs`]: value });
-    else { sim.redraw(); drop([n]); }
+    const p = pre(), spots = n < 0 ? Array.from({ length: knobCount() }, (_, i) => i) : [n];
+    const [all, each] = n < 0 ? [kind, 0] : [0, knobsWith(sim.parts(), p, knobCount(), n, kind)];
+    landing = spots.filter((i) => !own.seated[p]?.[i]);
+    for (const i of spots) (own.seated[p] ||= [])[i] = true;
+    if (each !== sim.parts()[`${p}Knobs`] || all !== sim.parts()[`${p}Knob`]) sim.setParts({ [`${p}Knob`]: all, [`${p}Knobs`]: each });
+    else { sim.redraw(); drop(spots); }
   }
   /** 選ばずに進んだ所には、今のノブを付ける */
   function seatRest(only = null) {
@@ -547,13 +549,15 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const count = knobCount();
     if (!count) return [];
     seat = Math.min(seat, count - 1);
-    const n = seat;
-    const group = sim.groups.knobAt(n, own.seated[pre()]?.[n], (kind) => pickKnob(n, kind));
+    const n = count > 1 ? seat : 0;
+    const spots = n < 0 ? Array.from({ length: count }, (_, i) => i) : [n];
+    const same = spots.every((i) => own.seated[pre()]?.[i]) && new Set(spots.map((i) => knobAt(sim.parts(), pre(), i))).size === 1;
+    const group = sim.groups.knobAt(spots[0], same, (kind) => pickKnob(n, kind));
     const names = knobNamesOf(sim.parts(), pre(), count);
     if (count > 1) {
-      group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...Array.from({ length: count }, (_, i) => el('button', {
+      group.querySelector('.isim-thumbs').before(el('div', { class: 'tabs isim-tabs isim-knob-seats' }, ...['すべて', ...names].map((name, k) => [name, k - 1]).map(([name, i]) => el('button', {
         type: 'button', class: i === n ? 'tab is-active' : 'tab', 'aria-pressed': String(i === n), on: { click: () => pickSeat(i) },
-      }, names[i]))));
+      }, name))));
     }
     return [group];
   }
@@ -622,7 +626,7 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
     const { key, group } = list[at];
     const rank = stepIndex(current().id) * 100 + at;
     const shine = group.classList.contains('isim-glance');
-    const near = ['tip', 'neck'].find((name) => group.classList.contains(`isim-zoom-${name}`)) || '';
+    const near = (['tip', 'neck'].find((name) => group.classList.contains(`isim-zoom-${name}`)) || '') + (group.dataset.seat || '');
     if (shine !== glance || near !== zoom) {
       [glance, zoom] = [shine, near];
       const { id } = current();
@@ -791,8 +795,9 @@ export function createSteps({ sim, stepsEl, navEl, el }) {
       const keep = sim.here(); // 自分で決めた視点は、選んだあとも変えない
       const patterned = current().id === 'figure' && names.includes('Grain');
       if (patterned) (own.pattern ||= {})[pre()] = NATURAL.includes(next[`${pre()}Grain`]) ? undefined : next[`${pre()}Grain`];
-      if (current().id === 'knob' && names.includes('Knobs')) {
-        const put = seats().flatMap((_, n) => (knobAt(next, pre(), n) !== knobAt(sim.parts(), pre(), n) ? [n] : []));
+      if (current().id === 'knob' && (names.includes('Knobs') || names.includes('Knob'))) {
+        const put = seats().flatMap((_, n) => (knobAt(next, pre(), n) !== knobAt(sim.parts(), pre(), n) || landing.includes(n) ? [n] : []));
+        landing = [];
         change();
         drop(put);
       } else if (current().id !== 'done' && names.every((name) => name === 'String' || name === 'Wrap')) change(); // 弦は最後に張るので、まだ見えない

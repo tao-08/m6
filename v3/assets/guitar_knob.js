@@ -27,6 +27,8 @@ const KNURLS = {
   abalone: { r: 9.5, tall: 16, band: [0.03, 0.8], dome: 0.6, cells: [72, 10], shell: 7.9 }, // 上に貝をはめたもの。shell = 貝の半径
   domeBass: { r: 8.4, tall: 15, band: [0.03, 0.72], dome: 2.6, cells: [48, 6] }, // 面の数の残りが少ない TRBX 用
   domeLight: { r: 9, tall: 16, band: [0.03, 0.72], dome: 2.8, cells: [36, 5], sides: 18 }, // 同じく、パシフィカ用
+  stackLow: { r: 12.5, tall: 10.8, band: [0.04, 0.93], dome: 0, cells: [72, 6], sides: 32, hex: true }, // 2段のつまみ。売られている部品の寸法
+  stackTop: { r: 9.6, tall: 13.1, band: [0.08, 0.68], dome: 2.6, cells: [56, 6], sides: 28 },
 };
 /** ひし形の刻みの帯。軸は y、半径 r、下の端 low から上の端 high まで。deep = 谷の深さ */
 export function diamondBand(r, deep, low, high, around, rows) {
@@ -49,7 +51,7 @@ export function diamondBand(r, deep, low, high, around, rows) {
 }
 export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const fine = detail > 2;
-  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24, shell } = KNURLS[kind];
+  const { r: wide, tall: height, band, dome, cells: [around, rows], sides = around > 60 ? 48 : 24, shell, hex } = KNURLS[kind];
   const [r, tall] = [wide * MM, height * MM];
   const [low, high] = [tall * band[0], tall * band[1]];
   const add = (g, hex = color) => b.add(g.rotateX(PI / 2).translate(x, y, z), hex, { finish: 'metal' });
@@ -71,7 +73,7 @@ export function knurledKnob(b, { kind, x, y, z, color, detail }) {
   const g = diamondBand(r, deep, low, high, around, rows);
   add(g, darker(color, 0.06));
   const screw = (geo, out, hex) => add(geo.translate(0, (kind === 'round' ? low + 0.6 * MM : tall * 0.36), r + out * MM).rotateY(0.6), hex);
-  if (dome > 1) { // 六角の穴の黒いネジ
+  if (dome > 1 || hex) { // 六角の穴の黒いネジ
     screw(new THREE.CircleGeometry(2 * MM, 14), 0.16, '#2a2a2e');
     screw(new THREE.CircleGeometry(1 * MM, 6), 0.24, '#050506');
   } else {
@@ -113,6 +115,18 @@ export const PRINTED = {
     print: { line: [[12.75, 1.3], [11.75, 10.8]], tall: 2.6, from: 0, rim: 10.4 },
     top: [12.32, 10], finish: 'knob',
   },
+  // 上半分の縁を縦にえぐったスピードノブ。notch = [本数, 下の端, 幅の半分, 深さ]、print の edge = 数字の下の目盛りの長さ
+  notch: {
+    parts: [], wall: [[12.9, 0], [11.75, 11.9], [11.4, 12.3]], notch: [12, 6.3, 1.5, 1.35],
+    print: { line: [[12.87, 0.3], [12.27, 6.5]], tall: 2.6, from: 0, edge: 1.5 },
+    top: [12.3, 7.4], bowl: [5.9, 5, 2.8], finish: 'knob',
+  },
+  // ベルノブ（レスポールなど）: 薄いつばから、なめらかに細くなる胴。上はくぼんで、中に軸の受けが立つ
+  bell: {
+    parts: [[[12.9, 0], [12.9, 0.7]], [[12.9, 0.7], [10, 4.1]], [[10, 4.1], [9.1, 5.3], [8.4, 7], [8, 9], [7.9, 10.6], [8.1, 11.9], [7.8, 12.3]]],
+    print: { line: [[12.8, 0.82], [10, 4.1]], tall: 2.3, from: 0, edge: 1.1 },
+    top: [12.3, 7.8], bowl: [5.8, 6, 3], finish: 'knob',
+  },
 };
 /** 上の円板。旋盤の跡で、光が扇形に走る */
 function spunDisc(put, r, z, hex, finish = 'metal') {
@@ -150,12 +164,44 @@ export function placer(b, { x, y, z, turn = 0, lefty }) {
   put.ink = (g, hex, finish = 'plastic') => put(g.scale(lefty ? -1 : 1, 1, 1), hex, finish);
   return put;
 }
+/** 縁をえぐった側面と、その上の面 */
+function notched(put, wall, [count, low, half, deep], inner, sides, hex, finish) {
+  const [[r0], [r1, edge], [r2, top]] = wall;
+  const rows = [0, low, low + half * 0.35, low + half * 0.7, low + half, edge, top];
+  const across = [-1, -0.92, -0.7, -0.38, 0, 0.38, 0.7, 0.92, 1];
+  const wide = half / r1, step = PI * 2 / count; // wide = えぐりの幅の半分の角度
+  const angles = Array.from({ length: count }, (_, n) => [...across.map((t) => [n * step + t * wide, t]), ...[0.33, 0.67].map((t) => [n * step + wide + t * (step - wide * 2), 1])]).flat();
+  const ring = (z) => angles.map(([a, t]) => {
+    const r = z > edge ? r2 : r0 + (r1 - r0) * z / edge;
+    const d = r - deep * Math.sqrt(Math.max(0, 1 - t * t - Math.max(0, (low + half - z) / half) ** 2));
+    return [Math.cos(a) * d, Math.sin(a) * d, z];
+  });
+  const join = (rings) => { // 組の中はなめらか
+    const n = angles.length, g = new THREE.BufferGeometry(), index = [];
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const [p, q] = [j * n + i, j * n + (i + 1) % n]; index.push(p, q, q + n, p, q + n, p + n); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(rings.flat(2).map((v) => v * MM), 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    put(g, hex, finish);
+  };
+  join(rows.slice(0, -1).map(ring));
+  join([ring(edge), ring(top)]);
+  const flat = new THREE.Shape(ring(top).map(([x, y]) => new THREE.Vector2(x * MM, y * MM)));
+  flat.holes.push(new THREE.Path(Array.from({ length: sides }, (_, i) => { const a = i / sides * PI * 2; return new THREE.Vector2(Math.sin(a) * inner * MM, -Math.cos(a) * inner * MM); }))); // 中の面（lathed）と頂点をそろえ、すき間を作らない
+  put(new THREE.ShapeGeometry(flat).translate(0, 0, top * MM), hex, finish);
+}
 /** kind = PRINTED の名前、text = 上の文字、disc = 上の金属の円板の色、ink = 数字の色、finish = 樹脂の質感 */
 export function printedKnob(b, kind, { hex, text, disc, ink = '#eeeade', textInk, finish = PRINTED[kind].finish, ...at }) {
-  const { parts, ribs: rib, print, top: [top, wide], label, sides = 32 } = PRINTED[kind];
+  const { parts, ribs: rib, print, top: [top, wide], label, wall, notch, bowl, sides = 32 } = PRINTED[kind];
   const put = placer(b, at);
   for (const line of parts) put(lathed(line, sides), hex, finish);
   if (rib) ribs(put, rib, hex, finish);
+  if (wall) notched(put, wall, notch, wide, sides, hex, finish);
+  if (bowl && hex === '#141212') put(lathed([[wide, top], [0, top]], sides), hex, finish); // 黒は透けないので、くぼみが見えない
+  else if (bowl) {
+    const [r, deep, post] = bowl, floor = top - deep;
+    for (const line of [[[wide, top], [r + 0.5, top], [r, top - 0.5]], [[r, top - 0.5], [r - 0.4, floor]], [[r - 0.4, floor], [post, floor]], [[post, floor], [post, top - 1.6]], [[post, top - 1.6], [post * 0.92, top - 1.2], [post * 0.6, top - 0.95], [0, top - 0.85]]]) put(lathed(line, sides), hex, finish);
+  }
   if (disc) spunDisc(put, wide, top + 0.03, disc);
   if (label && text) put.ink(strokes(lettering(text, label.tall, text.length > 4 ? 0.55 : 0.62), label.tall * 0.15, (u, v) => [u * MM, (v - label.tall / 2) * MM, (top + 0.09) * MM]), textInk || label.color);
   // 数字は外から読む向き。0 と 10 の間を手前に空ける
@@ -173,8 +219,9 @@ export function printedKnob(b, kind, { hex, text, disc, ink = '#eeeade', textInk
   const low = (length - print.tall) / 2;
   for (let n = print.from; n <= 10; n++) {
     const slope = onSlope(angle(n));
-    const shift = kind === 'speed' ? 0.7 : Math.max(0.2, low);
+    const shift = print.edge ? print.edge + 0.6 : kind === 'speed' ? 0.7 : Math.max(0.2, low);
     put.ink(strokes(lettering(String(n), print.tall), print.tall * 0.14, (u, v) => slope(u, v + shift)), color);
+    if (print.edge) for (const a of n < 10 ? [angle(n), angle(n + 0.5)] : [angle(n)]) put.ink(strokes([[[0, 0.25], [0, print.edge]]], 0.34, onSlope(a)), color);
     if (print.ticks && n < 10) put.ink(strokes([[[0, 0.5], [0, length - 0.5]]], 0.28, onSlope(angle(n + 0.5))), color);
     if (print.rim) put.ink(strokes([[[0, 0], [0, -1.7]]], 0.35, (u, v) => { const a = angle(n) + u / print.rim; return [Math.cos(a) * (print.rim + v) * MM, Math.sin(a) * (print.rim + v) * MM, (top + 0.05) * MM]; }), color);
   }
@@ -262,6 +309,16 @@ export function woodKnob(b, { hex, ...at }) {
   put(lathed([[9.3, 0], [9.5, 0.4], [9.5, 11.6], [9.2, 13.4], [8.3, 14.9], [6.8, 15.7], [4, 16.1], [0, 16.2]], 40), hex, 'panel');
   put(new THREE.CircleGeometry(0.8 * MM, 12).translate(0, 6.2 * MM, 15.98 * MM), '#f4f2ee', 'plastic');
   put(new THREE.CircleGeometry(1.6 * MM, 14).rotateX(PI / 2).translate(0, -9.53 * MM, 6 * MM), '#0b0706', 'plastic'); // 留めるネジの穴
+}
+/** 広いつばの上に、細い縦の刻みの入った円すい台を載せた金属のつまみ。つばの直径 25mm（推測）に、写真の比率を合わせた */
+export function saucerKnob(b, { hex, ...at }) {
+  const put = placer(b, at);
+  const metal = (line) => put(lathed(line, 48), hex, 'metal');
+  metal([[12.5, 0], [12.5, 1.7]]);
+  metal([[12.5, 1.7], [12.3, 2.1], [11.2, 3.2], [9.9, 4.9], [9, 5.4]]);
+  ribs(put, [[9.7, 4.9], [8.9, 14.4], 72, 0.45], hex, 'metal');
+  metal([[8.4, 14.3], [8.9, 14.4], [8.8, 14.8], [8.4, 15.1]]);
+  metal([[8.4, 15.1], [0, 15.3]]);
 }
 /** 黒い金属の筒に、光る細い縁（ヤマハ BB） */
 export function rimmedKnob(b, { metal, hex = '#63666d', ...at }) {

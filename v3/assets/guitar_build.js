@@ -32,7 +32,7 @@ import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules, FLOOR } from './guitar_tail_parts.js';
 import { mustangVibrato, mustangWrap, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
-import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
+import { chosenKnob, knobAt, knobColorAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
@@ -627,7 +627,7 @@ function stringed(p, bass, detail = 1) {
   for (const [n, [x, y, r]] of knobs.entries()) {
     const full = halfway(pre, bass ? FIVE_OF[p.baShape] ?? p.baShape : p.gtShape, n, knobs.length) ? 0 : FULL;
     const kind = knobAt(p, pre, n);
-    const own = { ...p, [`${pre}Knob`]: kind };
+    const own = { ...p, [`${pre}Knob`]: kind, [`${pre}KnobColor`]: knobColorAt(p, pre, n) };
     owns.push(own);
     const knobFrom = b.size();
     knobSpans.push([knobFrom, overGuard(x, y) && !draped ? guardLift : archAt(x, y)]);
@@ -1009,7 +1009,7 @@ function stringed(p, bass, detail = 1) {
   const switchSpans = []; // [始め, 持ち上げる高さ(x, y)]
   b.part('switch');
   const switchesFrom = b.size();
-  const tip = p.real ? tipOf(p, pre) : null; // 選んだスイッチの先
+  const tipFor = (n) => (p.real ? tipOf(p, pre, n) : null); // 選んだスイッチの先
   let tipSpot = null; // 先を付けられるスイッチの1つ目
   const levers3d = [...presets]; // 切り替えの、動く部分の頂点（instrument_turn.js）
   if (c && (!c.switchesOnGuard || guard === 2)) {
@@ -1032,7 +1032,7 @@ function stringed(p, bass, detail = 1) {
     const levers = c.toggles || (c.toggle ? [c.toggle] : []);
     const [firstTip] = [...levers.map((toggle) => toggle.at), ...(c.slots || []).map(([sx, sy, sw, sh]) => [sx + sw / 2, sy + sh / 2])];
     if (firstTip) tipSpot = { x: firstTip[0] * u, y: -firstTip[1] * u };
-    for (const toggle of levers) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail, head: tip }), (toggle.plate || 12) * u, 'toggle');
+    for (const [n, toggle] of levers.entries()) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail, head: tipFor(n) }), (toggle.plate || 12) * u, 'toggle');
     for (const spot of c.slideSwitches || []) put(spot, (to, at) => mustangSlide(to, at), undefined, 'slide');
     for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], lean: c.miniLean, detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
@@ -1048,7 +1048,7 @@ function stringed(p, bass, detail = 1) {
         to.part(before);
         // 溝の真ん中を軸に振れるので、寄っている側へ倒れる
         const moving = { from: to.size(), along: along * u, slot: sh * u };
-        leverSwitch(to, [x, y, z], { dir, tilt: 0.1 + along / sh * 0.9, color, kind, metal, detail, head: tip });
+        leverSwitch(to, [x, y, z], { dir, tilt: 0.1 + along / sh * 0.9, color, kind, metal, detail, head: tipFor(i) });
         return moving;
       }, undefined, 'blade', dir);
     });
@@ -2047,8 +2047,10 @@ function stringed(p, bass, detail = 1) {
     button: own?.tuner?.color || metal,
     knob: knobSpot && (c?.knobClear ? '#141212' : c?.knurl && !c.knobKind ? metal : c?.knobKind?.hex || c?.knobColor || metal),
     paintKnob: owns.some((own) => paintsKnob(own, pre, c)),
+    knobLooks: owns.map((own) => ({ paint: paintsKnob(own, pre, c), metal: metalKnob(own, pre, c) })), // 場所ごと
     metalKnob: owns.some((own) => metalKnob(own, pre, c)),
     screws: [...b.screws?.used || []],
+    tips: p.real && tipSpot && c.toggles ? c.toggles.map(({ at: [x, y] }) => spotAt({ x: x * u, y: -y * u })) : [], // 2本以上ある形の、スイッチの場所
     tip: firstTip && (firstTip.tip === 'metal' ? metal : firstTip.color || metal),
   };
   let carry; // 板が無い、つまみが胴に付く形は undefined

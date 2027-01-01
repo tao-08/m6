@@ -13,7 +13,7 @@ const { headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await imp
 const { soundOf } = await import('../assets/instrument_sound.js');
 const { bodyOf } = await import('../assets/guitar_shapes.js');
 
-const { KNOB_SPOTS, knobAt, withKnobAt } = await import('../assets/guitar_choice.js');
+const { KNOB_SPOTS, knobAt, withKnobAt, knobColorAt, knobColorsWith, tipAt, tipsWith } = await import('../assets/guitar_choice.js');
 const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
 
 const range = (key) => FaceParts.FIELDS[key][1];
@@ -109,6 +109,16 @@ for (const pre of ['gt', 'ba'].filter((_, i) => !step || i === step - 1)) {
     const bare = at(withKnobAt(0, 0, 1));
     assert.ok(faces(bare) < faces(at(0)), `${pre}: 1か所だけ「なし」にできない`);
   }
+  // 場所ごとの色。1桁に1か所。全部まとめて選んだ色は持ち直し、知らない番号は標準に戻す
+  for (const [name, at, put, count, shape] of [['KnobColor', knobColorAt, knobColorsWith, KNOB_SPOTS, 2], ...(pre === 'gt' ? [['Tip', tipAt, tipsWith, 3, 24]] : [])]) {
+    const key = pre + name, top = range(key), read = (p) => Array.from({ length: count }, (_, n) => at(p, pre, n));
+    const one = put({ [key]: 3 }, pre, count, 1, 5);
+    assert.deepEqual(read({ [`${key}s`]: one }), Array.from({ length: count }, (_, n) => (n === 1 ? 5 : 3)));
+    assert.deepEqual([read({ [key]: 3 }), read({ [`${key}s`]: 31 })], [Array(count).fill(3), Array(count).fill(0)]);
+    assert.equal(Array.from({ length: count }).reduce((v, _, n) => put({ [`${key}s`]: v }, pre, count, n, top), 0), range(`${key}s`));
+    const look = (more) => hash(make(pre, shape, more)), mixed = [0, 1].map((n) => look({ [`${key}s`]: put({}, pre, count, n, 6) }));
+    assert.equal(new Set([look({}), look({ [key]: 6 }), ...mixed]).size, 4, `${key}: 1か所の色だけが替わらない`);
+  }
   // どの形でも描ける。付かないペグは標準のまま
   for (let shape = 0; shape <= range(`${pre}Shape`); shape++) {
     if (hidden(`${pre}Shape`, shape)) continue;
@@ -181,8 +191,8 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
   // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
-  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [11, 11]);
-  for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
+  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [17, 17]);
+  for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true], [23, true], [24, true], [25, false], [26, false]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
   assert.ok(make('gt', 1, { gtGuard: 1 }).userData.choices.metalKnob && make('ba', 7).userData.choices.metalKnob && !make('gt', 2).userData.choices.metalKnob);
   assert.ok(oily('gt', { gtPuR: 3, gtPuRing: 8 }) > 20, 'エスカッション');
   for (const t of [0, 0.08, 0.18, 0.36, 0.5]) assert.ok(isOil(darker(OIL, t)));
