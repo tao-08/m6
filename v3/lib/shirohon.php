@@ -9,6 +9,8 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/special.php';
+require_once __DIR__ . '/repository.php';
+require_once __DIR__ . '/import/text.php';
 
 /** 突き合わせ用の形: 全角半角をそろえ、空白を取り、よく混ざる異体字を1つにする */
 function shirohon_norm(string $name): string
@@ -20,23 +22,87 @@ function shirohon_norm(string $name): string
     return strtr($name, ['齋' => '斉', '齊' => '斉', '斎' => '斉', '髙' => '高', '﨑' => '崎', '濵' => '浜', '濱' => '浜', '德' => '徳', '邊' => '辺', '邉' => '辺', '澤' => '沢', '廣' => '広', '藏' => '蔵']);
 }
 
-/** 名前 → member_id。同じ形の人が2人以上なら決めない（違う人に付けるより、確認画面で直すほうがよい） */
-function shirohon_match(array $members, string $name): ?int
+/**
+ * 同じ形の名前の部員が1人ならその人。2人以上なら決めない
+ * @param array $index load_member_index() の結果
+ */
+function shirohon_match(array $index, string $name): ?array
 {
     $key = shirohon_norm($name);
-    $hit = [];
-    foreach ($members as $id => $m) {
-        if (shirohon_norm((string)$m) === $key) {
-            $hit[] = (int)$id;
-        }
-    }
-    return $key !== '' && count($hit) === 1 ? $hit[0] : null;
+    $hit = $key === '' ? [] : array_values(array_filter($index, static fn($m) => shirohon_norm((string)$m['name']) === $key));
+    return count($hit) === 1 ? $hit[0] : null;
 }
 
-/** @return array<int, string> member_id => 名前 */
-function shirohon_members(PDO $pdo): array
+/** 白本に載っている学年 = 名前が一致した部員に多い入部年度の上位3つ */
+function shirohon_years(array $index, array $names): array
 {
-    return $pdo->query('SELECT member_id, name FROM member ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $count = [];
+    foreach (array_unique($names) as $name) {
+        $year = shirohon_match($index, $name)['year'] ?? 0;
+        if ($year) {
+            $count[$year] = ($count[$year] ?? 0) + 1;
+        }
+    }
+    arsort($count);
+    return count($count) < 3 ? [] : array_slice(array_keys($count), 0, 3); // 3つそろわないうちは絞らない
+}
+
+/**
+ * 読み取った名前を部員にあてる。同じ名前がいない、または3学年の外の人なら、3学年の中のいちばん近い人で補完する
+ *   近い = 名簿取り込みの「もしかして」で書き間違い・ふりがな一致と言える、か文字の半分以上が同じ。同じ近さが2人なら決めない
+ * @return array{0: string, 1: ?int, 2: string} 保存する name, member_id, read_name（補完したときの読み取ったままの名前）
+ */
+function shirohon_resolve(array $index, array $years, string $name): array
+{
+    $exact = shirohon_match($index, $name);
+    if ($exact && (!$years || !$exact['year'] || in_array($exact['year'], $years, true))) {
+        return [$name, $exact['id'], ''];
+    }
+    $key = member_key($name);
+    $pool = array_filter($index, static fn($m) => !$years || in_array($m['year'], $years, true));
+    $best = [];
+    foreach (member_suggest($key, $pool) as $c) {
+        $lev = mb_levenshtein($key, $c['key']);
+        $near = 1 - $lev / max(mb_strlen($key), mb_strlen($c['key']));
+        if ($c['strong'] || $near >= 0.5) {
+            $best[] = [[(int)$c['strong'], -$lev], $pool[$c['key']]];
+        }
+    }
+    usort($best, static fn($a, $b) => $b[0] <=> $a[0]);
+    if ($best && ($best[0][0] !== ($best[1][0] ?? null))) {
+        return [(string)$best[0][1]['name'], $best[0][1]['id'], $name];
+    }
+    return [$name, $exact['id'] ?? null, ''];
+}
+
+/** 全ページを取り込んだあとに、$last ページまでの名前をまとめて補完する。戻り値は補完した件数 */
+function shirohon_complete(PDO $pdo, int $id, int $last): int
+{
+    $index = load_member_index($pdo);
+    $load = static function (string $table, string $columns) use ($pdo, $id): array {
+        $st = $pdo->prepare("SELECT $columns, name, read_name FROM $table WHERE special_id = ? AND name <> ''");
+        $st->execute([$id]);
+        return $st->fetchAll();
+    };
+    $pages = $load('shirohon_page', 'page_no');
+    $ranks = $load('shirohon_rank', 'page_no, category');
+    $raw = static fn(array $r): string => (string)($r['read_name'] !== '' ? $r['read_name'] : $r['name']);
+    $years = shirohon_years($index, array_map($raw, array_merge($pages, $ranks)));
+    // IGNORE: 同じ部門に同じ人が2回になる行は、読み取ったままにする
+    $page = $pdo->prepare('UPDATE shirohon_page SET name = ?, member_id = ?, read_name = ? WHERE special_id = ? AND page_no = ?');
+    $rank = $pdo->prepare('UPDATE IGNORE shirohon_rank SET name = ?, member_id = ?, read_name = ? WHERE special_id = ? AND page_no = ? AND category = ? AND name = ?');
+    $done = 0;
+    foreach ([[$pages, $page], [$ranks, $rank]] as [$rows, $update]) {
+        foreach ($rows as $r) {
+            if ($r['page_no'] > $last) {
+                continue;
+            }
+            $new = shirohon_resolve($index, $years, $raw($r));
+            $update->execute([...$new, $id, $r['page_no'], ...(isset($r['category']) ? [$r['category'], $r['name']] : [])]);
+            $done += $new[2] !== '' ? 1 : 0;
+        }
+    }
+    return $done;
 }
 
 /**
@@ -85,13 +151,16 @@ function shirohon_read(string $path): array
     ], $schema, 4000, 120, 'claude-haiku-5-5'));
 }
 
-/** 順位の行を入れ直す（$ranks は shirohon_clean の形） */
-function shirohon_save_ranks(PDO $pdo, int $id, int $page, array $ranks, array $members): void
+/**
+ * 順位の行を入れ直す（$ranks は shirohon_clean の形）
+ * @param array $read 名前 => read_name。直していない名前は、補完の注意を残す
+ */
+function shirohon_save_ranks(PDO $pdo, int $id, int $page, array $ranks, array $index, array $read = []): void
 {
     $pdo->prepare('DELETE FROM shirohon_rank WHERE special_id = ? AND page_no = ?')->execute([$id, $page]);
-    $ins = $pdo->prepare('INSERT IGNORE INTO shirohon_rank (special_id, page_no, category, rank_no, name, member_id) VALUES (?, ?, ?, ?, ?, ?)');
+    $ins = $pdo->prepare('INSERT IGNORE INTO shirohon_rank (special_id, page_no, category, rank_no, name, member_id, read_name) VALUES (?, ?, ?, ?, ?, ?, ?)');
     foreach ($ranks as $r) {
-        $ins->execute([$id, $page, $r['category'], $r['rank'], $r['name'], shirohon_match($members, $r['name'])]);
+        $ins->execute([$id, $page, $r['category'], $r['rank'], $r['name'], shirohon_match($index, $r['name'])['id'] ?? null, $read[$r['name']] ?? '']);
     }
 }
 

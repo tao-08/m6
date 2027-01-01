@@ -1942,9 +1942,20 @@ check('途中終了: 交換を選んでいなくても対戦へ進む', [$q['pha
 
 echo "白本\n";
 require_once __DIR__ . '/../lib/shirohon.php';
-$ms = [1 => '斉藤弘汰', 2 => '高橋一郎', 3 => '同姓同名', 4 => '同姓 同名'];
-check('空白と異体字をそろえて当てる', [shirohon_match($ms, '齋藤 弘汰'), shirohon_match($ms, '髙橋一郎')], [1, 2]);
-check('同じ名前が2人・いない人・空は決めない', [shirohon_match($ms, '同姓同名'), shirohon_match($ms, '山田'), shirohon_match($ms, '')], [null, null, null]);
+$ms = [];
+foreach ([['斉藤弘汰', 2025, 'さいとうこうた'], ['垰田圭吾', 2025], ['日野佑香', 2026], ['村田侑斗', 2026], ['村田侑人', 2026], ['田中太郎', 2010], ['田中次郎', 2027]] as $i => [$n, $y]) {
+    $ms[member_key($n)] = ['id' => $i + 1, 'name' => $n, 'year' => $y, 'kana' => $n === '斉藤弘汰' ? 'さいとうこうた' : '', 'bands' => 0];
+}
+$years = shirohon_years($ms, ['斉藤弘汰', '垰田圭吾', '日野佑香', '村田侑斗', '田中次郎', '田中次郎', '田中太郎']);
+sort($years);
+check('3学年 = 一致した部員に多い入部年度', array_slice($years, 0, 2), [2025, 2026]);
+check('3学年そろわなければ絞らない', shirohon_years($ms, ['斉藤弘汰', '日野佑香']), []);
+$years = [2025, 2026, 2027];
+$r = static fn(string $n): array => shirohon_resolve($ms, $years, $n);
+check('空白と異体字をそろえて当てる', $r('齋藤 弘汰'), ['齋藤 弘汰', 1, '']);
+check('読み違い・ふりがなは補完する', [$r('垣田圭吾'), $r('さいとうこうた')], [['垰田圭吾', 2, '垣田圭吾'], ['斉藤弘汰', 1, 'さいとうこうた']]);
+check('3学年の外の人は、中の近い人にする', $r('田中太郎'), ['田中次郎', 7, '田中太郎']);
+check('同じ近さが2人・近い人がいなければ決めない', [$r('村田侑仁'), $r('わこちん')], [['村田侑仁', null, ''], ['わこちん', null, '']]);
 $c = shirohon_clean(['kind' => 'ranking', 'name' => 'x', 'ranks' => [['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => '', 'rank' => 1, 'name' => 'B'], ['category' => '癒し', 'rank' => 0, 'name' => 'C']]]);
 check('読み取り結果の重複・欠けた行は捨てる', [$c['name'], count($c['ranks'])], ['', 1]);
 $c = shirohon_clean(['kind' => 'ranking', 'ranks' => [['category' => 'ニコイチ', 'rank' => 1, 'name' => '山田太郎 & 佐藤花子']]]);

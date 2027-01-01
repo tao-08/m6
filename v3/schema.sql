@@ -2646,6 +2646,7 @@ CREATE TABLE shirohon_page (
     kind       ENUM('profile', 'ranking', 'other') NOT NULL DEFAULT 'other',
     name       VARCHAR(50)       NOT NULL DEFAULT '',    -- 自己紹介の本人の名前（読み取った、または直した文字）
     member_id  INT UNSIGNED      NULL,                   -- name に当たるメンバー。NULL = 当たる人がいない
+    read_name  VARCHAR(50)       NOT NULL DEFAULT '',    -- 自動で補完したときの、読み取ったままの名前
     file_name  VARCHAR(40)       NOT NULL,               -- ページの画像（storage/live_images/）
     pdf_name   VARCHAR(40)       NULL,                   -- そのページだけの PDF。大きすぎるときは NULL
     PRIMARY KEY (special_id, page_no),
@@ -2661,6 +2662,7 @@ CREATE TABLE shirohon_rank (
     rank_no    TINYINT UNSIGNED  NOT NULL,
     name       VARCHAR(50)       NOT NULL,
     member_id  INT UNSIGNED      NULL,
+    read_name  VARCHAR(50)       NOT NULL DEFAULT '',    -- 自動で補完したときの、読み取ったままの名前
     PRIMARY KEY (special_id, page_no, category, name),
     KEY idx_shirohon_rank_member (member_id),
     CONSTRAINT fk_shirohon_rank_special FOREIGN KEY (special_id) REFERENCES special_content (special_id) ON DELETE CASCADE,

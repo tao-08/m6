@@ -108,12 +108,22 @@ if ($action === 'page' && $book) {
         $read = ['kind' => 'other', 'name' => '', 'ranks' => []]; // ページは残す。確認画面で手で直せる
         $error = $e->getMessage();
     }
-    $members = shirohon_members($pdo);
+    $index = load_member_index($pdo);
     $pdo->prepare('DELETE FROM shirohon_page WHERE special_id = ? AND page_no = ?')->execute([$id, $page]);
     $pdo->prepare('INSERT INTO shirohon_page (special_id, page_no, kind, name, member_id, file_name, pdf_name) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $page, $read['kind'], $read['name'], shirohon_match($members, $read['name']), $jpg, $pdfName]);
-    shirohon_save_ranks($pdo, $id, $page, $read['ranks'], $members);
+        ->execute([$id, $page, $read['kind'], $read['name'], shirohon_match($index, $read['name'])['id'] ?? null, $jpg, $pdfName]);
+    shirohon_save_ranks($pdo, $id, $page, $read['ranks'], $index);
     api_ok(['error' => $error]);
+}
+
+// 全ページを送り終えたら、名前をまとめて補完する（3学年は全ページがそろわないと分からない）
+if ($action === 'complete' && $book) {
+    header('Content-Type: application/json; charset=utf-8');
+    require_once __DIR__ . '/lib/api.php';
+    $pdo->beginTransaction();
+    $done = shirohon_complete($pdo, $id, (int)($_POST['count'] ?? 0));
+    $pdo->commit();
+    api_ok(['done' => $done]);
 }
 
 // 確認画面の自動保存（1ページ分）
@@ -126,14 +136,17 @@ if ($action === 'save' && $book) {
         $ranks[] = ['category' => $category, 'rank' => $_POST['rank'][$i] ?? 0, 'name' => $_POST['rank_name'][$i] ?? ''];
     }
     $ranks = shirohon_clean(['ranks' => $kind === 'ranking' ? $ranks : []])['ranks'];
-    $members = shirohon_members($pdo);
-    $st = $pdo->prepare('SELECT 1 FROM shirohon_page WHERE special_id = ? AND page_no = ?');
+    $index = load_member_index($pdo);
+    $st = $pdo->prepare('SELECT name, read_name FROM shirohon_page WHERE special_id = ? AND page_no = ?');
     $st->execute([$id, $page]);
-    if ($st->fetchColumn()) {
+    if ($old = $st->fetch()) {
         $pdo->beginTransaction();
-        $pdo->prepare('UPDATE shirohon_page SET kind = ?, name = ?, member_id = ? WHERE special_id = ? AND page_no = ?')
-            ->execute([$kind, $name, shirohon_match($members, $name), $id, $page]);
-        shirohon_save_ranks($pdo, $id, $page, $ranks, $members);
+        $st = $pdo->prepare('SELECT name, read_name FROM shirohon_rank WHERE special_id = ? AND page_no = ?');
+        $st->execute([$id, $page]);
+        $read = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+        $pdo->prepare('UPDATE shirohon_page SET kind = ?, name = ?, member_id = ?, read_name = ? WHERE special_id = ? AND page_no = ?')
+            ->execute([$kind, $name, shirohon_match($index, $name)['id'] ?? null, $name === $old['name'] ? $old['read_name'] : '', $id, $page]);
+        shirohon_save_ranks($pdo, $id, $page, $ranks, $index, $read);
         $pdo->commit();
     }
     if (autosave_requested($_SERVER)) {
@@ -203,14 +216,30 @@ render_header($book ? (string)$book['title'] : '白本', 'tools');
         </div>
     <?php endif; ?>
 
-    <?php if ($edit): $members = shirohon_members($pdo); ?>
-        <?= render_suggest_datalist('member-names', array_values($members)) ?>
+    <?php if ($edit): $index = load_member_index($pdo); ?>
+        <?= render_suggest_datalist('member-names', array_column($index, 'name')) ?>
         <?php
-        // 当たる人がいない名前には印を付ける
-        $nameInput = static fn(string $field, string $value, mixed $memberId): string => '<input type="text" name="' . $field . '" maxlength="50" value="' . h($value) . '" data-suggest-list="member-names" autocomplete="off" aria-label="名前">'
-            . ($value !== '' && $memberId === null ? '<span class="shirohon__miss" data-tip="該当するメンバーがいません">' . icon('error') . '</span>' : '');
+        // 名前の注意: 当たる人がいない／自動で補完した／ほかの人と学年が離れている
+        $entry = array_column($index, 'year', 'id');
+        $years = shirohon_years($index, array_merge(array_column($pages, 'name'), ...array_map(static fn($rows) => array_column($rows, 'name'), array_values($ranks))));
+        $warn = static function (array $row) use ($entry, $years): string {
+            if (($row['name'] ?? '') === '') {
+                return '';
+            }
+            $year = $entry[(int)$row['member_id']] ?? 0;
+            [$class, $mark, $tip] = match (true) {
+                $row['member_id'] === null => ['shirohon__miss', 'error', '該当するメンバーがいません'],
+                $row['read_name'] !== '' => ['shirohon__done', 'warning', '「' . $row['read_name'] . '」を補完しました。確認してください'],
+                $year && $years && !in_array($year, $years, true) => ['shirohon__done', 'warning', 'ほかの人と学年が離れています。確認してください'],
+                default => ['', '', ''],
+            };
+            return $class === '' ? '' : ' <span class="' . $class . '" data-tip="' . h($tip) . '">' . icon($mark) . '</span>';
+        };
+        $nameInput = static fn(string $field, array $row): string => '<input type="text" name="' . $field . '" maxlength="50" value="' . h((string)$row['name']) . '" data-suggest-list="member-names" autocomplete="off" aria-label="名前">' . $warn($row);
+        $done = count(array_filter(array_merge($pages, ...array_values($ranks)), static fn($r) => $r['read_name'] !== ''));
         // 振り分けの一覧: 押すとそのページの直しへ。当たる人がいない名前があるページには印
         ?>
+        <?php if ($done): ?><p class="small shirohon__done"><?= icon('warning') ?> <?= $done ?>件の名前を自動で補完しました。確認してください</p><?php endif; ?>
         <ul class="card shirohon__list">
             <?php foreach ($pages as $p): $no = (int)$p['page_no']; $rows = $ranks[$no] ?? [];
                 $what = match ($p['kind']) {
@@ -218,8 +247,8 @@ render_header($book ? (string)$book['title'] : '白本', 'tools');
                     'ranking' => 'ランキング ' . implode('・', array_unique(array_column($rows, 'category'))),
                     default => 'その他',
                 };
-                $miss = ($p['kind'] === 'profile' && $p['member_id'] === null) || in_array(null, array_column($rows, 'member_id'), true); ?>
-                <li><a href="#p<?= $no ?>"><?= $no ?>ページ</a> <?= h($what) ?><?php if ($miss): ?> <span class="shirohon__miss" data-tip="該当するメンバーがいません"><?= icon('error') ?></span><?php endif; ?></li>
+                $marks = array_filter(array_map($warn, $p['kind'] === 'profile' ? [$p] : $rows)); ?>
+                <li><a href="#p<?= $no ?>"><?= $no ?>ページ</a> <?= h($what) ?><?= implode('', array_unique($marks)) ?></li>
             <?php endforeach; ?>
         </ul>
         <?php foreach ($pages as $p): $no = (int)$p['page_no']; ?>
@@ -237,13 +266,13 @@ render_header($book ? (string)$book['title'] : '白本', 'tools');
                         </select>
                     </label>
                     <?php // 種類を変えたらすぐ欄が切り替わるように両方出し、CSS で片方を隠す ?>
-                    <label class="field shirohon__profile"><span>名前</span><span class="shirohon__name"><?= $nameInput('name', (string)$p['name'], $p['member_id']) ?></span></label>
+                    <label class="field shirohon__profile"><span>名前</span><span class="shirohon__name"><?= $nameInput('name', $p) ?></span></label>
                     <div class="shirohon__ranking">
-                        <?php foreach (array_merge($ranks[$no] ?? [], [['category' => '', 'rank_no' => '', 'name' => '', 'member_id' => null]]) as $r): ?>
+                        <?php foreach (array_merge($ranks[$no] ?? [], [['category' => '', 'rank_no' => '', 'name' => '', 'member_id' => null, 'read_name' => '']]) as $r): ?>
                             <div class="field shirohon__rank">
                                 <input type="text" name="category[]" maxlength="40" value="<?= h($r['category']) ?>" aria-label="部門">
                                 <input type="number" name="rank[]" min="1" max="255" value="<?= h((string)$r['rank_no']) ?>" aria-label="順位">
-                                <span class="shirohon__name"><?= $nameInput('rank_name[]', (string)$r['name'], $r['member_id']) ?></span>
+                                <span class="shirohon__name"><?= $nameInput('rank_name[]', $r) ?></span>
                             </div>
                         <?php endforeach; ?>
                     </div>

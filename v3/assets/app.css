@@ -4352,7 +4352,10 @@ span.signal { cursor: default; }
 .shirohon__ranking .shirohon__rank { display: grid; grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr); gap: 6px; margin: 0; }
 .shirohon__name { display: flex; align-items: center; gap: 4px; }
 .shirohon__name input { flex: 1; }
-.shirohon__miss { display: inline-flex; color: var(--danger); cursor: help; }
+.shirohon__miss, .shirohon__done { display: inline-flex; align-items: center; gap: .25em; vertical-align: middle; cursor: help; }
+.shirohon__miss { color: var(--danger); }
+.shirohon__done { color: var(--warn); }
+p.shirohon__done { cursor: auto; }
 .shirohon__list { list-style: none; display: grid; gap: 6px; margin: 0 0 12px; }
 .shirohon__book { display: grid; gap: 12px; max-width: 720px; margin-inline: auto; }
 .shirohon__ranks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; list-style: none; }

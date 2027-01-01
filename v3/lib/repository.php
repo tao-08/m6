@@ -298,12 +298,12 @@ function load_member_index(PDO $pdo): array
 {
     $index = [];
     // kana = ふりがな（ひらがなにそろえたもの）/ bands = 出演バンド数（「もしかして」の並び順に使う）
-    foreach ($pdo->query('SELECT m.member_id, m.name, m.name_kana,
+    foreach ($pdo->query('SELECT m.member_id, m.name, m.name_kana, m.entry_year,
             (SELECT COUNT(DISTINCT bm.band_id) FROM band_member bm WHERE bm.member_id = m.member_id) AS bands
         FROM member m') as $row) {
         $index[member_key($row['name'])] = [
             'id' => (int)$row['member_id'], 'name' => $row['name'],
-            'kana' => kana_key((string)($row['name_kana'] ?? '')), 'bands' => (int)$row['bands'],
+            'kana' => kana_key((string)($row['name_kana'] ?? '')), 'bands' => (int)$row['bands'], 'year' => (int)$row['entry_year'],
         ];
     }
     return $index;

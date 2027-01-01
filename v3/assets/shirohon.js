@@ -79,6 +79,11 @@
         const json = await res.json().catch(() => null);
         if (!res.ok || !json || json.error) failed++;
       }
+      const done = new FormData();
+      done.append('action', 'complete');
+      done.append('count', count);
+      const res = await fetch(`shirohon?id=${box.dataset.id}`, { method: 'POST', body: done, headers: { 'X-CSRF-Token': box.dataset.csrf } });
+      if (!res.ok) alert('名前を補完できませんでした。内容を確認してください');
       removeEventListener('beforeunload', leave);
       if (failed) alert(`${failed}ページを読み取れませんでした。内容を確認してください`);
       location.href = `shirohon?id=${box.dataset.id}&edit=1`;
