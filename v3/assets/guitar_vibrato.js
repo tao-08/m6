@@ -4,7 +4,7 @@ import { FaceParts, PI, V, sphere, rod, darker, cylinder, lerp, box, mixColor } 
 import { roundPlate, finer, smoothExtrude, smoothNormals } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
-import { bridgeTools, ballColor, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
+import { bridgeTools, ballColor, ballEnd, slotScrew, domeScrew, fastener, heldScrew } from './guitar_screws.js';
 import { curveShape } from './guitar_shapes.js';
 
 /*
@@ -73,8 +73,8 @@ export function offsetTail(b, { top, end, half, u, metal, step, count, button, c
   b.moving('rock', () => t.add(smoothNormals(sheet)));
   for (let i = 0; i < count; i++) b.moving('rock', () => {
     const x = (i - (count - 1) / 2) * step;
-    b.add(new THREE.CircleGeometry(0.0015, 12).rotateX(-PI / 2).translate(x, end + 0.0001, top + hole), DARK);
-    t.barX(0.0019, 0.0032, x, end - thick - 0.0019, top + hole, ballColor(i, count), 10); // 弦の端の玉
+    b.add(new THREE.CircleGeometry(0.0009, 12).rotateX(-PI / 2).translate(x, end + 0.0001, top + hole), DARK);
+    for (const [g, hex, finish] of ballEnd(0.001, ballColor(i, count))) b.add(g.translate(x, end - thick - 0.00167, top + hole), hex, { finish }); // 下端が弦の穴（半径 0.9mm）の縁で止まる
   });
   const turned = ([x, y], line, hex = metal) => t.add(new THREE.LatheGeometry(line.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(PI / 2).translate(x, y, top), hex);
   // 揺れを止めるボタンと、横へずらすための細い穴

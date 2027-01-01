@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { FaceParts, V, PI, box, cylinder, darker, lerp, rod, sphere, mixColor } from './face_shapes.js';
 import { finer, smooth } from './guitar_geometry.js';
 import { DARK } from './guitar_paint.js';
-import { BRASS, ballColor, bridgeTools, domeScrew, slotScrew, fastener, heldScrew } from './guitar_screws.js';
+import { BRASS, ballColor, ballEnd, bridgeTools, domeScrew, slotScrew, fastener, heldScrew } from './guitar_screws.js';
 
 export const TAIL = { TRAPEZE: 12, THROUGH: 13, SHORT_VIBROLA: 14, V_PLATE: 15, FINE: 16, LES_TREM: 17, SIDEWAYS: 18, FREQUENSATOR: 19, RICK_R: 20 };
 
@@ -173,12 +173,7 @@ export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
     put(new THREE.RingGeometry(HOLE * m, 3.1 * m, round).translate(0, 0, FLOOR * m), '#77736c'); // 穴の底
     put(new THREE.CircleGeometry(HOLE * m, round).translate(0, 0, (FLOOR - 0.3) * m), '#050404'); // 弦の通る穴
     // ボールエンドは、穴の軸が弦と直角（左右）の短い筒。外周の溝に弦を一周掛けて、輪の奥に沈めて留まる
-    const ball = (g) => g.rotateZ(-PI / 2).translate(0, 0, SEAT * m);
-    const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4]];
-    const color = ballColor(i, xs.length);
-    put(ball(new THREE.LatheGeometry(spool.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round)), color, 'metal');
-    for (const side of [-1, 1]) put(ball(new THREE.CircleGeometry(0.8 * m, 8).rotateX(-side * PI / 2).translate(0, side * 1.39 * m, 0)), DARK);
-    put(new THREE.TorusGeometry(1.65 * m, 0.22 * m, 5, detail > 2 ? 20 : 10).rotateY(PI / 2).translate(0, 0, SEAT * m), '#c9ccd2', 'metal');
+    for (const [g, hex, finish] of ballEnd(m, ballColor(i, xs.length), round)) put(g.translate(0, 0, SEAT * m), hex, finish);
     for (const h of [FLOOR - 0.5, FLOOR - 0.9, FLOOR - 1.3]) put(new THREE.TorusGeometry(0.34 * m, 0.17 * m, 4, 8).translate(0, 0, h * m), '#c9ccd2', 'metal'); // 付け根のねじり。胴の中（透視で見える）
   });
 }
