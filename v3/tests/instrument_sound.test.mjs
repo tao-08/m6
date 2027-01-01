@@ -270,6 +270,13 @@ console.log(`  ok   音: 巻き数・線の太さ・可変抵抗器が効き、�
 
 /* 弦と木: 弦は伸びが変わる。木は実物と同じく、ソリッドではわずかしか変わらない */
 const fade = (w) => db(loud(w, 88200, 110250), loud(w, 4410, 26460));
+/* フィルタートロン（グレッチ）は、ストラトの単巻きより小さくならない */
+{
+  const power = (shape) => { const s = build('gt', shape); return Math.hypot(...[0, 1, 2, 3, 4, 5].map((string) => loud(pluck(s, { string, seconds: 1 })))); };
+  assert.ok(db(power(12), power(0)) > -1, `グレッチがストラトより小さい: ${db(power(12), power(0)).toFixed(1)}dB`);
+  console.log('  ok   音: フィルタートロンはストラトと同じくらいの大きさ');
+}
+
 const held = (more) => note(build('gt', 0, more), { seconds: 3 });
 const base = held();
 assert.ok(fade(held({ gtTone: tone(3) })) < fade(base) - 1, 'フラットワウンドは早く消える');
