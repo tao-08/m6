@@ -4,13 +4,12 @@ $owners = $canExhibit && instrument_owner_ready(db()) ? instrument_owner_options
         <?= csrf_field() ?>
         <input type="hidden" name="kind">
         <input type="hidden" name="parts">
-        <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="<?= INSTRUMENT_MEMO_MAX ?>"></textarea></label>
-        <?php if ($owners): ?>
-        <label class="field"><span>持ち主</span><select name="owner">
-            <option value="">自分</option>
-            <?php foreach ($owners as $id => $name): ?><option value="<?= (int)$id ?>"><?= h($name) ?></option><?php endforeach; ?>
-        </select></label>
+        <?php if ($owners): // 名前を打って候補から選ぶ。送るのは user_id（assets/app_form.js の data-suggest-id） ?>
+        <label class="field"><span>持ち主</span><input name="owner_name" data-suggest-list="owner-names" data-suggest-id="owner" placeholder="自分" autocomplete="off"></label>
+        <input type="hidden" name="owner">
+        <datalist id="owner-names"><?php foreach ($owners as $id => $o): ?><option value="<?= h($o['name']) ?>" data-id="<?= (int)$id ?>" data-kana="<?= h((string)$o['name_kana']) ?>"><?php endforeach; ?></datalist>
         <?php endif; ?>
+        <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="<?= INSTRUMENT_MEMO_MAX ?>"></textarea></label>
         <?php if ($canExhibit): ?>
         <input type="hidden" name="exhibit" value="0">
         <div class="isim-exhibit">

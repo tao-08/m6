@@ -3913,6 +3913,7 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
 .inst-admin input.inst-admin__color.is-saved { box-shadow: 0 0 0 3px var(--ok-bg); } /* ピッカーの保存済みの枠 */
 .inst-admin__colorbox { display: inline-flex; align-items: center; gap: 6px; } /* ピッカーと色コードの欄を横に並べる */
 .inst-admin .inst-admin__hex { width: 6.5em; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; } /* 色コードは等幅（0 と o が見分けやすい） */
+.field input[aria-invalid="true"] { border-color: var(--danger); } /* 候補に無い名前（data-suggest-id） */
 .inst-admin .inst-admin__hex.is-invalid { border-color: var(--danger); } /* 色コードの形が違うあいだは赤い枠 */
 .inst-admin__merge select { min-width: 7em; }
 .inst-form--row { display: flex; align-items: center; gap: 8px; }

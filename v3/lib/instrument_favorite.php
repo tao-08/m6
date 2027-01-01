@@ -211,13 +211,13 @@ function instrument_owner_ready(PDO $pdo): bool
     return true;
 }
 
-/** 持ち主に選べる人（本人以外の、メンバーに紐付いた退会していないアカウント）。[user_id => 本名] */
+/** 持ち主に選べる人（本人以外の、メンバーに紐付いた退会していないアカウント）。[user_id => ['name' => メンバー名（重ならない）, 'name_kana' => ふりがな]] */
 function instrument_owner_options(PDO $pdo, int $userId): array
 {
-    $st = $pdo->prepare('SELECT user_id, name FROM user_account
-        WHERE member_id IS NOT NULL AND deactivated_at IS NULL AND user_id <> ? ORDER BY name, user_id');
+    $st = $pdo->prepare('SELECT u.user_id, m.name, m.name_kana FROM user_account u JOIN member m ON m.member_id = u.member_id
+        WHERE u.deactivated_at IS NULL AND u.user_id <> ? ORDER BY m.name');
     $st->execute([$userId]);
-    return $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    return $st->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
 }
 
 /** 持ち主を決める（null = 作った人）。選べない人なら false */

@@ -228,11 +228,11 @@ const memoForm = document.getElementById('isim-memo');
 if (memoForm) {
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.value }; },
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.disabled ? undefined : memoForm.elements.owner?.value }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
-      item.holder = sent.holder;
+      if (sent.holder !== undefined) item.holder = sent.holder;
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
         item.exhibit = sent.exhibit;
@@ -250,7 +250,7 @@ async function fillMemo(item) {
   memoForm.elements.kind.value = item.kind;
   memoForm.elements.parts.value = JSON.stringify(item.parts);
   memoForm.elements.memo.value = item.memo;
-  if (memoForm.elements.owner) memoForm.elements.owner.value = item.holder ?? ''; // 一覧に無い人なら未選択になり、送らないのでそのまま残る
+  if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, item.holder);
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);

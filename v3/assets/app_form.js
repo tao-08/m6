@@ -1502,6 +1502,32 @@ function setupSuggest() {
     cur = { pop, input, items, names: hits.map((h) => h.name), active: -1 };
   };
 
+  // data-suggest-id="hidden の name": 候補と同じ名前のときだけ、option の data-id をその hidden に入れる。
+  //   違う名前のあいだは hidden を無効にして送らない（保存済みの値は変わらない）。空欄は空の値を送る
+  const optionsOf = (input) => [...(document.getElementById(input.dataset.suggestList)?.options ?? [])];
+  const syncId = (e) => {
+    const input = e.target;
+    if (!input.matches?.('[data-suggest-id]')) return;
+    const hidden = input.form.elements[input.dataset.suggestId];
+    const name = input.value.trim();
+    const opt = optionsOf(input).find((o) => o.value === name);
+    hidden.disabled = !opt && name !== '';
+    if (!hidden.disabled) hidden.value = opt?.dataset.id ?? '';
+    input.setAttribute('aria-invalid', String(hidden.disabled));
+    if (e.type === 'change' && hidden.disabled) flashToast('候補から選んでください', 'error');
+  };
+  document.addEventListener('input', syncId);
+  document.addEventListener('change', syncId);
+  // 画面の JS が保存済みの id を欄に入れる。候補に無い人（退会など）なら空欄にして、送らずに残す
+  window.fillSuggestId = (input, id) => {
+    const hidden = input.form.elements[input.dataset.suggestId];
+    const opt = optionsOf(input).find((o) => o.dataset.id === String(id));
+    input.value = opt?.value ?? '';
+    input.removeAttribute('aria-invalid');
+    hidden.value = id ?? '';
+    hidden.disabled = Boolean(id) && !opt;
+  };
+
   document.addEventListener('input', (e) => {
     if (!e.target.matches?.('[data-suggest-list]')) return;
     if (skipNext) { skipNext = false; return; }
