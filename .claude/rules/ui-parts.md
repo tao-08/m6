@@ -27,3 +27,11 @@ paths:
 - 切り替えのタブは `.tabs > .tab` で作る。選択中は `.is-active`（リンク・JS で切り替える `<button>`）か、中のラジオを checked（絞り込みは `.tabs--filter` + `<label class="tab"><input type="radio">`、即送信は `data-autosubmit`）
 - 赤い丸が滑る動きは v3/assets/app_ui.js の `setupTabGlide` が全ページの `.tabs` に自動で付ける。個別に背景やアニメを書かない
 - 丸ボタンの並び（ラジオの `.check` など）で選ばせる所はタブにそろえる
+
+## 画面の組み方
+- **スマホが基準**。まず幅 390px で成り立たせ、そのあと PC
+- スマホで横に滑らせる表を作らない。閲覧だけの表は `.table--cards`、入力が多い表はカード化か `✎` → 下から出るシート（`row_edit_button` / `sheet_open`）
+- 一覧に詳細を展開しない。人数は `people_count()` のポップアップにする
+- 並べ替えは `app_sortable.js` の `createSortable`（表は `data-sort-save`）
+- 入力欄にはラベルを付ける。プレースホルダーだけにしない（入力済みだと区別できない）
+- 新しい見た目を発明しない。似た画面を 1 つ開いて合わせる
