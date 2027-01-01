@@ -2,7 +2,7 @@
 import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
 import { camera, during, group, smooth, sounds } from './instrument_fx_bench.js';
-import { driver, isHead, nearby, screwing, take } from './instrument_fx_drive.js';
+import { driver, isHead, nearby, screwing, take, woodScrew } from './instrument_fx_drive.js';
 
 /** name の部品のネジを落として締める動き。small = ネジの周りを写す広さの下限（m） */
 export const screwEffect = (id, name, [wide, high] = [0.3, 0.4]) => ({
@@ -69,6 +69,14 @@ export const pinScrews = {
       const piece = part.make(screw.parts);
       piece.position.copy(center).negate();
       pivot.add(piece);
+      // 頭は薄い皿の形だけなので、裏の面と軸を足す（無いと透けて見える）
+      const box = screw.parts.reduce((all, one) => all.union(one.box), new THREE.Box3());
+      const size = box.getSize(new THREE.Vector3());
+      const head = Math.max(size.x, way.z ? size.y : size.z) / 2 / MM;
+      const shank = group(pivot);
+      shank.position.copy(way).multiplyScalar(-(way.z ? size.z : size.y) / 2);
+      shank.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), way);
+      woodScrew(shank, [[1.5, -2], [head, 0], [0, 0]]);
       const from = 250 + EACH * i;
       const view = { y: center.y, dx: center.x, w: 0.13, h: 0.15, yaw: way.z ? Math.PI + 0.7 : 0.6, pitch: way.z ? 0.3 : low ? -0.3 : 0.35 };
       stops.push([from, view], [from + EACH - 200, view]);

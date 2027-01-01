@@ -48,6 +48,12 @@ export function driver(parent) {
   return g;
 }
 
+/** 木ネジの軸（長さ 15mm、先が -z）。頭の下の面が原点。top = 軸の上の端の形 [[半径, z]…] */
+export function woodScrew(parent, top = [[1.5, 0]]) {
+  mesh(turned([[0, -15], [1.5, -12], ...top], 10), steel(), parent);
+  for (let k = 0; k < 6; k++) mesh(turned([[1.5, -11 + k * 1.8], [2.3, -10.4 + k * 1.8], [1.5, -9.8 + k * 1.8]], 10), steel(), parent);
+}
+
 /**
  * ネジが上から少しずつずれて落ちてきて、ドライバーで1本ずつ締まる。
  * fine = 細かいネジ山の付いた軸にする（ピックアップのネジ）。screws = nearby() のまとまり、part = take() の返り値、from = 始まる時刻。返り値 { length, frame(t) }
@@ -65,8 +71,7 @@ export function screwing(fx, part, screws, { from = 0, noise, fine = false }) {
     shank.position.set(screw.center.x, screw.center.y, screw.center.z);
     shank.scale.z = side;
     if (fine) mesh(turned(threads(1.25, 20), 10), steel(), shank);
-    else mesh(turned([[0, -15], [1.5, -12], [1.5, 0]], 10), steel(), shank);
-    for (let k = 0; k < (fine ? 0 : 6); k++) mesh(turned([[1.5, -11 + k * 1.8], [2.3, -10.4 + k * 1.8], [1.5, -9.8 + k * 1.8]], 10), steel(), shank);
+    else woodScrew(shank);
     holder.visible = false;
     return { holder, screw, side, top, fall: from + EACH * i };
   });

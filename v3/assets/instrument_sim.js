@@ -2122,10 +2122,14 @@ const stepGroups = {
   metal: () => metalGroup(instrument),
   /** 組み立ては、フロントの次にピックアップのネジの欄を置く */
   pickups() {
-    const [front, ...rest] = pickupGroups();
-    const screws = screwGroups(instrument, 'pickup', 'フロントピックアップのネジ');
+    const list = pickupGroups();
+    // ネジの欄は、付いている最初のピックアップの後に出す（フロントが「なし」なら飛ばす）
+    const choices = pickupChoices(parts, instrument, FaceParts);
+    const at = choices.findIndex(([key, , names]) => names[parts[key]] !== 'なし');
+    const screws = at < 0 ? [] : screwGroups(instrument, 'pickup', `${choices[at][1]}ピックアップのネジ`);
     for (const group of screws) group.classList.add('isim-pickup-screws');
-    return front ? [front, ...screws, ...rest] : screws;
+    list.splice(at + 1, 0, ...screws);
+    return list;
   },
   hasGuard: () => guardsNow(instrument).order.length > 0,
   guards: () => guardGroups(instrument),
