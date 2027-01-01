@@ -53,7 +53,7 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
                 : ' data-inst="' . $json(['kind' => $it['kind'], 'parts' => $it['parts']]) . '"' ?>></a></li>
             <?php endforeach; ?>
         </ul>
-        <?php if (!$instruments): ?><a class="btn btn--ghost btn--sm" href="instrument_sim"><?= icon('add') ?> 楽器を作る</a><?php endif; ?>
+        <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="instrument_sim"><?= icon('add') ?> 楽器を作る</a><?php endif; ?>
     <?php endif; ?>
     <?php if ($faces || $isMe): ?>
         <?= $head('アバター', 'アビーコレクションで公開した自分の顔が表示されます') ?>
@@ -62,7 +62,7 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
             <li><a href="face"><img class="collect__face" alt="<?= h($f['nickname'] ?? $f['name']) ?>" width="144" height="144" data-face="<?= $json($f['parts']) ?>"></a></li>
             <?php endforeach; ?>
         </ul>
-        <?php if (!$faces): ?><a class="btn btn--ghost btn--sm" href="face"><?= icon('add') ?> アバターを作る</a><?php endif; ?>
+        <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="face"><?= icon('add') ?> アバターを作る</a><?php endif; ?>
     <?php endif; ?>
     <?php if ($items || $isMe): ?>
         <?= $head('カジノ', 'アビーカジノのショップで買った物が表示されます') ?>
