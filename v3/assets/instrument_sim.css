@@ -117,7 +117,7 @@
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
 .isim-group__actions { display: flex; align-items: center; gap: 12px; }
 .isim-group__title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
-.isim-divider { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+.isim-divider { width: 80%; margin: 4px auto; border: 0; border-top: 1px solid var(--border); }
 .isim-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .isim-thumb {
   display: grid;
