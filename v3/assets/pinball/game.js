@@ -199,6 +199,10 @@ export class Game {
       this.add(3000, x, y);
     }
     this.laneGain(key, x, y);
+    if (key === 'rampL') { // 赤いコースターは、上のレーン脇の提灯をまだ点いていない方（左から）1個もらえる
+      const i = [4, 5].find((n) => !this.targets[n]);
+      if (i !== undefined) this.hitTarget(i);
+    }
     if (this.multi && this.multi.lit[key]) {
       this.multi.lit[key] = false;
       const n = this.add(this.jackpot * (this.parade > 0 ? 2 : 1), x, y, 'JACKPOT');

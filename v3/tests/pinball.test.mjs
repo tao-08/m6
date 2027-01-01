@@ -180,4 +180,15 @@ L.TARGETS.forEach((t, i) => {
   assert(g.spin[1] > 0 && g.spin[0] === 0 && g.spinAngle[0] === 0);
 }
 
+// 赤いコースター（左の坂）で上の提灯が 1 個ずつ点く
+{
+  const g = new Game(rng);
+  g.shot('rampL', 0, 0);
+  assert.deepStrictEqual(g.targets.slice(4, 6), [true, false]);
+  g.shot('rampL', 0, 0);
+  assert.deepStrictEqual(g.targets.slice(4, 6), [true, true]);
+  g.shot('rampR', 0, 0);
+  assert.deepStrictEqual(g.targets.slice(6, 8), [false, false]);
+}
+
 console.log('OK');
