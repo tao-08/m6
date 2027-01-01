@@ -6,6 +6,7 @@
  *  みんなのギャラリーは、楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
  *  マイギャラリー（?tab=mine）は、公開・非公開に関係なく本人のお気に入りをすべて出す。
  *  持ち主が決まっている楽器は持ち主の名前で出る。
+ *  管理者は、みんなのギャラリーの楽器（公開中だけ）のメモ・持ち主・公開を変えられる。
  *  POST は持ち主を外す（持ち主本人）と、楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
  * =====================================================================
  */
@@ -43,13 +44,14 @@ $mine = ($_GET['tab'] ?? '') === 'mine';
 // 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
 $items = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
-    : instrument_gallery(db(), null, (int)$user['user_id']);
+    : instrument_gallery(db(), null, (int)$user['user_id'], is_admin());
 $items = instrument_shot_attach($items);
-$editable = $mine;
-$canExhibit = $mine && instrument_exhibit_ready(db());
+$editAll = !$mine && is_admin(); // 管理者は、公開中の楽器を誰の分でも編集できる
+$editable = $mine || $editAll;
+$canExhibit = $editable && instrument_exhibit_ready(db());
 $kinds = ['gt' => 'ギター', 'ba' => 'ベース', 'kb' => 'キーボード'];
 /** マイギャラリーの公開・非公開の印 */
-$state = static fn(array $it, int $i): string => isset($it['exhibit'])
+$state = static fn(array $it, int $i): string => $mine && isset($it['exhibit'])
     ? '<span class="igal__state muted" data-state="' . $i . '" role="img" aria-label="' . ($it['exhibit'] ? '公開' : '非公開') . '">' . icon($it['exhibit'] ? 'lock_open' : 'lock') . '</span>'
     : '';
 

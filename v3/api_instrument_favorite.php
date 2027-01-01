@@ -7,7 +7,8 @@
  *                             登録に "stickers": [...] を付けると、貼ったステッカーも保存する
  *  ステッカーの保存       :  {"kind": "gt", "parts": {…}, "stickers": [...]}（"on" なし）
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
- *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1）, owner（持ち主の user_id。空 = 自分） → 204
+ *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1）, owner（持ち主の user_id。空 = 作った人） → 204
+ *                             管理者は by（作った人の user_id）を付けると、公開中のほかの人の楽器も保存できる
  *  上書き                 :  {"kind": "gt", "parts": 元の項目, "to": 今の項目, "stickers": [...]}（"on" なし）→ レスポンスは一覧
  *  エラー                 :  {"error": "..."}（400 / 401 / 404 / 405 / 409 = 上限・同じ楽器が登録済み）
  * =====================================================================
@@ -34,6 +35,14 @@ if (autosave_requested($_SERVER)) {
         autosave_fail('メモは' . INSTRUMENT_MEMO_MAX . '文字までで入力してください');
     }
     try {
+        if (isset($_POST['by'])) { // 管理者がほかの人の楽器を編集する。公開中の楽器だけ
+            $userId = (int)$_POST['by'];
+            $shown = array_filter(is_admin() ? instrument_favorite_list(db(), $userId) ?? [] : [],
+                static fn(array $r): bool => $r['kind'] === $kind && $r['parts'] === $parts && ($r['exhibit'] ?? false));
+            if (!$shown) {
+                autosave_fail('公開中の楽器だけ編集できます');
+            }
+        }
         if (!instrument_favorite_memo(db(), $userId, $kind, $parts, $memo)) {
             autosave_fail('お気に入りが見つかりません');
         }

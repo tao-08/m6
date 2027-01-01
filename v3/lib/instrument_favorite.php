@@ -223,6 +223,7 @@ function instrument_owner_options(PDO $pdo, int $userId): array
 /** 持ち主を決める（null = 作った人）。選べない人なら false */
 function instrument_favorite_owner(PDO $pdo, int $userId, string $kind, array $parts, ?int $ownerId): bool
 {
+    $ownerId = $ownerId === $userId ? null : $ownerId; // 作った人を選ぶのは「自分」と同じ
     if ($ownerId !== null && !isset(instrument_owner_options($pdo, $userId)[$ownerId])) {
         return false;
     }
@@ -286,9 +287,10 @@ const INSTRUMENT_GALLERY_MAX = 60; // 「ギャラリー」に流す数（新し
 
 /**
  * 展示中の楽器。名前は持ち主が決まっていれば持ち主の本名（maker に作った人）、なければ作った人の名義（game_name）か本名。
- * 列が無ければ空。$ownerId = その人が持ち主の分だけ。$viewerId が持ち主の楽器には held を付ける
+ * 列が無ければ空。$ownerId = その人が持ち主の分だけ。$viewerId が持ち主の楽器には held を付ける。
+ * $admin = 管理者が編集する一覧。作った人と持ち主の user_id（by・holder）を付ける
  */
-function instrument_gallery(PDO $pdo, ?int $ownerId = null, ?int $viewerId = null): array
+function instrument_gallery(PDO $pdo, ?int $ownerId = null, ?int $viewerId = null, bool $admin = false): array
 {
     if (!instrument_exhibit_ready($pdo)) {
         return [];
@@ -311,7 +313,8 @@ function instrument_gallery(PDO $pdo, ?int $ownerId = null, ?int $viewerId = nul
             $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)($held ? $r['holder_name'] : $r['maker']), 'owner' => (int)$r['user_id'],
                 'stickers' => instrument_stickers_decode($r['stickers'])]
                 + ($held ? ['maker' => (string)$r['maker']] : [])
-                + ($held && (int)$r['holder'] === $viewerId ? ['held' => true] : []);
+                + ($held && (int)$r['holder'] === $viewerId ? ['held' => true] : [])
+                + ($admin ? ['by' => (int)$r['user_id'], 'holder' => $held ? (int)$r['holder'] : null, 'exhibit' => true] : []);
         }
     }
     return $out;
