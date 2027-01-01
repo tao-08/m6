@@ -26,8 +26,8 @@ $rankingPanels = ['month' => ['月間', $rankingData['month_ranking']], 'best' =
                     <li class="game-ranking__row<?= $r['me'] ? ' is-me' : '' ?><?= $r['fold'] ? ' is-fold' : '' ?>">
                         <span class="game-ranking__rank"><?= (int)$r['rank'] ?></span>
                         <?php if ($r['me']): ?>
-                            <!-- 押すと名義の入力欄になる（assets/ranking.js）。空欄で本名に戻る -->
-                            <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="名義を変更" title="名義を変更"><span data-rank-my-name><?= h($r['name']) ?></span><?= icon('edit') ?></button>
+                            <!-- 押すとニックネームの入力欄になる（assets/ranking.js）。空欄で本名に戻る -->
+                            <button type="button" class="game-ranking__name game-ranking__edit" data-rank-edit aria-label="ニックネームを変更" title="ニックネームを変更"><span data-rank-my-name><?= h($r['name']) ?></span><?= icon('edit') ?></button>
                         <?php else: ?>
                             <span class="game-ranking__name"><?= h($r['name']) ?><?php if ($r['real'] !== null): ?> <span class="muted">（<?= h($r['real']) ?>）</span><?php endif; ?></span>
                         <?php endif; ?>

@@ -19,3 +19,5 @@ storage/stickers/
 # DB バックアップ（個人情報入り。GitHub Actions のアーティファクトを落としたものを、うっかり add しない）
 *.sql.gz
 *.sql.gz.gpg
+storage/instrument_shots/
+storage/instrument_thumbs/

@@ -15,6 +15,7 @@ foreach (glob(__DIR__ . '/../*.php') as $f) {
         $pages[] = basename($f, '.php');
     }
 }
+$pages[] = 'instrument_workshop'; // instrument_sim.php を読み込むだけで、render_header は書かれていない
 $helps = array_map(static fn($f) => basename($f, '.php'), glob(__DIR__ . '/../lib/help/*.php'));
 check('どのページにも説明がある（足りないページは lib/help/<名前>.php を作る）', array_values(array_diff($pages, $helps, $exempt)), []);
 check('無くなったページの説明が残っていない', array_values(array_diff($helps, $pages)), []);

@@ -7,7 +7,7 @@
 - `v3/lib/` 共通処理、`v3/api_*.php` API、`v3/assets/` JS・CSS、`v3/tests/` テスト
 - テスト: `php v3/tests/run.php`（CSS 変更後は必須。Deploy も最初にこれを実行する）
 - 「デプロイして」→ `deploy` スキル
-- 楽器シミュレーターにギター・ベースを追加するときは、コードを書く前に `instrument-add` スキル（`.claude/skills/instrument-add/SKILL.md`）を読み、依頼テンプレートで情報を集める
+- 楽器の3Dモデルを作るときは、コードを書く前に `instrument-add` スキルを読み、依頼テンプレートで情報を集める。直すときは `instrument-fix` スキル
 - ページの機能を足す・変える・消すときは、同じ変更で `v3/lib/help/<ページ名>.php`（右上メニュー「このページの使い方」の中身）も直す。新しいページには必ず作る
 - UI 部品（ポップアップ・ラベル・入力欄・タブ・自動保存・動き・トークン）の基準は `.claude/rules/` にある。該当ファイルを触ると読み込まれる
 

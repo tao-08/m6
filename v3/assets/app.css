@@ -252,6 +252,13 @@ h2 { font-size: var(--fs-2xl); }
 h3 { font-size: var(--fs-lg); }
 .display { font-size: clamp(32px, 7vw, 54px); font-weight: 900; letter-spacing: -.035em; line-height: 1.08; } /* clamp(最小, 画面幅に比例, 最大) */
 .display--sm { font-size: clamp(26px, 5vw, 36px); margin-bottom: 20px; }
+/* ツールの見出しと、右端に薄く出すニックネーム（ゲームのタブだけ。押すと入力欄。見た目は ranking.css の .game-ranking__edit） */
+/* min-height は入力欄の高さ。タブを替えても、入力欄を開いても下が動かない */
+.tools-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; margin-bottom: 20px; }
+.tools-head .display { margin-bottom: 0; }
+.tools-head__name { display: flex; align-items: center; justify-content: flex-end; flex: 1 1 180px; max-width: 320px; min-width: 0; margin-left: auto; }
+.tools-head__name > * { min-width: 0; }
+.tools-head__label { flex: none; }
 .eyebrow { margin: 0 0 8px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 .muted { color: var(--muted); }
 .meta-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -3806,10 +3813,10 @@ button.ttb-m { cursor: pointer; text-decoration: underline dotted; }
          ・閉じる側（下の指定）: overflow を 0s で即 clip に（縮み始めから切る）
          ・開く側（[open] の指定）: overflow を .25s 遅らせて visible に（伸び終わってから戻す）
          allow-discrete = 「途中の値が無いプロパティ（clip / visible）も transition の対象にする」指定 */
-    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold)::details-content {
+    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold, .igal-fold)::details-content {
       block-size: 0; overflow: clip;
       transition: block-size var(--t-base) var(--ease-out), content-visibility var(--t-base) allow-discrete, overflow 0s allow-discrete; }
-    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold)[open]::details-content {
+    :is(.edit-box, .songs-add, .prac-new, .tab-new-wrap, .tab-new__more, .partner, .sheet-ed__json, .togglecard, .venue-edit, .band-filter, .shell-filter__years details, .chapter-years details, .job-fold, .igal-fold)[open]::details-content {
       block-size: auto; overflow: visible;
       transition: block-size var(--t-base) var(--ease-out), content-visibility var(--t-base) allow-discrete, overflow 0s var(--t-base) allow-discrete; }
     /* #c12 や #categories のリンクで来て、JS が自動で開くときだけ動きを止める（app.js の openWithoutAnimation が .is-instant を付ける）。

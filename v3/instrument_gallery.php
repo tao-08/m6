@@ -1,9 +1,10 @@
 <?php
 /**
  * =====================================================================
- *  instrument_gallery.php — ギャラリー（公開された楽器が横に流れる）
+ *  instrument_gallery.php — ギャラリー（楽器が横に流れる。下に種類ごとの一覧）
  * =====================================================================
- *  楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
+ *  みんなのギャラリーは、楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
+ *  マイギャラリー（?tab=mine）は、公開・非公開に関係なく本人のお気に入りをすべて出す。
  *  POST は楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
  * =====================================================================
  */
@@ -11,6 +12,8 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/inquiry.php';
 require_once __DIR__ . '/lib/instrument_favorite.php';
+require_once __DIR__ . '/lib/instrument_modules.php';
+require_once __DIR__ . '/lib/instrument_shot.php';
 $user = require_login();
 
 if (is_post()) {
@@ -26,15 +29,23 @@ if (is_post()) {
     redirect('instrument_gallery');
 }
 
-$items = instrument_gallery(db());
-
-$imports = [];
-foreach (['instrument_build', 'face_shapes', 'face_items', 'instrument_real', 'instrument_surface', 'instrument_stickers', 'toon/vendor/three.core', 'toon/vendor/three.module'] as $f) {
-    $imports["./assets/$f.js"] = './' . htmlspecialchars_decode(asset_url("assets/$f.js"), ENT_QUOTES);
-}
+$mine = ($_GET['tab'] ?? '') === 'mine';
+// 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
+$items = $mine
+    ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
+    : instrument_gallery(db());
+$items = instrument_shot_attach($items);
+$editable = $mine;
+$canExhibit = $mine && instrument_exhibit_ready(db());
+$kinds = ['gt' => 'ギター', 'ba' => 'ベース', 'kb' => 'キーボード'];
+/** マイギャラリーの公開・非公開の印 */
+$state = static fn(array $it, int $i): string => isset($it['exhibit'])
+    ? '<span class="igal__state muted" data-state="' . $i . '" role="img" aria-label="' . ($it['exhibit'] ? '公開' : '非公開') . '">' . icon($it['exhibit'] ? 'lock_open' : 'lock') . '</span>'
+    : '';
 
 render_header('ギャラリー', 'tools');
 ?>
+<link rel="stylesheet" href="<?= asset_url('assets/instrument_sim.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/instrument_gallery.css') ?>">
 <nav class="crumbs"><a href="tools?tab=game&amp;sub=instrument">ツール</a> / ギャラリー</nav>
 <h1 class="display display--sm">ギャラリー</h1>
@@ -43,29 +54,51 @@ render_header('ギャラリー', 'tools');
     <?php require __DIR__ . '/partials/instrument_request.php'; ?>
 </div>
 
+<nav class="tabs" aria-label="ギャラリーの切り替え">
+    <a class="tab<?= $mine ? '' : ' is-active' ?>" href="instrument_gallery"<?= $mine ? '' : ' aria-current="page"' ?>>みんなのギャラリー</a>
+    <a class="tab<?= $mine ? ' is-active' : '' ?>" href="instrument_gallery?tab=mine"<?= $mine ? ' aria-current="page"' : '' ?>>マイギャラリー</a>
+</nav>
+
 <?php if (!$items): ?>
-<div class="empty card"><p class="empty__title">公開された楽器はまだありません</p></div>
+<div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="公開中の楽器" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
-        <?php foreach ($items as $it): ?>
+        <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
-            <button type="button" class="igal__open">
-                <img class="igal__img" alt="<?= h($it['name'] . 'の楽器') ?>" width="360" height="480">
-                <span class="igal__name"><?= h($it['name']) ?></span>
-                <?php if ($it['memo'] !== ''): ?><span class="igal__memo muted small"><?= h($it['memo']) ?></span><?php endif; ?>
+            <button type="button" class="igal__open" data-index="<?= $i ?>">
+                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
+                <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
+                <?= $state($it, $i) ?>
+                <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
             </button>
         </li>
         <?php endforeach; ?>
     </ul>
 </div>
-<?= sheet_open('igal-view', 'プレビュー', true) ?>
-    <div class="igal-view__stage" data-view-stage></div>
-    <p class="igal-view__memo muted small" data-view-memo></p>
-    <div class="form-actions"><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy><?= icon('content_copy') ?> コピーして編集</a></div>
-<?= sheet_close() ?>
-<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
-<script src="<?= asset_url('assets/face_parts.js') ?>"></script>
-<script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
+<div class="igal-list" id="igal-list">
+    <?php foreach ($kinds as $kind => $label): ?>
+    <?php $of = array_filter($items, static fn(array $it): bool => $it['kind'] === $kind); if (!$of) continue; ?>
+    <details class="igal-fold card">
+        <summary><?= h($label) ?> <span class="muted small"><?= count($of) ?></span></summary>
+        <ul class="igal-fold__list">
+            <?php foreach ($of as $i => $it): ?>
+            <li>
+                <button type="button" class="igal-row" data-index="<?= $i ?>">
+                    <img class="igal-row__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="" width="54" height="72">
+                    <span class="igal-row__text">
+                        <span class="igal__name" data-shape="<?= $i ?>"></span>
+                        <?php if (!$mine): ?><span class="muted small"><?= h($it['name']) ?></span><?php endif; ?>
+                        <span class="igal-row__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
+                    </span>
+                    <?= $state($it, $i) ?>
+                </button>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+    </details>
+    <?php endforeach; ?>
+</div>
+<?php require __DIR__ . '/partials/instrument_view.php'; ?>
 <?php endif; ?>
 <?php render_footer();

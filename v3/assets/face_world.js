@@ -48,9 +48,7 @@ function scenery() {
         g.applyMatrix4(m.matrixWorld);
         const colors = g.attributes.color;
         const c = new THREE.Color();
-        // paint は頂点の順に呼ばれる。面ごとに最初の頂点の色を使う
-        let n = 0;
-        b.add(g, '#fff', { paint: () => { const f = n - (n % 3); n++; c.setRGB(colors.getX(f), colors.getY(f), colors.getZ(f)); return '#' + c.getHexString(); } });
+        b.add(g, '#fff', { vertex: (i) => { c.setRGB(colors.getX(i), colors.getY(i), colors.getZ(i)); return '#' + c.getHexString(); } });
         m.geometry.dispose();
       });
     },
@@ -377,6 +375,7 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     const person = createPerson(entry.parts, MOODS.concat((place.o?.sing ? EXTRA_MOODS.vo : EXTRA_MOODS[place.action]) || []), { shade });
     person.group.position.set(place.x || 0, place.y || 0, place.z || 0);
     person.group.rotation.y = place.yaw || 0;
+    person.kit = view.kit; // ドラムの色。呼ばれた人も部屋の色でたたく
     parent.add(person.group);
     const actor = { person, entry, place, i: actors.length };
     actors.push(actor);
@@ -392,9 +391,10 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     actor.person.shadow.rotation.y = -actor.person.group.rotation.y;
   }
 
-  /* ----- 呼んだ人。部屋の外から走って来て、手を振ってからポーズ ----- */
+  /* ----- 呼んだ人。部屋の外から走って来て、手を振ってからポーズ。しばらくしたら部屋の過ごし方に混ざる ----- */
   const calls = [];
   const RUN = 3.2; // 1秒に進む距離
+  const STAY = 15; // ポーズを続ける秒数
   const POSES = ['peace', 'hop', 'wave', 'cheer'];
   /** その場所に家具が無いか（固定の物の上に立たない） */
   function clear(x, z) {
@@ -453,11 +453,12 @@ function room({ background, shade, warm = false, points, elevation, around = fal
   /** entry を呼ぶ。same(entry) が当てはまる人が部屋にいれば、その人が来る。still = 動きを出さない。playInfo = {play, sing}。返り値は actor（置けなければ null） */
   function call(entry, same, still = false, playInfo = null) {
     let actor = actors.find((a) => same(a.entry));
+    if (playInfo && view.music) return join(entry, actor, still, playInfo); // 立ち位置は楽器で決まる（freeSpot は重いので使わない）
     const to = freeSpot(actor);
     if (!to) return null;
     const stood = !actor;
     if (stood) {
-      actor = add(entry, { x: edge(to).x, z: edge(to).z, action: playInfo?.play || 'run', o: playInfo?.sing ? { sing: true } : undefined });
+      actor = add(entry, { x: edge(to).x, z: edge(to).z, action: playInfo?.play || 'run', o: playInfo?.sing ? { sing: true } : undefined, guest: true });
     } else {
       scene.attach(actor.person.group); // ブランコに乗っている人は降りる
       actor.person.group.position.y = 0;
@@ -467,10 +468,45 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     }
     actor.called = { pose: playInfo?.play || POSES[calls.length % POSES.length], o: playInfo?.sing ? { sing: true } : {} };
     go(actor, to, false);
+    actor.called.back = false;
+    actor.called.still = still; // 動きを出さないときは、呼んだ姿のまま
     if (!stood) actor.called.wait = 0.5; // 立ち上がってから走る
     if (still) actor.called.start = -1e4;
     if (!calls.includes(actor)) calls.push(actor);
     return actor;
+  }
+  /** スタジオとライブ。楽器の場所へ入って、着いたらそのまま演奏する */
+  function join(entry, actor, still, { play, sing }) {
+    for (const other of replaced({ play, sing }, actor)) dismiss(other, still);
+    const action = { action: play, o: { sing } };
+    const stood = !actor;
+    if (stood) actor = add(entry, { ...action, x: 0, z: 0, guest: true });
+    else Object.assign(actor.place, action);
+    const { group } = actor.person;
+    if (stood) group.position.set(actor.place.x, 0, actor.place.z);
+    view.welcome(actor);
+    actor.place.guest = false;
+    const to = view.home(actor).setY(0);
+    if (stood) {
+      const from = edge(to);
+      group.position.set(from.x, level(from.x, from.z), from.z);
+    } else scene.attach(group);
+    actor.called = { pose: play, o: { sing } };
+    go(actor, to, false);
+    Object.assign(actor.called, { back: true, still });
+    if (still) actor.called.start = -1e4;
+    if (!calls.includes(actor)) calls.push(actor);
+    return actor;
+  }
+  /** play（sing なら歌も）で入るときに帰る人。同じ楽器の人は帰る。ギターは2人まで */
+  function replaced({ play, sing }, self) {
+    const here = actors.filter((a) => a !== self && !a.called?.leaving);
+    const out = here.filter((a) => (play !== 'gt' && a.place.action === play) || (sing && (a.place.action === 'vo' || a.place.o?.sing)));
+    if (play === 'gt') {
+      const guitars = here.filter((a) => a.place.action === 'gt' && !out.includes(a));
+      out.push(...guitars.slice(0, Math.max(0, guitars.length - 1)));
+    }
+    return out;
   }
   function dismiss(actor, still = false) {
     const i = calls.indexOf(actor);
@@ -482,6 +518,22 @@ function room({ background, shade, warm = false, points, elevation, around = fal
     actor.person.group.rotation.set(0, actor.person.group.rotation.y, 0);
     go(actor, edge(actor.person.group.position), true);
   }
+  /** ポーズの後。呼ばれただけの人は部屋の居場所を決め（view.welcome）、そこへ移動する */
+  function goBack(actor, t) {
+    if (actor.place.guest) {
+      view.welcome(actor);
+      actor.place.guest = false;
+    }
+    const from = actor.person.group.getWorldPosition(V()).setY(0);
+    // 動く居場所は、着くころの位置へ向かう
+    let arrive = t;
+    let to;
+    for (let i = 0; i < 4; i++) {
+      to = view.home(actor, arrive);
+      arrive = t + Math.hypot(to.x - from.x, to.z - from.z) / RUN;
+    }
+    actor.called = { from, to, start: t, wait: 0, back: true };
+  }
   function after(t) {
     for (const actor of [...actors]) {
       const c = actor.called;
@@ -492,20 +544,50 @@ function room({ background, shade, warm = false, points, elevation, around = fal
       const passed = t - c.start - c.wait;
       const moved = Math.min(length, Math.max(0, passed) * RUN);
       group.position.lerpVectors(c.from, c.to, length ? moved / length : 1);
+      group.position.y = level(group.position.x, group.position.z); // ステージの上は高い
       const rest = passed - length / RUN;
       const running = passed >= 0 && rest < 0;
       group.rotation.y = running ? Math.atan2(c.to.x - c.from.x, c.to.z - c.from.z) : orbit.yaw;
       if (c.leaving && rest >= 0) { remove(actor); continue; }
+      if (c.back && rest >= 0) { // 居場所に着いた。ここからは部屋の動き
+        actor.called = null;
+        view.resume(actor, t);
+        continue;
+      }
       const action = running ? 'run' : passed < 0 ? 'stand' : rest < 2 ? 'wave' : c.pose;
       // 脚の振りは進んだ距離に合わせる
       pose(actor.person, action, t + actor.i * 0.9, { lookUp: orbit.pitch * 0.45, phase: moved / (STRIDE * 1.5) * PI, ...(running || passed < 0 || rest < 2 ? {} : c.o) });
+      if (view.stage && running && !c.leaving && rest < -1) cheerOn(actor, t); // 着く1秒前からは前を向く
       actor.person.shadow.rotation.y = -group.rotation.y;
+      if (!c.leaving && !c.back && !c.still && rest >= 2 + STAY) goBack(actor, t);
     }
   }
 
+  /** 手を振りながら、ステージのほうを見る */
+  function cheerOn(actor, t) {
+    const { bones, group } = actor.person;
+    bones.armR.rotation.set(0, -0.5, 1.45);
+    bones.foreR.rotation.set(0, 0, 1.0 + Math.sin(t * 8) * 0.3);
+    const to = Math.atan2(view.stage.x - group.position.x, view.stage.z - group.position.z) - group.rotation.y;
+    bones.head.rotation.y = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.3, 1.3);
+    actor.person.setMood('smile');
+  }
+
   const head = V();
-  return {
-    scene, camera, actors, extras, add, act, resize, angle, orbit, focus, turn, pan, zoom, recenter, moved, call, dismiss, after, calls,
+  const view = {
+    scene, camera, actors, extras, add, act, resize, angle, orbit, focus, turn, pan, zoom, recenter, moved, call, dismiss, replaced, after, calls,
+    /* 下の3つは、部屋に合わせて置き換える */
+    welcome(actor) { // 呼ばれただけの人の居場所。何も無ければ、その場で手を振る
+      const p = actor.person.group.position;
+      Object.assign(actor.place, { x: p.x, z: p.z, yaw: 0, action: 'wave' });
+    },
+    home: ({ place }) => V(place.x || 0, place.y || 0, place.z || 0),
+    resume(actor) {
+      const { group } = actor.person;
+      scene.add(group);
+      group.position.copy(view.home(actor));
+      group.rotation.set(0, actor.place.yaw || 0, 0);
+    },
     /** 画面の中の位置（-1〜1）にいる人の entry */
     pick(x, y) {
       const ray = new THREE.Raycaster();
@@ -529,6 +611,21 @@ function room({ background, shade, warm = false, points, elevation, around = fal
       for (const object of extras) Items.disposeItem(object);
     },
   };
+  return view;
+}
+
+/** 楽器を持って呼ばれた人の立ち位置。パートの定位置が埋まっていれば、そのとなり */
+function joinBand(view, actor, spots, origin) {
+  const play = actor.place.action;
+  const o = { sing: !!actor.place.o?.sing };
+  const [x, z, yaw] = spots[o.sing && play === 'gt' ? 'vo' : play];
+  const free = (px, pz) => view.actors.every((a) => a === actor || a.place.guest || a.called?.leaving || Math.hypot((a.place.x || 0) - px, (a.place.z || 0) - pz) > 0.7);
+  const at = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]
+    .map(([dx, dz]) => [origin.x + x + dx, origin.z + z + dz])
+    .find(([px, pz]) => free(px, pz));
+  const stand = actor.person.group.position;
+  const [px, pz] = at || [stand.x, stand.z];
+  Object.assign(actor.place, { x: px, y: origin.y, z: pz, yaw, action: play, o });
 }
 
 const corners = (x, z0, z1, back = 2.3, front = 2.3) => [V(-x, 0, z1), V(x, 0, z1), V(-x, front, z1), V(x, front, z1), V(-x, 0, z0), V(x, 0, z0), V(-x, back, z0), V(x, back, z0)];
@@ -647,14 +744,63 @@ function parkRoom(people, tall) {
   const hand = V();
   const { path } = layout;
   const lanes = { bike: { ...path, count: bikes, speed: 1.6 }, walk: { ...path, ...layout.walk, count: movers.length - bikes, speed: 1 } };
+  /** place の人が回る道 */
+  const lane = (place) => {
+    const { rx, rz, cz, count, speed } = lanes[place.action === 'bicycle' ? 'bike' : 'walk'];
+    return {
+      speed,
+      along: (a) => ({ x: Math.cos(a) * rx, z: cz + Math.sin(a) * rz }),
+      angle: (t) => place.lap * (PI * 2 / (place.count || count)) + t * 1.5 * speed / (rx + rz) + 0.5,
+    };
+  };
+  /* 呼ばれた人は、空いている遊具かベンチ。どれも埋まっていれば道を歩く */
+  view.welcome = (actor) => {
+    const others = view.actors.filter((a) => a !== actor && !a.place.guest);
+    const swing = [0, 1].find((n) => others.every((a) => a.place.swing !== n));
+    const sitting = others.filter((a) => a.place.action === 'sit' || a.entry.bench);
+    const bench = [-0.68, 0.68].find((dx) => sitting.every((a) => Math.abs(a.place.x - layout.bench[0] - dx) > 0.1));
+    let place;
+    if (swing !== undefined) place = { action: 'swing', x: 0, y: SWING.seat - SWING.top - 0.34, z: 0, swing };
+    else if (others.every((a) => !a.place.slide)) place = { action: 'slide', slide: true };
+    else if (bench !== undefined) place = { action: 'sit', x: layout.bench[0] + bench, z: layout.bench[1] };
+    else {
+      // 歩いている人のあいだに入る
+      const count = Math.max(5, lanes.walk.count);
+      place = { action: 'walk', lap: others.filter((a) => a.place.guestLap).length + 0.5, count, guestLap: true };
+    }
+    actor.place = place;
+  };
+  const still = view.home;
+  view.home = (actor, t = 0) => {
+    const { place } = actor;
+    if (place.lap !== undefined) {
+      const l = lane(place);
+      const p = l.along(l.angle(t));
+      return V(p.x, 0, p.z);
+    }
+    if (place.slide) return V(layout.slide[0] - 2.3, 0, layout.slide[1]); // 階段の下
+    if (place.swing !== undefined) return V(swings[place.swing].position.x, 0, swings[place.swing].position.z);
+    return still(actor);
+  };
+  const stand = view.resume;
+  view.resume = (actor, t) => {
+    const { place } = actor;
+    const { group } = actor.person;
+    if (place.swing !== undefined) {
+      swings[place.swing].add(group);
+      group.position.set(0, place.y, 0);
+      group.rotation.set(0, 0, 0);
+    } else stand(actor);
+    if (place.slide) place.shift = -t; // 階段を上る所から始める
+    if (actor.dog) actor.dog.visible = actor.leash.visible = true;
+  };
   view.step = (t) => {
     for (const actor of view.actors) {
       if (actor.called) continue; // 呼ばれた人・帰る人は after() で動かす
       const { person, place } = actor;
       if (place.lap !== undefined) {
-        const { rx, rz, cz, count, speed } = lanes[place.action === 'bicycle' ? 'bike' : 'walk'];
-        const along = (a) => ({ x: Math.cos(a) * rx, z: cz + Math.sin(a) * rz });
-        const angle = place.lap * (PI * 2 / count) + t * 1.5 * speed / (rx + rz) + 0.5;
+        const { speed, along, angle: turnAt } = lane(place);
+        const angle = turnAt(t);
         const p = along(angle);
         const q = along(angle + 0.02);
         const yaw = Math.atan2(q.x - p.x, q.z - p.z);
@@ -674,7 +820,7 @@ function parkRoom(people, tall) {
           actor.leash.quaternion.setFromUnitVectors(V(0, 1, 0), collar.sub(hand).normalize());
         }
       } else if (place.slide) {
-        slideStep(actor, t + 3.8, layout.slide, view);
+        slideStep(actor, t + (place.shift ?? 3.8), layout.slide, view);
       } else if (place.swing !== undefined) {
         const lean = Math.sin(t * 1.9 + place.swing * 1.7) * 0.42;
         swings[place.swing].rotation.x = lean;
@@ -698,19 +844,14 @@ function putLike(s, like, x, y, z) {
   const [make, lift] = PLACED[like];
   s.take(make(), x, y + lift, z, -0.3);
 }
-function amp(s, x, y, z, ry) {
-  s.add(box(0.62, 0.55, 0.32).rotateY(ry).translate(x, y + 0.28, z), '#3a3742');
-  s.add(box(0.5, 0.36, 0.02).translate(0, -0.04, 0.17).rotateY(ry).translate(x, y + 0.28, z), '#6d6878');
-}
-
 /* 縦長の画面では、前後に広く並んで画面を使う */
 const STUDIO_SPOTS = { dr: [0, -2.7, 0], key: [1.35, -1.2, -0.35], gt: [1.45, 1.3, -0.3], ba: [-1.45, 0.2, 0.3], vo: [-0.25, 2.4, 0] };
 const PARTS0 = FaceParts.normalize({});
 
 /** 部屋にいつもある機材。だれも使っていない楽器も置いておく */
-function gear(s, o, spots, roles) {
+function gear(s, o, spots, roles, look, ampX) {
   const [dx, dz] = spots.dr;
-  if (!roles.has('dr')) s.take(Items.createDrums(), o.x + dx, o.y, o.z + dz);
+  if (!roles.has('dr')) s.take(Items.createDrums(look.kit), o.x + dx, o.y, o.z + dz);
   if (!roles.has('vo')) {
     const [vx, vz] = spots.vo;
     s.take(Items.createMicStand(), o.x + vx, o.y, o.z + vz + 0.53);
@@ -728,35 +869,32 @@ function gear(s, o, spots, roles) {
   for (const role of ['gt', 'ba']) {
     const [x, z] = spots[role];
     const side = Math.sign(x);
-    const ax = o.x + side * 2.15;
+    const ax = o.x + side * ampX;
     const az = o.z + z - 1.0;
-    amp(s, ax, o.y, az, -side * 0.45);
+    s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), ax, o.y, az, -side * 0.45);
+    if (roles.has(role)) Items.cable(s, [o.x + x, o.z + z], [ax, az + 0.2], [o.x + x + side * 0.55, o.z + z + 0.2], o.y);
   }
 }
+/** 弾きながら歌う人か（真ん中のマイクでギターを持つ） */
+const singsWithGuitar = (m) => m.role === 'vo' && m.play === 'gt';
 
-/** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ） */
-function studioRoom(band, tall) {
+/** 1部屋に1組。band = [{person: entry, role, play, sing}…]（FaceRooms.bands の1つ）、side = 何番目の部屋か（壁とドラムの色が変わる） */
+function studioRoom({ band, side }, tall) {
+  const look = Items.STUDIO_LOOKS[side % Items.STUDIO_LOOKS.length];
   const spots = tall ? STUDIO_SPOTS : BAND_SPOTS;
   const back = tall ? -3.6 : -2.7;
   const view = room({ background: '#d9cfe0', shade: ROOM_SHADES.studio, points: corners(tall ? 2.45 : 3.1, back, tall ? 3.1 : 2.3, 2.3, 1.9), elevation: tall ? 36 : 28 });
   const s = scenery();
-  s.add(new THREE.PlaneGeometry(140, 140).rotateX(-PI / 2), '#b98d68');
-  const wall = back - 0.5;
-  s.box(100, 18, 0.2, 0, 9, wall, '#8d86a8');
-  // 吸音パネル。山形の溝の向きを交互にする
-  for (let col = -4; col <= 4; col++) {
-    for (let row = 0; row < 2; row++) {
-      const x = col * 1.12;
-      const y = 1.3 + row * 1.12;
-      s.box(1.0, 1.0, 0.06, x, y, wall + 0.12, '#5b5478');
-      for (let k = -1.5; k <= 1.5; k++) {
-        if ((col + row) % 2) s.box(0.13, 0.9, 0.08, x + k * 0.23, y, wall + 0.17, '#6e678e');
-        else s.box(0.9, 0.13, 0.08, x, y + k * 0.23, wall + 0.17, '#6e678e');
-      }
-    }
-  }
-  s.add(new THREE.BoxGeometry(tall ? 4.4 : 5.4, 0.016, tall ? 5.6 : 3.6).translate(0, 0.008, -0.1), '#9a4f5c');
-  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, m.play, ...(m.sing ? ['vo'] : [])])));
+  view.kit = look.kit;
+  Items.buildStudio(s, look, back - 0.5, tall
+    ? { door: -1.45, clock: -0.5, board: 0.45, speakers: [-2.35, 2.2] }
+    : { door: -2.3, clock: -1.3, rack: -1.25, board: 1.0, stools: -3.35, speakers: [-3.2, 2.5] }, spots.dr);
+  // 真ん中で弾きながら歌う人は、リードと別の一体型のアンプにつなぐ
+  const front = band.some(singsWithGuitar);
+  const [cx, cz] = tall ? [-2.05, 1.35] : [3.75, -1.0];
+  if (front || !tall) s.take(Items.createAmp('clean'), cx, 0, cz, tall ? 0.45 : -0.4);
+  if (front) Items.cable(s, [spots.vo[0], spots.vo[1]], [cx, cz + 0.2], tall ? [-1.3, 2.5] : [2.6, 1.5]);
+  gear(s, { x: 0, y: 0, z: 0 }, spots, new Set(band.flatMap((m) => [m.role, ...(singsWithGuitar(m) ? [] : [m.play]), ...(m.sing ? ['vo'] : [])])), look, tall ? 2.15 : 2.75);
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = spots[role];
     view.add(person, { x, z, yaw, action: play, o: { sing } });
@@ -766,6 +904,8 @@ function studioRoom(band, tall) {
   view.scene.add(fixed);
   view.extras.push(fixed);
   view.step = (t) => { for (const a of view.actors) view.act(a, t, a.place.action, a.place.o); };
+  view.music = true;
+  view.welcome = (actor) => joinBand(view, actor, spots, { x: 0, y: 0, z: 0 });
   return view;
 }
 
@@ -807,8 +947,12 @@ function liveRoom({ band, crowd }, tall) {
   for (const { person, role, play, sing } of band) {
     const [x, z, yaw] = BAND_SPOTS[role];
     view.add(person, { x: center.x + x, y: top, z: center.z + z, yaw: yaw + (tall ? 0 : 0.2), action: play, o: { sing } });
-    if (role === 'gt' || role === 'ba') amp(s, center.x + x * 1.3, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
+    if (role === 'gt' || role === 'ba') s.take(Items.createAmp(role === 'gt' ? 'stack' : 'bass'), center.x + x * 1.42, top, center.z - 1.2, x < 0 ? 0.4 : -0.4);
     putLike(s, person.like, center.x + x + (x > 0 ? 0.62 : -0.62), top, center.z + z + 0.45);
+  }
+  if (band.some(singsWithGuitar)) {
+    s.take(Items.createAmp('clean'), center.x - 1.4, top, center.z - 1.6, 0.25);
+    Items.cable(s, [center.x, center.z + 1.25], [center.x - 1.4, center.z - 1.4], [center.x - 0.8, center.z + 0.5], top);
   }
   crowd.forEach((person, i) => {
     const p = seat(i);
@@ -830,6 +974,9 @@ function liveRoom({ band, crowd }, tall) {
   view.scene.add(fixed);
   view.extras.push(fixed);
   view.step = (t) => { for (const a of view.actors) view.act(a, t * (1 + (a.i % 3) * 0.04), a.place.action, a.place.o); };
+  view.music = true;
+  view.stage = center;
+  view.welcome = (actor) => joinBand(view, actor, BAND_SPOTS, { x: center.x, y: top, z: center.z });
   return view;
 }
 
@@ -906,16 +1053,24 @@ function secretRoom(people, tall, self) {
   glow.position.set(lx, 1.9, z0 + 0.8);
   view.scene.add(glow);
 
-  people.forEach((person, i) => {
+  const placeAt = (i, like) => {
     const [kind, x, z, yaw] = layout.spots[i];
-    const action = secretAction(kind, person.like, i);
+    const action = secretAction(kind, like, i);
     const o = {};
     if (kind === 'sofa') o.seat = SOFA;
     if (action === 'picnic') o.side = x > 0 ? -1 : 1;
     else if (kind === 'floor' && action !== 'floor' && action !== 'cat') o.seat = 0.04;
-    view.add(person, { x, z, yaw, action, o });
-  });
+    return { x, z, yaw, action, o, spot: i };
+  };
+  people.forEach((person, i) => view.add(person, placeAt(i, person.like)));
   view.step = (t) => { for (const a of view.actors) view.act(a, t, a.place.action, a.place.o); };
+  const basic = view.welcome;
+  view.welcome = (actor) => {
+    const taken = new Set(view.actors.map((a) => a.place.spot));
+    const i = layout.spots.findIndex((_, n) => !taken.has(n));
+    if (i < 0) basic(actor);
+    else Object.assign(actor.place, placeAt(i, actor.entry.like));
+  };
   return view;
 }
 
@@ -981,9 +1136,9 @@ function ramenRoom(people, tall) {
     s.add(cylinder(0.36, 0.36, 0.02, V(x, 1.11, z), 20), '#d9a24e');
     s.box(0.9, 0.2, 0.9, x, 0.1, z, '#4a4448');
   }
-  const chair = (x, z) => {
-    s.add(cylinder(0.25, 0.25, 0.09, V(x, SOFA - 0.06, z), 16), '#c0453b');
-    s.add(cylinder(0.05, 0.14, SOFA - 0.1, V(x, (SOFA - 0.1) / 2, z), 8), '#4a3a34');
+  const stool = (to, x, z) => {
+    to.add(cylinder(0.25, 0.25, 0.09, V(x, SOFA - 0.06, z), 16), '#c0453b');
+    to.add(cylinder(0.05, 0.14, SOFA - 0.1, V(x, (SOFA - 0.1) / 2, z), 8), '#4a3a34');
   };
   const glass = (x, z) => { s.add(cylinder(0.055, 0.045, 0.15, V(x, COUNTER + 0.075, z), 10), '#bfe4f2'); };
   const spice = (x, z) => {
@@ -1006,10 +1161,10 @@ function ramenRoom(people, tall) {
   people.forEach((person, i) => {
     const waiting = i >= layout.seats.length;
     const [x, z, yaw] = waiting ? [half - 0.3, z1, 0] : layout.seats[i];
-    if (!waiting) chair(x, z);
+    if (!waiting) stool(s, x, z);
     const action = waiting ? 'stand' : person.action;
     const o = waiting ? {} : { seat: SOFA, side: i % 2 ? -1 : 1, bowl: 1.55 };
-    view.add(person, { x, z, yaw, action, o });
+    view.add(person, { x, z, yaw, action, o, spot: waiting ? undefined : i });
     if (waiting) return;
     /** 席の向きに合わせた、手前の位置 */
     const near = (dx, dz) => [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
@@ -1045,6 +1200,19 @@ function ramenRoom(people, tall) {
       }
     });
     puffs.instanceMatrix.needsUpdate = true;
+  };
+  const basic = view.welcome;
+  view.welcome = (actor) => { // 空いている席（カウンターやテーブルがある所）で食べる
+    const taken = new Set(view.actors.map((a) => a.place.spot));
+    const i = layout.seats.findIndex(([, z], n) => !taken.has(n) && (rows.includes(z) || tables.some(([, tz]) => tz === z)));
+    if (i < 0) { basic(actor); return; }
+    const [x, z, yaw] = layout.seats[i];
+    const seat = scenery();
+    stool(seat, x, z);
+    const mesh = seat.build(0);
+    view.scene.add(mesh);
+    view.extras.push(mesh);
+    Object.assign(actor.place, { x, z, yaw, action: 'ramen', o: { seat: SOFA, side: i % 2 ? -1 : 1, bowl: 1.55 }, spot: i });
   };
   return view;
 }
@@ -1193,9 +1361,10 @@ export function createThing(kind, parts, number) {
   lights(scene, ROOM_SHADES.preview);
   const camera = new THREE.PerspectiveCamera(22, 1, 0.01, 60);
   let object;
-  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts, 2) : LIKE_ITEMS[number]();
-  else if (kind === 'gt') object = Items.createGuitar(parts, 2);
-  else if (kind === 'ba') object = Items.createBass(parts, 2);
+  // 小さい見本なので、楽器の細かさは1で作る（2 は形を作るのに数倍かかり、見た目は変わらない）
+  if (kind === 'like') object = number === 16 ? Items.createGuitar(parts) : LIKE_ITEMS[number]();
+  else if (kind === 'gt') object = Items.createGuitar(parts);
+  else if (kind === 'ba') object = Items.createBass(parts);
   else if (kind === 'stand') object = Items.createStand(number, 0.86, 0.6);
   else object = Items.createKeyboard(parts);
   const turn = new THREE.Group();

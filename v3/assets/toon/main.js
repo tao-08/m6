@@ -431,7 +431,7 @@ let audio = null, noise = null, muted = false, seOut = null, bgmOut = null, musi
 // 大きさは2乗にして、つまみの動きと聞こえ方をそろえる
 function applyVolume() {
   if (!audio) return;
-  seOut.gain.value = (settings.se / 100) ** 2;
+  seOut.gain.value = 2 * (settings.se / 100) ** 2;
   bgmOut.gain.value = muted ? 0 : 0.5 * (settings.bgm / 100) ** 2;
 }
 const lastPlayed = {};

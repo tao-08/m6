@@ -2511,7 +2511,7 @@ CREATE TABLE face (
     member_id  INT UNSIGNED  NULL,                      -- 描かれたメンバー。メンバー以外は NULL
     name       VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL, -- メンバー以外の名前
     nickname   VARCHAR(20) NULL,
-    parts      VARCHAR(2000) CHARACTER SET ascii NOT NULL, -- 整数だけの JSON（lib/face.php の FACE_FIELDS）
+    parts      VARCHAR(2100) CHARACTER SET ascii NOT NULL, -- 整数だけの JSON（lib/face.php の FACE_FIELDS）
     is_private BOOLEAN       NOT NULL DEFAULT FALSE,    -- 1 = 作った人にだけ返す
     created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -2535,7 +2535,7 @@ CREATE TABLE face (
 CREATE TABLE instrument_favorite (
     user_id    INT UNSIGNED NOT NULL,
     kind       CHAR(2)      CHARACTER SET ascii NOT NULL,
-    parts      VARCHAR(400) CHARACTER SET ascii NOT NULL,
+    parts      VARCHAR(1000) CHARACTER SET ascii NOT NULL,
     memo       VARCHAR(100) NOT NULL DEFAULT '',
     exhibited_at DATETIME   NULL DEFAULT NULL,      -- 「ギャラリー」に公開した日時（migrations/202_instrument_exhibit.sql）
     stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）

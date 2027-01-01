@@ -1,0 +1,20 @@
+/* スネアを叩く（snare.php）。縦のスマホを基準に、打面を大きく見せる */
+.snare { display: grid; gap: 10px; }
+.snare .tabs { width: max-content; max-width: 100%; margin: 0; }
+.snare__stage { position: relative; height: 36svh; min-height: 270px; max-height: 620px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.snare__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.snare__reset { position: absolute; right: 10px; bottom: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.snare__error { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: var(--muted); font-size: var(--fs-sm); }
+.snare__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.snare__controls[hidden], .snare__controls [hidden] { display: none; }
+.snare__controls .btn { min-height: 44px; }
+.snare__controls .icon-btn { flex: none; width: 44px; height: 44px; }
+.snare__toggle[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.snare__range { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-height: 44px; font-size: var(--fs-sm); font-weight: 700; }
+.snare__range input { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); touch-action: pan-y; }
+.snare__bolts { display: flex; align-items: center; gap: 4px; }
+.snare__number { min-width: 2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.snare__value { min-width: 4.6em; text-align: right; font-variant-numeric: tabular-nums; }
+/* 戻るボタンは操作の欄に重なる。戻り先は上のパンくずにある */
+.back-fabs { display: none; }
+@media (min-width: 700px) { .snare__stage { height: 56svh; } }

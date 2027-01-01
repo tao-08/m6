@@ -136,8 +136,8 @@ function keyboard(person, t) {
   if (m.userData.keytar) { // 肩から下げる
     m.position.set(0.05, 0.55, 0.25);
     m.rotation.set(PI / 2 - 0.25, 0, 0.3, 'ZXY');
-    reach(person, 'L', V(-0.35, 0.47, 0.25));
-    reach(person, 'R', V(0.12 + Math.sin(t * 5) * 0.06, 0.6, 0.32));
+    reach(person, 'L', V(-0.12 + Math.sin(t * 5) * 0.06, 0.52, 0.32)); // 鍵を弾く手
+    reach(person, 'R', V(0.38, 0.63, 0.27)); // ネックを握る手
   } else {
     const y = 0.6;
     const z = 0.27 + m.userData.depth / 2;
@@ -402,14 +402,14 @@ export function pose(person, name, t, o = {}) {
   if (name === 'key') keyboard(person, t);
   if (name === 'dr') {
     sit(SEAT - 0.3 * size, 0.45, 1.4);
-    show(person, 'drums', Items.createDrums, 'group');
+    show(person, 'drums', () => Items.createDrums(person.kit), 'group');
     for (const [side, s] of [['L', -1], ['R', 1]]) {
       const hit = Math.max(0, Math.sin(t * 7 + (s > 0 ? PI : 0)));
       const hand = V(s * 0.3, 0.66 + hit * 0.12, 0.28);
       reach(person, side, hand);
       const stick = show(person, `stick${side}`, Items.createSticks);
       stick.position.copy(hand).add(V(0, -0.02, 0.02));
-      stick.rotation.set(0.45 - hit * 0.75, -s * 0.22, 0);
+      stick.rotation.set(0.45 - hit * 0.75, -s * 0.05, 0);
     }
     k.head.rotation.z = Math.sin(t * 3.5) * 0.08;
     mood = o.mood || (Math.sin(t * 0.9) > 0.5 ? 'smile' : null);

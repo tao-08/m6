@@ -14,27 +14,104 @@
   touch-action: none;
 }
 .isim-stage:active { cursor: grabbing; }
+.isim-stage.is-bench { background: color-mix(in srgb, var(--muted) 45%, var(--surface-2)); } /* 白い板だけを見せる間は、背景を沈める */
 .isim-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .isim-stage__full { position: absolute; right: 10px; top: 10px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
-.isim-stage__reset { position: absolute; right: 10px; top: 60px; z-index: 1; width: 44px; height: 44px; background: var(--surface); }
+.isim-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.isim-actions .icon-btn { width: 44px; height: 44px; }
 .isim-stage__tools { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: flex; gap: 6px; }
 .isim-stage__tools .icon-btn { width: 44px; height: 44px; background: var(--surface); }
 .isim-fav[aria-pressed="true"] { color: var(--accent); }
 .isim-fav[aria-pressed="true"] .icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
 .isim-stage__looks { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: grid; gap: 6px; }
 .isim-stage__looks .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+/* モードの切り替えを知らせる札（ボタンを押すと出て、少しして消える） */
+.isim-stage__pop { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); padding: 6px 14px; border-radius: var(--r-full); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); font-weight: 700; pointer-events: none; }
+.isim-stage__pop[hidden] { display: none; }
 .isim-stage__err { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
 
 .isim-stage__fold { display: none; }
 
 .isim-controls { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isim-tabs { margin: 0; position: static; width: max-content; max-width: 100%; }
+.isim-tabs[hidden], .isim-tabs .tab[hidden] { display: none; }
+/* 楽器工房 */
+.isim-progress { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+.isim-progress[hidden] { display: none; }
+/* 工程の名前と、その真下のバー。はみ出す側は端へ向かって透明にする */
+.isim-progress__view { --left: 0px; --right: 0px; flex: 1; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent); }
+.isim-progress__view.is-cut { --left: 28px; }
+.isim-progress__view.is-more { --right: 28%; }
+.isim-progress__track { position: relative; display: flex; gap: 4px; width: max-content; min-width: 100%; transition: transform var(--t-slow) var(--ease-out); }
+.isim-progress__step { flex: 1 0 auto; min-width: 48px; padding-inline: 8px; box-sizing: border-box; color: var(--muted); font-size: var(--fs-xs); line-height: 18px; text-align: center; white-space: nowrap; transition: color var(--t-slow) var(--ease-out); }
+.isim-progress__step::after { content: ""; display: block; height: 3px; margin-inline: -8px; border-radius: var(--r-full); background: var(--border); transition: background-color var(--t-slow) var(--ease-out); }
+.isim-progress__step.is-done::after { background: linear-gradient(90deg, var(--accent) var(--at, 100%), var(--border) var(--at, 100%)); }
+.isim-progress__step.is-now { color: var(--accent); font-weight: 700; }
+.isim-progress__count { flex: none; line-height: 1; }
+.isim-step-nav { display: flex; justify-content: space-between; gap: 8px; }
+.isim-step-nav[hidden] { display: none; }
+.isim-step-nav .btn { flex: none; min-height: 34px; padding-block: 4px; }
+.isim-step-nav .icon-btn { width: 34px; height: 34px; }
+.isim-step-nav .btn:has(.isim-step-nav__name) { flex: 0 1 auto; min-width: 0; }
+.isim-step-nav__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 選ぶカード。上半分に楽器、下半分に1項目だけを出し、画面の高さに収める */
+.isim[data-workshop] { height: calc(100dvh - var(--isim-top, 210px) - var(--isim-bottom, 0px) - 8px); min-height: 400px; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.isim[data-workshop] .isim-slot { display: block; min-height: 0; position: static; align-self: stretch; }
+.isim[data-workshop] .isim-actions { display: none; } /* 工房では全画面のときだけ出す */
+.isim[data-workshop] .isim-stage.is-full ~ .isim-actions { display: flex; }
+.isim[data-workshop] .isim-stage:not(.is-full) { position: relative; top: auto; height: 100%; min-height: 0; max-height: none; }
+.isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__tools, .isim[data-workshop] .isim-stage__tools .icon-btn:not([data-act="png"]) { display: none; }
+.isim[data-workshop] .isim-controls { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); align-content: stretch; gap: 8px; min-height: 0; }
+.isim[data-workshop] .isim-controls > :is(.isim-tabs, .isim-sections, .isim-favs, .isim-editing) { display: none; }
+.isim[data-workshop] .isim-panel { grid-row: 2; align-content: start; overflow: hidden auto; overscroll-behavior: contain; }
+.isim[data-workshop] .isim-step-nav { grid-row: 3; align-items: center; }
+/* 工房は一画面に収める。下の文章と「← 前のページ」は出さず、上下の余白も詰める */
+.is-workshop :is(.footer, .back-fabs) { display: none; }
+.is-workshop .container { padding-block: 12px 0; }
+@media (max-width: 760px) {
+  .is-workshop .container { padding-block: 8px 0; }
+  /* スクロールせずに選べるように、カードを楽器より少し広くし、見本を5つずつ並べる */
+  .isim[data-workshop] { grid-template-rows: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }
+  .isim[data-workshop]:has(.isim-knob-seats), .isim[data-workshop]:has(.isim-card .isim-thumbs ~ .isim-swatches) { grid-template-rows: minmax(0, .6fr) minmax(0, 1.4fr); } /* ノブは種類が多いので、楽器を小さくする */
+  .isim[data-workshop]:has(.isim-card--few) { grid-template-rows: minmax(180px, 1fr) auto; } /* 選ぶ物が少ない欄は、楽器を大きくする */
+  .isim[data-workshop] .isim-panel { padding: 8px; }
+  .isim[data-workshop] .isim-card { gap: 6px; }
+  .isim[data-workshop] .isim-card .isim-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .isim[data-workshop] .isim-card .isim-thumb { min-height: 0; padding: 2px; gap: 2px; line-height: 1.2; overflow-wrap: anywhere; }
+  .isim[data-workshop] .isim-card.isim-shapes .isim-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 機種名が途中で折れないように */
+  .isim[data-workshop] .isim-card .isim-swatches { --swatch-gap: 4px; }
+  .isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__looks { grid-template-columns: auto auto; gap: 4px; } /* 低い画面でも切れないように2列 */
+  .isim[data-workshop] .isim-stage:not(.is-full) .isim-stage__looks .icon-btn { width: 38px; height: 38px; }
+  .isim[data-workshop] .isim-card .isim-swatch { width: 34px; height: 34px; padding: 2px; }
+}
+.isim-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.isim-card { gap: 12px; }
+.isim-card .isim-group__title { color: var(--text); font-size: var(--fs-lg); outline: none; }
+.isim-card .isim-group__head { flex-wrap: wrap; gap: 8px; }
+.isim-card .isim-tabs .tab { min-height: 30px; padding: 4px 12px; }
+.isim-knob-seats { width: 100%; min-width: 0; box-sizing: border-box; flex-wrap: nowrap; justify-content: safe center; position: static; flex: 0 0 auto; margin-bottom: 0; padding: 2px; box-shadow: none; scrollbar-width: none; } /* 細い1行。入りきらなければ横にスクロール */
+.isim .isim-knob-seats .tab { flex: 0 0 auto; min-height: 30px; align-items: center; padding: 2px 10px; font-size: var(--fs-2xs); }
+.isim-card--toggle > .isim-toggles { justify-content: center; }
+.isim-card--toggle > .isim-toggles .isim-toggle { justify-content: center; min-width: 132px; min-height: 72px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.isim-card--toggle > .isim-toggles .isim-toggle:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.isim-done { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.isim-done .btn { min-height: 44px; }
+.isim-stage__spray { pointer-events: none; }
+.isim:not(.is-making) .isim-sound { display: none; }
+.isim.is-making :is(.isim-favs, .isim-editing, [data-act="random"]), .isim.is-making:not(.is-done) .isim-fav { display: none; }
+.isim-swatch__dot--bare { background-image: repeating-linear-gradient(100deg, transparent 0 3px, color-mix(in srgb, currentColor 22%, transparent) 3px 4px); }
 .isim-sections { margin: 0; width: 100%; box-sizing: border-box; position: static; scrollbar-width: none; }
 .isim-sections[hidden], .isim-sections .tab[hidden] { display: none; }
 .isim-sections .tab { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 .isim-tabs .tab, .isim-sections .tab { min-height: 44px; align-items: center; }
-/* スマホ: 6つのタブを横に送らずに並べる */
-@media (max-width: 480px) { .isim-sections .tab { padding-inline: 3px; font-size: var(--fs-2xs); } }
+/* スマホと、左右に分かれる PC: タブを横に送らず、4つずつ2段に並べる */
+@media (max-width: 480px), (min-width: 900px) {
+  .isim-sections { flex-wrap: wrap; border-radius: var(--r-lg); }
+  .isim-sections .tab { flex: 1 0 calc(25% - 4px); padding-inline: 2px; }
+}
+@media (max-width: 480px) {
+  .isim-sections .tab { font-size: var(--fs-2xs); }
+}
 .isim-panel { scroll-margin-top: 130px; display: grid; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .isim-group { display: grid; gap: 6px; }
 .isim-group__head { display: flex; align-items: center; gap: 12px; }
@@ -58,7 +135,7 @@
   cursor: pointer;
 }
 .isim-shapes .isim-thumbs { grid-auto-flow: row dense; } /* 後ろの見本で、選んだ行の空きを詰める */
-.isim-variants { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.isim-variants { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .isim-variant { min-height: 44px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--fs-2xs); font-weight: 700; cursor: pointer; }
 .isim-variant[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .isim-thumb img { width: 64px; height: 64px; object-fit: contain; display: block; }
@@ -67,6 +144,13 @@
 /* 木目と部品の見本は小さく並べる */
 .isim-grains .isim-thumbs, .isim-small .isim-thumbs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .isim-grains .isim-thumb img, .isim-small .isim-thumb img { border-radius: var(--r-sm); }
+/* 5つと「さらに表示」の6枠。狭ければ3つずつ2段、広ければ1段 */
+.isim-brief { container-type: inline-size; }
+.isim-brief .isim-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 440px) { .isim-brief .isim-thumbs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* 選んだ見本の下に選択の行が入っても、横の枠を空けない */
+.isim-brief .isim-thumbs, .isim-small .isim-thumbs { grid-auto-flow: dense; }
+.isim-thumbs .isim-more { align-content: center; border-style: dashed; color: var(--muted); }
 .isim-thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
 .isim-favs { display: flex; gap: 8px; overflow-x: auto; }
@@ -75,9 +159,19 @@
 .isim-fav-item .isim-thumb { width: 92px; align-content: start; }
 .isim-fav-item__memo { max-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .isim-fav-item__edit { position: absolute; right: 2px; top: 2px; background: var(--surface); }
+/* ギャラリーから開いた楽器の保存 */
+.isim-editing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.isim-editing[hidden] { display: none; }
+.isim-editing__name { flex: 1 1 8em; min-width: 0; font-weight: 800; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .isim-memo__actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.isim-memo textarea { resize: vertical; } /* メモ枠は縦だけ伸ばす */
 
-.isim-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.isim-swatches { --swatch-gap: 8px; display: flex; flex-wrap: wrap; gap: var(--swatch-gap); }
+.isim-swatches.is-few { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; align-items: center; max-width: 420px; } /* いつも3行 */
+.isim-swatches.is-few .isim-swatches__rule { display: none; }
+.isim .isim-group .isim-swatches.is-few .isim-swatch--bare { grid-column: span 3; }
+.isim-swatch--more { font-weight: 800; color: var(--muted); }
+.isim-swatches__rule { align-self: stretch; width: 1px; margin: 2px calc(var(--swatch-gap) / -2 - .5px); background: var(--border); } /* 区切りは空きの中に引き、色の間隔と列を変えない */
 .isim-swatch {
   width: 40px;
   height: 40px;
@@ -88,17 +182,27 @@
   cursor: pointer;
 }
 .isim-swatch[aria-pressed="true"] { border-color: var(--accent); }
+/* 塗装なし。色の丸に紛れないよう、名前を付けて1行使う */
+.isim .isim-group .isim-swatches .isim-swatch--bare { font-family: inherit; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; width: auto; white-space: nowrap; border-radius: var(--r-full); padding-right: 12px; border-color: var(--border); color: var(--text); font-size: var(--fs-sm); font-weight: 700; }
+.isim .isim-group .isim-swatches .isim-swatch--bare[aria-pressed="true"] { border-color: var(--accent); }
+.isim-swatch--bare .isim-swatch__dot { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
 .isim-swatch__dot { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid var(--border); }
 
 .isim-toggles { display: flex; flex-wrap: wrap; gap: 14px; }
 .isim-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .isim-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* シェイプの標準の値。選択中の枠と重なっても見分けられるように、背景だけ変える */
+:is(.isim, [data-more]) .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
+.isim-swatch.is-standard, .isim-toggle.is-standard { border-radius: var(--r-sm); }
+.isim-toggle { padding: 0 8px; }
 .isim-note { margin: 12px 0 0; }
 
 /* スマホ: 下にスクロールしてステージが隠れたら、右上の小窓にする（たためる） */
 @media (max-width: 899px) {
   .isim .isim-stage.is-mini { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 8px; z-index: 19; width: 176px; height: 272px; min-height: 0; box-shadow: var(--shadow-pop); }
   .isim .isim-stage.is-mini > :not(canvas, .isim-stage__fold) { display: none; }
+  .isim-slot:has(.is-mini) .isim-actions { display: none; } /* 小窓の間は、下のボタンを隠す */
   .isim-stage.is-mini .isim-stage__fold { display: grid; position: absolute; right: 4px; top: 4px; z-index: 1; width: 32px; height: 32px; background: var(--surface); }
   .isim .isim-stage.is-mini.is-folded { width: 46px; height: 46px; border-radius: 50%; }
   .is-mini.is-folded canvas { visibility: hidden; }
@@ -106,15 +210,17 @@
 }
 
 @media (min-width: 900px) {
-  .isim-slot { display: contents; }
   .isim { grid-template-columns: minmax(0, 6fr) minmax(300px, 5fr); align-items: start; gap: 18px; }
   .isim-sections { position: sticky; top: 70px; } /* 長い項目を見ている間も切り替えられる */
-  .isim-stage { position: sticky; top: 76px; height: calc(100vh - 180px); max-height: 700px; }
+  .isim-slot { position: sticky; top: 76px; align-self: start; }
+  .isim-stage { height: calc(100vh - 188px); max-height: 700px; }
 }
 
 /* 全画面（PC の sticky と高さの指定より後に置く）。安全領域の分は内側に寄せる */
 .isim .isim-stage.is-full { position: fixed; inset: 0; z-index: 2000; width: 100%; height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
-.is-full .isim-stage__full, .is-full .is-full .isim-stage__reset { top: calc(60px + env(safe-area-inset-top)); }
+.is-full .isim-stage__full { top: calc(10px + env(safe-area-inset-top)); }
+/* 全画面のときは、ステージの上（左上）に出す */
+.isim-full .isim-actions { position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 2001; }
 .is-full .isim-stage__tools, .is-full .isim-stage__looks { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .isim-full { overflow: hidden; }
 
@@ -139,6 +245,51 @@
 .isim-hint--edit { margin: 0; }
 .isim-hint--edit::after { left: 74px; }
 
+/* 音（演奏の画面の欄） */
+.isim-stage__tools .icon-btn[hidden], .isim-stage__looks .icon-btn[hidden], .isim-actions .icon-btn[hidden] { display: none; }
+.isim-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.isim-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--r-sm); overflow: hidden; }
+.isim-board__cell { min-width: 0; height: 34px; padding: 0; border: 0; border-right: 2px solid #b9bcc4; border-radius: 0; cursor: pointer; background: linear-gradient(#d8d9dd, #8d9098) center / 100% var(--gauge) no-repeat #4a3026; }
+.isim-board__cell[data-fret="0"] { border-right: 5px solid #efe7d2; background-color: var(--surface-2); background-image: linear-gradient(#a5a8b0, #747780); }
+.isim-board__cell:hover { background-color: #6b4636; }
+.isim-board__cell[data-fret="0"]:hover { background-color: var(--border); }
+.isim-board__cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.isim-board__cell.is-hit { animation: isim-hit var(--t-slow) var(--ease-out); }
+@keyframes isim-hit { from { background-color: var(--accent); } }
+.isim-board__mark { height: 14px; color: var(--muted); font-size: var(--fs-2xs); line-height: 14px; text-align: center; }
+.isim-board.is-photo { position: relative; }
+.isim-board__photo { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--surface-2); pointer-events: none; }
+.isim-board.is-photo :is(.isim-board__cell, .isim-board__cell[data-fret="0"]) { position: relative; border: 0; background: none; }
+@media (hover: hover) { .isim-board.is-photo .isim-board__cell:hover { background-color: rgb(255 255 255 / .18); } }
+.isim-circuit { display: block; width: 100%; max-width: 440px; margin-inline: auto; }
+.isim-circuit text { fill: #f2f4ee; font-family: inherit; }
+.isim-circuit .isim-circuit__value { fill: #b9d3c4; }
+.isim-circuit__flow { fill: none; stroke: #ffe27a; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 3 11; filter: drop-shadow(0 0 3px #ffb52e); }
+.isim-chords { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.isim-picks { position: static; margin: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: none; }
+.isim-picks .tab { min-height: 44px; align-items: center; padding-inline: 12px; font-size: var(--fs-xs); }
+.isim-ampbox { min-width: 0; overflow-x: auto; }
+.isim-ampbox[hidden] { display: none; }
+.isim-ampview.is-wide { min-width: 640px; max-width: 832px; }
+.isim-amp3d { display: block; width: 100%; max-width: 832px; aspect-ratio: 16 / 10; margin: 0 auto 8px; border-radius: var(--r-md); background: #1d2422; cursor: grab; touch-action: none; }
+.isim-amp3d.is-whole { aspect-ratio: 1; max-width: 640px; background: radial-gradient(circle at 50% 42%, #46544f, #1d2422 72%); }
+.isim-ampview__electrons { fill: none; stroke-dasharray: 1.6 4.4; stroke-linecap: round; }
+.isim-ampview__heat { filter: drop-shadow(0 0 2px #ff7a1f); }
+.isim-ampview__lamp { mix-blend-mode: screen; }
+.isim-flips { display: flex; flex-wrap: wrap; gap: 8px; }
+.isim-dials[hidden], .isim-dials [hidden] { display: none; }
+.isim-amp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.isim-dials { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.isim-face { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.isim-face[hidden] { display: none; }
+.isim-front { position: relative; aspect-ratio: 5 / 2; max-height: 340px; border-radius: var(--r-md); overflow: hidden; background: #2b2f33; }
+.isim-front.is-whole { aspect-ratio: 4 / 3; max-height: 460px; }
+.isim-front canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+/* 3D で回せるつまみのスライダー。キーで選んだときだけ見える */
+.isim-slide.is-solid:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.isim-variant:disabled { opacity: .4; cursor: default; }
+:is(.isim, [data-more]) .isim-variant.is-standard[aria-pressed="true"] { background: var(--accent); }
+
 /* ステッカー */
 .isim-tip { cursor: help; vertical-align: middle; }
 .isim-stickers { max-height: 304px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
@@ -150,3 +301,26 @@
 .isim-sticker-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; }
 .isim-slide { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-xs); font-weight: 700; }
 .isim-slide input { width: 100%; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
+/* 選んだステッカーの大きさ・角度・はがすを楽器の上に浮かせる（スマホと、ステッカーの欄を閉じているとき）。右上の全画面ボタンは空ける */
+.isim-float { display: none; }
+.isim-float:not([hidden]) { grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-pop); cursor: default; }
+.isim-float.is-solo:not([hidden]) { display: grid; }
+@media (max-width: 899px) {
+  .isim-float:not([hidden]) { display: grid; }
+}
+.isim-circuit__pot { cursor: grab; touch-action: none; }
+.isim-circuit__pot:active { cursor: grabbing; }
+/* 3D のつまみを回している間の、名前と目盛り */
+.isim-turn { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-full); background: var(--text); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; pointer-events: none; }
+.isim-turn[hidden] { display: none; }
+/* 操作の切り替えの名前と、つまみの値の吹き出しは、ふわっと出て消える */
+.isim-stage__pop, .isim-turn { transition: opacity var(--t-base) ease, display var(--t-base) allow-discrete; }
+.isim-stage__pop[hidden], .isim-turn[hidden] { opacity: 0; }
+@starting-style { .isim-stage__pop:not([hidden]), .isim-turn:not([hidden]) { opacity: 0; } }
+.is-knob, .is-string { cursor: pointer; }
+.is-arm { cursor: grab; }
+/* 弾く物。実物の見た目で選ぶ */
+.isim-hands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.isim-hand { display: grid; justify-items: center; gap: 4px; padding: 8px 2px 6px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: inherit; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.isim-hand[aria-pressed="true"] { border-color: var(--accent); }
+.isim-hand__art svg { display: block; overflow: visible; width: 35px; height: 42px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35)); }

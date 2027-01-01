@@ -28,6 +28,12 @@ function instrument_favorite_clean(mixed $kind, mixed $in, bool $stored = false)
         return null;
     }
     $out = array_filter($parts, static fn(string $k): bool => str_starts_with($k, $kind), ARRAY_FILTER_USE_KEY);
+    foreach (['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone'] as $name) { // 標準は足さない（前に保存した文字列と同じ形のまま）
+        $key = $kind . $name;
+        if (isset($out[$key]) && $out[$key] === FACE_FIELDS[$key][2]) {
+            unset($out[$key]);
+        }
+    }
     if ($kind !== 'kb') {
         $out['screws'] = $screws;
         if ($lefty === 1) { // 右利きでは足さない（前に保存した文字列と同じ形のまま）
@@ -50,14 +56,16 @@ function instrument_stickers_clean(mixed $in): ?array
             return null;
         }
         $row = ['image' => $image];
-        foreach (['x', 'y', 'size', 'turn'] as $k) {
+        $side = (bool)($s['side'] ?? false); // 側面に貼ったものは、高さ z と面の向き angle も持つ
+        foreach (array_merge(['x', 'y', 'size', 'turn'], $side ? ['z', 'angle'] : []) as $k) {
             $v = $s[$k] ?? null;
             if ((!is_int($v) && !is_float($v)) || !is_finite((float)$v) || abs($v) > 360) {
                 return null;
             }
             $row[$k] = round((float)$v, 4);
         }
-        $out[] = $row + ['back' => (bool)($s['back'] ?? false)];
+        $row['back'] = (bool)($s['back'] ?? false);
+        $out[] = $side ? ['image' => $image, 'x' => $row['x'], 'y' => $row['y'], 'size' => $row['size'], 'turn' => $row['turn'], 'back' => $row['back'], 'side' => true, 'z' => $row['z'], 'angle' => $row['angle']] : $row;
     }
     return $out;
 }
@@ -191,7 +199,7 @@ function instrument_gallery(PDO $pdo): array
         return [];
     }
     $stickers = instrument_stickers_ready($pdo) ? 'f.stickers' : 'NULL';
-    $rows = $pdo->query('SELECT f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
+    $rows = $pdo->query('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
         WHERE f.exhibited_at IS NOT NULL ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
         LIMIT ' . INSTRUMENT_GALLERY_MAX)->fetchAll(PDO::FETCH_ASSOC);
@@ -199,7 +207,7 @@ function instrument_gallery(PDO $pdo): array
     foreach ($rows as $r) {
         $parts = instrument_favorite_clean($r['kind'], json_decode((string)$r['parts'], true), true);
         if ($parts !== null) {
-            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name'],
+            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)$r['name'], 'owner' => (int)$r['user_id'],
                 'stickers' => instrument_stickers_decode($r['stickers'])];
         }
     }
@@ -245,4 +253,33 @@ function instrument_favorite_memo(PDO $pdo, int $userId, string $kind, array $pa
         }
     }
     return $found;
+}
+
+/**
+ * 登録の中身を、今の楽器（$to）で上書きする。メモ・公開・作った日時は残す。
+ * 戻り値: 'ok' / 'missing'（$from の登録が無い）/ 'exists'（$to と同じ楽器が別に登録済み）
+ */
+function instrument_favorite_overwrite(PDO $pdo, int $userId, string $kind, array $from, array $to, ?array $stickers): string
+{
+    $rows = instrument_favorite_rows($pdo, $userId);
+    $old = null;
+    foreach ($rows as $r) {
+        if ($r['kind'] !== $kind) {
+            continue;
+        }
+        if ($r['parts'] === $from) {
+            $old = $r;
+        } elseif ($r['parts'] === $to) {
+            return 'exists';
+        }
+    }
+    if ($old === null) {
+        return 'missing';
+    }
+    $st = $pdo->prepare('UPDATE instrument_favorite SET parts = ? WHERE user_id = ? AND kind = ? AND parts = ?');
+    $st->execute([json_encode($to), $userId, $kind, $old['raw']]);
+    if ($stickers !== null && instrument_stickers_ready($pdo)) {
+        instrument_favorite_stickers($pdo, $userId, $kind, $to, $stickers);
+    }
+    return 'ok';
 }
