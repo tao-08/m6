@@ -575,8 +575,8 @@ export function roundPlate(w, h, r, deep, x, y, z, turn = 0, bevel = 0) {
 }
 /** 縁を丸め、上を少し膨らませた板。中を含む面のあるメッシュ（ExtrudeGeometry は中に点が無く膨らまないため）。
  *  bevel: 縁の丸み（外の大きさは変えない）。dome: 中心の膨らみ。底は開いたまま */
-export function coverPlate(w, h, r, deep, bevel, dome, x, y, z, turn = 0) {
-  const K = 6, S = bevel ? 6 : 0, J = 8; // 角の分割、縁の分割、上の段
+export function coverPlate(w, h, r, deep, bevel, dome, x, y, z, turn = 0, K = 6) { // K = 角の分割
+  const S = bevel ? 6 : 0, J = 8; // 角の分割、縁の分割、上の段
   const A = w / 2, B = h / 2, R = Math.min(r, A, B);
   const outline = (i) => { // 外側から i だけ内側へ寄せた角丸の輪郭（K 点ずつ、角 4 つ）
     const a = Math.max(A - i, 0.0005), bb = Math.max(B - i, 0.0005), rr = Math.max(Math.min(R - i, a, bb), 0.0003);

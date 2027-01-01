@@ -11,7 +11,7 @@ import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
 import { cutPocket, glueFoot } from './guitar_pocket.js';
-import { flatMesh, edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, faceMemo, band, bevelTrim, sideTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
+import { flatMesh, edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, faceMemo, band, bevelTrim, sideTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, coverPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, addWood, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
@@ -766,10 +766,9 @@ function stringed(p, bass, detail = 1) {
     }
     if (kind === 'cover' || kind === 'dark') { // 両端の丸いピックアップ。cover は金属のふた
       dig(wide, tall, tall / 2 - 0.0002, 0.0007);
-      const h = tall / 2;
-      const half = wide / 2 - h;
-      const pill = new THREE.Shape().absarc(half, 0, h, -PI / 2, PI / 2).absarc(-half, 0, h, PI / 2, PI * 1.5);
-      b.add(new THREE.ExtrudeGeometry(pill, { depth: 0.008, bevelEnabled: false, curveSegments: 6 }).rotateZ(angle).translate(x, y, front + 0.01), kind === 'cover' ? metal : DARK);
+      // 縁は丸く、上は平ら（膨らませると金属の映り込みが波打つ）。上の面は front + 0.018
+      const soft = kind === 'cover' ? 0.0022 : 0.0012;
+      b.add(coverPlate(wide, tall, tall / 2, 0.008 - soft, soft, 0, x, y, front + 0.01, angle, 10), kind === 'cover' ? metal : DARK);
       for (let i = 0; kind === 'dark' && i < 6; i++) {
         const d = (i - 2.5) * wide * 0.14;
         const [px, py] = [x + Math.cos(angle) * d, y + Math.sin(angle) * d];
@@ -1753,9 +1752,12 @@ function stringed(p, bass, detail = 1) {
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
   b.sticky(false);
   b.part('bridge');
-  if (p.real && detail > 1 && c?.ferrules) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
+  // 裏の金具の高さ。テレキャスは表の穴の真裏に一列（アームの付く駒では裏に通さない）
+  const ferruleY = c?.through && (hw === 'tele' || hw === 'hard') && paths ? paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length : c?.ferrules && -c.ferrules * u;
+  if (p.real && detail > 1 && ferruleY) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
     const z = -rim - (shaped ? BACK_LAYER : 0);
-    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r, r, 0.001, 18).rotateX(PI / 2).translate(x, -c.ferrules * u, z - deep), hex);
+    const k = c.through ? 0.6 : 1; // テレキャスは直径約8mm（弦の間 10.8mm で重ならない）
+    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r * k, r * k, 0.001, 18).rotateX(PI / 2).translate(x, ferruleY, z - deep), hex);
     disc(0.0068, 0.0004, metal);
     disc(0.0046, 0.0008, darker(metal, 0.2));
     disc(0.0024, 0.0012, '#141416');

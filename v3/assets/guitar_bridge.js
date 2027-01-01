@@ -476,7 +476,9 @@ export function detailedBridge(b, kind, c, p, at) {
       const hole = y - 0.0125;
       t.stud(0.0027, x, hole, f + 0.009, f + 0.0094, t.dim(0.15), 12);
       t.dot(0.0018, x, hole, f + 0.0096, DARK);
-      return [[yi, TOP], [yi - 0.0035, 0.0215], [hole, 0.0092]];
+      // 駒の後ろは丸みに沿わせる（まっすぐ下ろすと弦が駒に食い込む）。5.7mm = 駒の半径 4.6mm ＋ 弦の分
+      const over = [35, 70].map((deg) => [yi - 0.0057 * Math.sin(deg * Math.PI / 180), 0.0184 + 0.0057 * Math.cos(deg * Math.PI / 180)]);
+      return [[yi, TOP], ...over, [hole, 0.0092]];
     });
   }
   if (c?.mutes) return mutedBridge(b, t, xs, c, { f, step, metal, top: TOP });
