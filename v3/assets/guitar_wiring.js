@@ -36,7 +36,7 @@ export const wiringOf = (pre, shape) => WIRING[pre][shape];
 export const potsOf = (spec, count) => (count === 2 && spec.two || spec.pots).split(' ').filter((name) => !(count === 3 && name === 'M')); // 5弦のスティングレイは中音のつまみが無い
 /** つまみの役目の名前。roles = その楽器の役目の並び、eq = TRBX の電池で動く回路、on = そのアクティブ側、master = グレッチのように全体の音量・トーンがある形 */
 export function knobName(roles, name, { eq = false, on = true, master = false } = {}) {
-  if (eq) return { V: 'マスターボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: on ? 'トレブル' : 'マスタートーン' }[name];
+  if (eq) return { V: 'マスターボリューム', B: 'ベース', F: 'バランス', M: 'ミドル', T: 'トレブル' }[name];
   const [kind, n] = name;
   if (kind === 'B' || kind === 'M' || kind === 'F') return { B: 'ベース', M: 'ミドル', F: 'ブレンド' }[kind];
   const text = kind === 'V' ? 'ボリューム' : 'トーン';
