@@ -204,7 +204,6 @@
 :is(.isim, [data-more]) .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
 .isim-swatch.is-standard, .isim-toggle.is-standard { border-radius: var(--r-sm); }
 .isim-toggle { padding: 0 8px; }
-.isim-note { margin: 12px 0 0; }
 
 /* スマホ: 下にスクロールしてステージが隠れたら、右上の小窓にする（たためる） */
 @media (max-width: 899px) {
