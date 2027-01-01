@@ -178,7 +178,7 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
     if (!key.endsWith('GuardColor')) assert.equal(v, range(key), `${key}: オイルスリックは最後の番号`);
     assert.ok(oily(pre, { [key]: v }) > 20, `${key}: オイルスリックにならない`);
   }
-  for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
+  for (const kind of [2, 3, 4, 5, 6, 7, 9, 11]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
   // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
   assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [11, 11]);

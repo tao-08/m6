@@ -273,7 +273,7 @@ export const INSTRUMENT_COLOR_ORDER = [
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);
 
 /* ピックアップの位置ごとの種類。番号は gtPuF・gtPuC・gtPuR と baPuF・baPuR */
-export const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P-90', 'フィルタートロン', 'シングルサイズハム', 'ワイドレンジ', 'ジャガー', 'P-90 ドッグイヤー', 'ジャズマスター'];
+export const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P-90', 'フィルタートロン', 'シングルサイズハム', 'ワイドレンジ', 'ジャガー', 'P-90 ドッグイヤー', 'ジャズマスター', 'カバー付きシングル'];
 export const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
 /** その形で選べる位置と名前。[項目名, 位置の名前, 選択肢の名前（'' は出さない）] */
 export function pickupChoices(parts, kind, { PICKUP_SHAPES, PICKUP_SHAPES_BA }) {

@@ -111,7 +111,7 @@ function stringOf(p, pre, i, count, scale) {
 /* ----- ピックアップ ----- */
 // 絵の種類（guitar_shapes.js の pickups の6つ目）→ 種類
 const DRAWN = { range: 'range', dark: 'tele', cover: 'lipstick', ring: 'hum', ringd: 'hum', slab: 'hum', eared: 'jazzmaster', jaguar: 'jaguar', tron: 'tron', open: 'hot', pill: 'single', higain: 'higain', toaster: 'toaster', covered: 'single', coveredHum: 'hum', p90: 'p90', oval: 'single', split: 'split', long: 'jazz', longLow: 'jazz', twin: 'mm', bassGain: 'higain', bassToaster: 'toaster', bassTray: 'higain' };
-const CHOSEN = { single: 'single', hum: 'hum', p90: 'p90', tron: 'tron', rail: 'rail', range: 'range', split: 'split', jazz: 'jazz', mm: 'mm', soap: 'soap', framed: 'split', offset: 'jazzmaster', jaguar: 'jaguar', dogear: 'p90' };
+const CHOSEN = { single: 'single', capped: 'single', hum: 'hum', p90: 'p90', tron: 'tron', rail: 'rail', range: 'range', split: 'split', jazz: 'jazz', mm: 'mm', soap: 'soap', framed: 'split', offset: 'jazzmaster', jaguar: 'jaguar', dogear: 'p90' };
 const ACTIVE = [2, 6, 10, 11]; // baShape。電池の回路を持つ（スティングレイ、TRBX）。つまみとケーブルでは高い音が減らない
 const FIVE_WAY = 11; // gtShape。レブスター。2つのピックアップを5段で切り替える。2段目はリア、4段目はフロントを、小さいコンデンサ越しにつなぐ（ヤマハの整備書の RSS20 の回路図）。thins = 段ごとの、コンデンサを通るピックアップの番号
 const TRBX = [6, 11]; // 音量のつまみが、基板のプリアンプより手前にある（ヤマハの整備書の TRBX604FM/605FM の回路図）。つまみは 500kΩ

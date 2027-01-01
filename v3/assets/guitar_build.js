@@ -571,7 +571,7 @@ function stringed(p, bass, detail = 1) {
       if (!place?.kind) return;
       const near = Math.min(...ys.filter((v) => v !== place.y).map((v) => Math.abs(v - place.y)), 0.045);
       // 斜めのシングルは、もとの傾きのまま
-      const slim = ['single', 'rail', 'jaguar'].includes(place.kind);
+      const slim = ['single', 'rail', 'jaguar', 'capped'].includes(place.kind);
       const turn = slim && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
       const colour = puColorOf(p, i);
       const covered = colour === 1 || colour === 6 || (!colour && !PICKUP_BLACK_HUM.includes(p.gtShape));
