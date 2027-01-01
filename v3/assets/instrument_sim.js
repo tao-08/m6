@@ -1754,7 +1754,7 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
   ], fret: [
-    optionGroup('フレット', `${pre}Fret`, ['普通', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
+    optionGroup('フレット', `${pre}Fret`, ['ノーマル', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
   ], neck: [
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order.filter(necksOf), undefined, undefined, pick),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, neckKindOf(parts[`${pre}Wood`], neckHex), new THREE.Color(neckHex), cuts.neck),

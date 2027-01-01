@@ -57,7 +57,7 @@ export const el = (tag, attrs = {}, ...children) => {
 function labelOf(sound, name, on) {
   if (name[0] === 'R') return name === 'RV' ? 'プリセットボリューム' : 'プリセットトーン'; // ジャズマスターの、上の角の回路
   if (!sound.eq && (name[0] === 'B' || name[0] === 'M')) return null; // スティングレイ。回路の値がわからない
-  return knobName(sound.knobs, name, { eq: sound.eq, on });
+  return knobName(sound.knobs, name, { eq: sound.eq, on, master: sound.master });
 }
 /** onTurn = つまみの位置が変わったとき（3D のつまみの絵を合わせる）、voice = instrument_voice.js の URL、amps = instrument_amp.js の URL、onFlow = 鳴っている間の電流（instrument_xray.js の光らせる関数に渡す）、touchable() = 3D の弦に触れて弾けるか（省くと、弾く欄が開いている間）、onRing(弦, フレット, 揺れ, いつから, 今の時刻を返す関数) = 弦が鳴り始めたとき。揺れが null なら止めたとき */
 export function createPlayer({ voice, amps, pedals = '', onFlow, onTurn, onRing, touchable = null }) {
