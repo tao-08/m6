@@ -28,6 +28,7 @@ export function poleScrew(b, x, y, foot, z, r, hex, turn, look, slot = darker(he
   cut.computeVertexNormals();
   b.add(cut.rotateZ(turn).translate(x, y, 0), slot, { finish: 'metal' });
 }
+const SLOT = '#1d1a18'; // 寄って見るときの、ポールピースの溝の色
 /** 6つの磁石を同じ間隔に並べた横の位置。デフォルメなど、弦の位置を使わないとき */
 const evenPoles = (x, step) => Array.from({ length: 6 }, (_, i) => x + (i - 2.5) * step);
 /** 寄って見るときの、溝の無い丸い棒の頭。天面は平ら（ハムのもう片方の列と、シングルの磁石の写真）。角の丸みは細すぎて、描くと光る点になる */
@@ -62,7 +63,7 @@ export function rangeCover(b, x, y, wide, tall, { front, metal, detail, high = 0
   for (const [i, px] of xs.entries()) {
     const py = y + (i < 3 ? 0.23 : -0.23) * tall;
     poleHole(b, px, py, top + 0.0002, 2.75 * MM, 24);
-    if (b.near) poleScrew(b, px, py, top, top + 0.0005, 2.4 * MM, pole, 0.9 + i * 0.25, undefined, '#1d1a18');
+    if (b.near) poleScrew(b, px, py, top, top + 0.0005, 2.4 * MM, pole, 0.9 + i * 0.25, undefined, SLOT);
     else slotScrew(b, px, py, top + 0.0004, 0.0024, pole, 0.9 + i * 0.25, detail > 1 ? 10 : 6);
   }
 }
@@ -437,8 +438,8 @@ export function magnet(b, x, y, z, hex, detail) {
   if (detail > 1) b.add(circle(0.0028, x, y, z, 10), '#3f4046');
   b.add(circle(0.0022, x, y, z + 0.0006, detail > 1 ? 10 : 6), hex);
 }
-/** 金属のカバーのハム。縁は一段落として丸く見せ、ネジ式のポールピースを片側に1列並べる（side = 1 でネック側、-1 でブリッジ側） */
-export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = evenPoles(x, w * 0.135)) { // foot = 枠の穴の底まで届かせる、側面の足し。xs = ポールピースの横の位置
+/** 金属のカバーのハム。縁は一段落として丸く見せ、ネジ式のポールピースを2列並べる（ユーザー指示。実物は片側だけが多い）。rows = 1 なら片側だけで、side = 1 でネック側、-1 でブリッジ側 */
+export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = evenPoles(x, w * 0.135), rows = 2) { // foot = 枠の穴の底まで届かせる、側面の足し。xs = ポールピースの横の位置
   const [tw, th, top] = [w - 0.0036, h - 0.0036, z + 0.0085];
   if (b.near) { // 打ち出しの板なので、側面から天面まで1つの丸みでつながる
     const [a, c, r, soft] = [w / 2 - 0.0045, h / 2 - 0.0045, 0.0045, 0.002];
@@ -450,15 +451,15 @@ export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = e
     b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), darker(hex, 0.18));
     b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
   }
-  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.3);
-  for (let i = 0; i < 6; i++) {
-    const [px, py] = [xs[i], y + side * h * 0.23];
+  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.16);
+  for (const s of rows > 1 ? [side, -side] : [side]) for (let i = 0; i < 6; i++) {
+    const [px, py] = [xs[i], y + s * h * 0.23];
     poleHole(b, px, py, top + 0.0016, 0.0031);
-    if (b.near) { poleScrew(b, px, py, top + 0.0012, top + 0.0017, 0.0026, pole, 0.4 + i * 0.5); continue; }
+    if (b.near) { poleScrew(b, px, py, top + 0.0012, top + 0.0017, 0.0026, pole, 0.4 + i * 0.5 + s, undefined, SLOT); continue; }
     slotScrew(b, px, py, top + 0.0019, 0.0023, pole, 0.4 + i * 0.5, detail > 1 ? 10 : 6);
   }
 }
-/** むき出しの2列のコイル。片方はすり割りのネジ、もう片方は丸い頭で、どちらも金具の色によらず銀（side はネジの側） */
+/** むき出しの2列のコイル。どちらの列もすり割りのネジ（ユーザー指示。実物は片方が丸い頭のものが多い）で、金具の色によらず銀。side = 先に描く側 */
 export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = evenPoles(x, w * 0.142)) {
   if (foot) { // 寄って見るとき。巻き線は黒いテープで巻かれ、つばより 1mm ほど細い。2つのつばの間は谷になる。foot = つばの上の面から底まで
     const top = z + 0.004;
@@ -469,9 +470,8 @@ export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = 
       lid(b, w, tall, tall / 2 - 0.0001, x, cy, top - 0.0022, top, coils[i]);
       for (let k = 0; k < 6; k++) {
         const px = xs[k];
-        poleHole(b, px, cy, top + 0.0002, i ? 0.0028 : 0.0031, 10); // すき間は写真で 0.3mm 前後
-        if (i === 0) poleScrew(b, px, cy, top - 0.0002, top + 0.0003, 0.0026, METAL, 0.4 + k * 0.5);
-        else poleSlug(b, px, cy, top, 0.0005, 0.0025, METAL);
+        poleHole(b, px, cy, top + 0.0002, 0.003, 10); // すき間は写真で 0.3mm 前後
+        poleScrew(b, px, cy, top - 0.0002, top + 0.0003, 0.0026, darker(METAL, 0.08), 0.4 + k * 0.5 + s, undefined, SLOT);
       }
       // 巻き始めの銅線がのぞく、片側の端の穴
       for (const [r, up, hex] of [[0.0013, 0.0002, DEEP], [0.0009, 0.0004, '#a5613a']]) b.add(circle(r, Math.min(x - w * 0.437, xs[0] - 0.0046), cy, top + up, 8), hex, { finish: 'matte' });
@@ -483,7 +483,7 @@ export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = 
     b.add(roundPlate(w, h * 0.42, h * 0.2, 0.004, x, y + s * h * 0.235, z), coils[i]);
     for (let k = 0; k < 6; k++) {
       const [px, py] = [xs[k], y + s * h * 0.235];
-      if (i === 0 && detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, METAL, 0.4 + k * 0.5);
+      if (detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, METAL, 0.4 + k * 0.5 + s);
       else b.add(circle(0.0022, px, py, z + 0.0044, detail > 1 ? 8 : 6), METAL);
     }
   });
@@ -637,7 +637,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     if (near) for (const s of [-1, 1]) b.add(new THREE.PlaneGeometry(w * 0.78 + 0.0012, h * 0.13 + 0.0012).rotateZ(turn).translate(x - s * h * 0.22 * Math.sin(turn), y + s * h * 0.22 * Math.cos(turn), front + 0.0192), DEEP, { finish: 'matte' }); // 棒の通る穴とのすき間
     for (const s of [-1, 1]) b.add(box(w * 0.78, h * 0.13, 0.0024).rotateZ(turn).translate(x - s * h * 0.22 * Math.sin(turn), y + s * h * 0.22 * Math.cos(turn), front + 0.0198), bar);
   }
-  if (kind === 'p90' && covered) coveredHum(b, x, y, 0.072, h, front + 0.01, metal, side * 0.2, detail); // 金属のカバーはハムと同じ形
+  if (kind === 'p90' && covered) coveredHum(b, x, y, 0.072, h, front + 0.01, metal, side * 0.2, detail, 0, undefined, 1); // 金属のカバーはハムと同じ形
   else if (kind === 'p90') { // 石けん形のカバーに、すり割りのネジが1列
     b.add(roundPlate(w, h, 0.0085, 0.0105, x, y, front + 0.007), darker(hex, 0.12));
     b.add(roundPlate(w - 0.0035, h - 0.0035, 0.007, 0.0015, x, y, front + 0.0175), hex);
