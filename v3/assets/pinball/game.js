@@ -199,10 +199,7 @@ export class Game {
       this.add(3000, x, y);
     }
     this.laneGain(key, x, y);
-    if (key === 'rampL') { // 赤いコースターは、上のレーン脇の提灯をまだ点いていない方（左から）1個もらえる
-      const i = [4, 5].find((n) => !this.targets[n]);
-      if (i !== undefined) this.hitTarget(i);
-    }
+    if (key === 'rampL' && !this.targets[4]) this.hitTarget(4); // 赤いコースターの上の提灯
     if (this.multi && this.multi.lit[key]) {
       this.multi.lit[key] = false;
       const n = this.add(this.jackpot * (this.parade > 0 ? 2 : 1), x, y, 'JACKPOT');
@@ -557,7 +554,7 @@ export class Game {
     if (b.x < 110 && b.y < 385 && b.y > 345 && this.hitSeg(b, L.GALLERY) > 40) this.hitGallery();
     for (let i = 0; i < L.TARGETS.length; i++) {
       const t = L.TARGETS[i];
-      if (Math.abs(b.x - t.x1) < 45 && Math.abs(b.y - t.y1) < 45 && this.hitSeg(b, t) > 40) this.hitTarget(i);
+      if (!t.z && Math.abs(b.x - t.x1) < 45 && Math.abs(b.y - t.y1) < 45 && this.hitSeg(b, t) > 40) this.hitTarget(i);
     }
     if (b.y < 300 || (b.y > 460 && b.y < 520)) {
       for (let i = 0; i < L.BUMPERS.length; i++) {

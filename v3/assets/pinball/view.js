@@ -329,14 +329,14 @@ export function createView(canvas) {
   const cellsMesh = targets(L.CELLS, '#59e04a', -1, ['⚡', '⚡', '⚡']);
   const gallery = targets([L.GALLERY], '#1f7bff', 1)[0];
   {
-    const c = new THREE.Mesh(new THREE.CircleGeometry(11, 24), new THREE.MeshBasicMaterial({ map: tex(art.sign('◎', 24, 24, '#ffffff', '#1456c8', '#1456c8')) }));
-    c.position.set(0, 4, 4);
+    const c = new THREE.Mesh(new THREE.CircleGeometry(15, 32), new THREE.MeshBasicMaterial({ map: tex(art.bullseye()) }));
+    c.position.set(0, 6, 4);
     gallery.add(c);
   }
   const marks = L.TARGETS.map((t, i) => { // LUCK と提灯の的
     const color = i < 4 ? '#19d3a2' : '#ff5a36';
     const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(t.x2 - t.x1, t.y2 - t.y1), 24, 7), mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.3 }));
-    m.position.copy(V((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, 12));
+    m.position.copy(V((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, (t.z || 0) + 12));
     m.rotation.y = -Math.atan2(t.y2 - t.y1, t.x2 - t.x1);
     scene.add(m);
     return m;

@@ -12,7 +12,7 @@ export const iconAt = (i) => {
 };
 // 的のそばの床の印（LUCK・提灯）と、花火タイムの丸
 export const LUCK_AT = [[164, 456], [178, 402], [290, 402], [304, 456]];
-export const LANTERN_AT = [[163, 83], [337, 83], [36, 648], [432, 638]];
+export const LANTERN_AT = [[92, 168], [337, 83], [36, 648], [432, 638]];
 export const FRENZY_AT = [316, 684];
 const TAU = Math.PI * 2;
 const FONT = '900 {}px "Arial Black", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
@@ -221,6 +221,18 @@ export function sign(str, w, h, bg, fg, edge = '#ffd34d') {
   g.lineWidth = h * 0.12;
   g.strokeRect(0, 0, w, h);
   label(g, str, w / 2, h / 2 + 1, Math.min(h * 0.62, (w * 1.05) / [...str].length), fg);
+  return c;
+}
+
+/** 射的の的（青と白の同心円） */
+export function bullseye() {
+  const [c, g] = make(64, 64, 4);
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = i % 2 ? '#ffffff' : '#1456c8';
+    g.beginPath();
+    g.arc(32, 32, 32 - i * 6.5, 0, Math.PI * 2);
+    g.fill();
+  }
   return c;
 }
 

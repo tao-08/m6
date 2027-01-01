@@ -132,6 +132,7 @@ for (let v = 700; v <= 1800; v += 100) {
 
 // どの的も、正面から当たれば反応する
 L.TARGETS.forEach((t, i) => {
+  if (t.z) return; // 宙の的はコースターで点ける
   const g = new Game(rng);
   const [dx, dy] = [t.x2 - t.x1, t.y2 - t.y1];
   const len = Math.hypot(dx, dy);
@@ -180,15 +181,14 @@ L.TARGETS.forEach((t, i) => {
   assert(g.spin[1] > 0 && g.spin[0] === 0 && g.spinAngle[0] === 0);
 }
 
-// 赤いコースター（左の坂）で上の提灯が 1 個ずつ点く
+// 赤いコースター（左の坂）で、その上の提灯が点く
 {
   const g = new Game(rng);
-  g.shot('rampL', 0, 0);
-  assert.deepStrictEqual(g.targets.slice(4, 6), [true, false]);
-  g.shot('rampL', 0, 0);
-  assert.deepStrictEqual(g.targets.slice(4, 6), [true, true]);
   g.shot('rampR', 0, 0);
-  assert.deepStrictEqual(g.targets.slice(6, 8), [false, false]);
+  assert.strictEqual(g.targets[4], false);
+  g.shot('rampL', 0, 0);
+  g.shot('rampL', 0, 0);
+  assert.deepStrictEqual(g.targets.slice(4), [true, false, false, false]);
 }
 
 console.log('OK');
