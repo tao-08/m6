@@ -165,7 +165,7 @@ function shirohon_save_ranks(PDO $pdo, int $id, int $page, array $ranks, array $
 }
 
 /**
- * メンバーページの「白本」の欄（年度ごとの順位と自己紹介）。出すものが無ければ空文字
+ * メンバーページの「白本」の欄（順位の一覧と、横に並べた自己紹介）。出すものが無ければ空文字
  *   公開済みで、見ている人がそのスペシャルコンテンツを見られるものだけ。本人が非表示にしていれば、本人にだけ切り替えを出す
  */
 function shirohon_member_html(PDO $pdo, int $memberId): string
@@ -193,17 +193,6 @@ function shirohon_member_html(PDO $pdo, int $memberId): string
     if ((!$ranks && !$pages) || ($hidden && !$mine)) {
         return '';
     }
-    $years = [];
-    foreach ($ranks as $r) {
-        $years[(int)$r['fiscal_year']]['ranks'][] = h($r['category']) . ' <b>' . (int)$r['rank_no'] . '位</b>'
-            . ((int)$r['rank_no'] <= 3 ? partner_medal((int)$r['rank_no'], (string)$r['category'], '') : '');
-    }
-    foreach ($pages as $p) {
-        $url = 'shirohon?id=' . (int)$p['special_id'] . '&p=' . (int)$p['page_no'] . '&f=';
-        $years[(int)$p['fiscal_year']]['pages'][] = '<a href="' . h($url . ($p['pdf_name'] !== null ? 'pdf' : 'jpg')) . '" target="_blank" rel="noopener">'
-            . '<img src="' . h($url . 'jpg') . '" alt="自己紹介" loading="lazy"></a>';
-    }
-    krsort($years);
     $html = '<div class="card shirohon"><h3 class="collect__title">白本</h3>';
     if ($mine) {
         $html .= '<form method="post" action="shirohon" class="no-print">' . csrf_field()
@@ -213,10 +202,22 @@ function shirohon_member_html(PDO $pdo, int $memberId): string
     if ($hidden) {
         return $html . '<p class="muted small">ほかの人には表示されていません</p></div>';
     }
-    foreach ($years as $year => $y) {
-        $html .= '<h4>' . h(fmt_year($year)) . '</h4>'
-            . (empty($y['ranks']) ? '' : '<ul class="shirohon__ranks"><li>' . implode('</li><li>', $y['ranks']) . '</li></ul>')
-            . (empty($y['pages']) ? '' : '<div class="shirohon__pages">' . implode('', $y['pages']) . '</div>');
+    // 順位も自己紹介も新しい年度が先（並びは上の SQL）
+    $rows = '';
+    foreach ($ranks as $r) {
+        $year = (int)$r['fiscal_year'];
+        $rank = (int)$r['rank_no'];
+        $rows .= '<li><span class="muted">\'' . sprintf('%02d', $year % 100) . '</span> ' . h($r['category']) . ' <b>' . $rank . '位</b>'
+            . ($rank <= 3 ? partner_medal($rank, (string)$r['category'], '') : '') . '</li>';
     }
+    $sheets = '';
+    foreach ($pages as $p) {
+        $url = 'shirohon?id=' . (int)$p['special_id'] . '&p=' . (int)$p['page_no'] . '&f=';
+        $sheets .= '<figure><a href="' . h($url . ($p['pdf_name'] !== null ? 'pdf' : 'jpg')) . '" target="_blank" rel="noopener">'
+            . '<img src="' . h($url . 'jpg') . '" alt="自己紹介" loading="lazy"></a>'
+            . '<figcaption class="muted small">' . h(fmt_year((int)$p['fiscal_year'])) . '</figcaption></figure>';
+    }
+    $html .= ($rows === '' ? '' : '<ul class="shirohon__ranks">' . $rows . '</ul>')
+        . ($sheets === '' ? '' : '<div class="shirohon__pages">' . $sheets . '</div>');
     return $html . '</div>';
 }
