@@ -157,7 +157,7 @@ function through(k, xs) {
 }
 
 // ボールエンドの色。ダダリオの色分けで、6弦から1弦へ: 真鍮、赤、黒、緑、紫、銀
-const HOLE = 0.9; // 弦の通る穴の半径（mm）
+const HOLE = 2.3; // ボールエンドが沈む穴の半径（mm）。裏から穴が見えるように、玉より少し大きい
 const SEAT = -1.15; // ボールエンドの中心の、胴の裏の面からの高さ（mm）。マイナスは奥
 const BALL_COLORS = ['#c9a04a', '#c4342c', '#2b292e', '#2e9b55', '#7a4bb3', '#d4d7dd'];
 /** 裏通しの弦を留める金具。胴の裏の面 z に並べる。穴のある輪の中に、弦を掛けたボールエンドが縦向きに沈んで見える */
@@ -170,8 +170,8 @@ export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
     const put = (g, hex, finish) => b.add(g.rotateX(PI).translate(x, y, z), hex, finish && { finish });
     put(lathe([[4.4, -0.4], [4.4, 0.9], [3.9, 1.5], [3.1, 1.5], [2.9, 1.3]]), metal, 'metal');
     put(lathe([[2.9, 1.3], [2.8, 0]]), '#2a2724');
-    put(new THREE.RingGeometry(HOLE * m, 2.8 * m, round).translate(0, 0, 0.1 * m), DARK); // 穴の底。ボールエンドが掛かる座
-    put(new THREE.CircleGeometry(HOLE * m, round).translate(0, 0, 0.08 * m), '#070605'); // 弦の通る穴。弦より少し大きい
+    put(new THREE.RingGeometry(HOLE * m, 2.8 * m, round).translate(0, 0, 0.1 * m), '#6f6b64'); // 穴の縁。黒い穴と見分ける
+    put(new THREE.CircleGeometry(HOLE * m, round).translate(0, 0, 0.08 * m), '#050404'); // ボールエンドが沈む穴
     // ボールエンドは、穴の軸が弦と直角（左右）の短い筒。外周の溝に弦を一周掛けて、輪の奥に沈めて留まる
     const ball = (g) => g.rotateZ(-PI / 2).translate(0, 0, SEAT * m);
     const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4]];
