@@ -225,7 +225,7 @@ const pan = (dx, dy) => viewer.pan(view, dx, dy, stage.clientWidth, stage.client
 
 /* マイギャラリーのメモと公開（自動保存）。保存できたら一覧にも映す */
 const memoForm = document.getElementById('isim-memo');
-let stale = false; // 管理者が持ち主か公開を変えた（一覧の名前・並びは読み直して直す）
+let stale = false; // 管理者が所有者か公開を変えた（一覧の名前・並びは読み直して直す）
 if (memoForm) {
   let sent = null;
   memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.addEventListener('change', (e) => {
@@ -233,12 +233,12 @@ if (memoForm) {
     if (viewing?.by && !e.target.checked && !window.confirm('非公開にしますか？')) e.target.checked = true;
   });
   memoForm.autoformHooks = {
-    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.disabled ? undefined : memoForm.elements.owner?.value }; },
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), ...window.suggestOwner(memoForm) }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
-      if (item.by && ((sent.holder !== undefined && String(item.holder ?? '') !== sent.holder) || !sent.exhibit)) stale = true;
-      if (sent.holder !== undefined) item.holder = sent.holder;
+      if (item.by && ((sent.holder !== undefined && (String(item.holder ?? '') !== sent.holder || (item.ownerName ?? '') !== sent.ownerName)) || !sent.exhibit)) stale = true;
+      if (sent.holder !== undefined) Object.assign(item, { holder: sent.holder, ownerName: sent.ownerName });
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
         item.exhibit = sent.exhibit;
@@ -257,7 +257,7 @@ async function fillMemo(item) {
   memoForm.elements.parts.value = JSON.stringify(item.parts);
   if (memoForm.elements.by) memoForm.elements.by.value = item.by;
   memoForm.elements.memo.value = item.memo;
-  if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, item.holder);
+  if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, item.holder, item.ownerName);
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);

@@ -20,12 +20,12 @@
     <p class="igal-view__memo muted small" data-view-memo></p>
     <?php endif; ?>
     <div class="form-actions"><button type="button" class="btn btn--sm" data-view-play hidden><?= icon('music_note') ?> 演奏する</button><a class="btn btn--primary btn--sm" href="instrument_sim" data-view-copy<?= $mine ? ' data-mine' : '' ?>><?= icon('edit') ?> 編集</a></div>
-    <form method="post" action="instrument_gallery" class="form-actions" data-view-disown data-confirm="持ち主を外しますか？" hidden>
+    <form method="post" action="instrument_gallery" class="form-actions" data-view-disown data-confirm="所有者を外しますか？" hidden>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="disown">
         <input type="hidden" name="kind">
         <input type="hidden" name="parts">
-        <button type="submit" class="btn btn--ghost btn--sm">持ち主を外す</button>
+        <button type="submit" class="btn btn--ghost btn--sm">所有者を外す</button>
     </form>
 <?= sheet_close() ?>
 <?php if (instrument_sound_open()): ?>

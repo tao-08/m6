@@ -150,14 +150,15 @@ function instrument_favorite_list(PDO $pdo, int $userId): ?array
     }
     $holders = null;
     if (instrument_owner_ready($pdo)) {
-        $st = $pdo->prepare('SELECT CONCAT(kind, parts), owner_user_id FROM instrument_favorite WHERE user_id = ?');
+        $st = $pdo->prepare('SELECT CONCAT(kind, parts), owner_member_id, owner_name FROM instrument_favorite WHERE user_id = ?');
         $st->execute([$userId]);
-        $holders = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+        $holders = $st->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
     return array_map(static fn(array $r): array => ['kind' => $r['kind'], 'parts' => $r['parts'], 'memo' => $r['memo']]
         + ($exhibited === null ? [] : ['exhibit' => isset($exhibited[$r['kind'] . $r['raw']])])
         + ($stickers === null ? [] : ['stickers' => instrument_stickers_decode($stickers[$r['kind'] . $r['raw']] ?? null)])
-        + ($holders === null ? [] : ['holder' => $holders[$r['kind'] . $r['raw']] ?? null]), $rows);
+        + ($holders === null ? [] : ['holder' => $holders[$r['kind'] . $r['raw']]['owner_member_id'] ?? null,
+            'ownerName' => $holders[$r['kind'] . $r['raw']]['owner_name'] ?? null]), $rows);
 }
 
 /** 展示に使う列があるか（migrations/202 を流す前のサーバーでは false） */
@@ -197,11 +198,11 @@ function instrument_favorite_exhibit(PDO $pdo, int $userId, string $kind, array 
     }
 }
 
-/** 持ち主の列があるか（migrations/209 を流す前のサーバーでは false） */
+/** 所有者の列があるか（migrations/210 を流す前のサーバーでは false） */
 function instrument_owner_ready(PDO $pdo): bool
 {
     try {
-        $pdo->query('SELECT owner_user_id FROM instrument_favorite LIMIT 0');
+        $pdo->query('SELECT owner_member_id, owner_name FROM instrument_favorite LIMIT 0');
     } catch (PDOException $e) {
         if (in_array($e->getCode(), ['42S02', '42S22'], true)) {
             return false;
@@ -211,32 +212,54 @@ function instrument_owner_ready(PDO $pdo): bool
     return true;
 }
 
-/** 持ち主に選べる人（本人以外の、メンバーに紐付いた退会していないアカウント）。[user_id => ['name' => メンバー名（重ならない）, 'name_kana' => ふりがな]] */
-function instrument_owner_options(PDO $pdo, int $userId): array
+/** 所有者に選べるメンバー。[member_id => ['name' => 名前（重ならない）, 'name_kana' => ふりがな]] */
+function instrument_owner_options(PDO $pdo): array
 {
-    $st = $pdo->prepare('SELECT u.user_id, m.name, m.name_kana FROM user_account u JOIN member m ON m.member_id = u.member_id
-        WHERE u.deactivated_at IS NULL AND u.user_id <> ? ORDER BY m.name');
-    $st->execute([$userId]);
-    return $st->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    return $pdo->query('SELECT member_id, name, name_kana FROM member ORDER BY name')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
 }
 
-/** 持ち主を決める（null = 作った人）。選べない人なら false */
-function instrument_favorite_owner(PDO $pdo, int $userId, string $kind, array $parts, ?int $ownerId): bool
+const INSTRUMENT_OWNER_NAME_MAX = 50;
+
+/**
+ * 所有者を決める。$memberId = メンバー、$name = サークル外の名前（メンバーと同じ名前ならメンバー）。どちらも無ければ作った人。
+ * 選べない・名前がおかしければ false
+ */
+function instrument_favorite_owner(PDO $pdo, int $userId, string $kind, array $parts, ?int $memberId, ?string $name = null): bool
 {
-    $ownerId = $ownerId === $userId ? null : $ownerId; // 作った人を選ぶのは「自分」と同じ
-    if ($ownerId !== null && !isset(instrument_owner_options($pdo, $userId)[$ownerId])) {
-        return false;
+    $name = trim((string)$name, " \t\u{3000}");
+    if ($name !== '') {
+        if (!mb_check_encoding($name, 'UTF-8') || mb_strlen($name) > INSTRUMENT_OWNER_NAME_MAX || preg_match('/\p{Cc}/u', $name)) {
+            return false;
+        }
+        $st = $pdo->prepare('SELECT member_id FROM member WHERE name = ?');
+        $st->execute([$name]);
+        $found = $st->fetchColumn();
+        if ($found !== false) {
+            [$memberId, $name] = [(int)$found, ''];
+        } else {
+            $memberId = null;
+        }
     }
-    $st = $pdo->prepare('UPDATE instrument_favorite SET owner_user_id = ? WHERE user_id = ? AND kind = ? AND parts = ?');
+    if ($memberId !== null) {
+        if (!isset(instrument_owner_options($pdo)[$memberId])) {
+            return false;
+        }
+        $st = $pdo->prepare('SELECT member_id FROM user_account WHERE user_id = ?');
+        $st->execute([$userId]);
+        if ((int)$st->fetchColumn() === $memberId) {
+            $memberId = null; // 作った人を選ぶのは「自分」と同じ
+        }
+    }
+    $st = $pdo->prepare('UPDATE instrument_favorite SET owner_member_id = ?, owner_name = ? WHERE user_id = ? AND kind = ? AND parts = ?');
     foreach (instrument_favorite_rows($pdo, $userId) as $r) {
         if ($r['kind'] === $kind && $r['parts'] === $parts) {
-            $st->execute([$ownerId, $userId, $kind, $r['raw']]);
+            $st->execute([$memberId, $name === '' ? null : $name, $userId, $kind, $r['raw']]);
         }
     }
     return true;
 }
 
-/** 持ち主として名前が出ている人（公開していて、持ち主を決めている）。いなければ null */
+/** 所有者のメンバーとして名前が出ている人（公開していて、所有者がメンバー）。いなければ null */
 function instrument_shown_owner(PDO $pdo, int $userId, string $kind, array $parts): ?int
 {
     foreach (instrument_favorite_list($pdo, $userId) ?? [] as $r) {
@@ -247,74 +270,109 @@ function instrument_shown_owner(PDO $pdo, int $userId, string $kind, array $part
     return null;
 }
 
-/** 持ち主に通知する。公開の切り替えを繰り返しても、同じ人からは1日1回まで */
-function instrument_owner_notify(PDO $pdo, int $makerId, int $ownerId): void
+/** 所有者に通知する（アカウントがある人だけ）。公開の切り替えを繰り返しても、同じ人からは1日1回まで */
+function instrument_owner_notify(PDO $pdo, int $makerId, int $memberId): void
 {
+    $st = $pdo->prepare('SELECT user_id FROM user_account WHERE member_id = ? AND deactivated_at IS NULL AND user_id <> ?');
+    $st->execute([$memberId, $makerId]);
+    $ownerId = (int)$st->fetchColumn();
+    if (!$ownerId) {
+        return;
+    }
     $st = $pdo->prepare('SELECT COALESCE(game_name, name) FROM user_account WHERE user_id = ?');
     $st->execute([$makerId]);
-    $title = $st->fetchColumn() . 'さんの楽器の持ち主になりました';
+    $title = $st->fetchColumn() . 'さんの楽器の所有者になりました';
     $st = $pdo->prepare('SELECT 1 FROM notice WHERE target_user_id = ? AND title = ? AND created_at > NOW() - INTERVAL 1 DAY');
     $st->execute([$ownerId, $title]);
     if ($st->fetchColumn()) {
         return;
     }
-    $st = $pdo->prepare('SELECT member_id FROM user_account WHERE user_id = ?');
-    $st->execute([$ownerId]);
-    $link = 'member?id=' . (int)$st->fetchColumn();
     $pdo->exec("INSERT IGNORE INTO notice_category (name) VALUES ('システム')");
     $cat = (int)$pdo->query("SELECT category_id FROM notice_category WHERE name = 'システム'")->fetchColumn();
     $pdo->prepare('INSERT INTO notice (target_user_id, category_id, is_important, title, body, link_url) VALUES (?, ?, 0, ?, ?, ?)')
-        ->execute([$ownerId, $cat, $title, '持ち主は、楽器を開くと外せます。', $link]);
+        ->execute([$ownerId, $cat, $title, '所有者は、楽器を開くと外せます。', 'member?id=' . $memberId]);
 }
 
-/** 持ち主本人が自分を外す。$parts は instrument_favorite_clean の戻り値 */
-function instrument_favorite_disown(PDO $pdo, int $ownerId, string $kind, array $parts): void
+/** 所有者本人が自分を外す。$parts は instrument_favorite_clean の戻り値 */
+function instrument_favorite_disown(PDO $pdo, int $memberId, string $kind, array $parts): void
 {
     if (!instrument_owner_ready($pdo)) {
         return;
     }
-    $st = $pdo->prepare('SELECT user_id, parts FROM instrument_favorite WHERE owner_user_id = ? AND kind = ?');
-    $st->execute([$ownerId, $kind]);
-    $up = $pdo->prepare('UPDATE instrument_favorite SET owner_user_id = NULL WHERE user_id = ? AND kind = ? AND parts = ? AND owner_user_id = ?');
+    $st = $pdo->prepare('SELECT user_id, parts FROM instrument_favorite WHERE owner_member_id = ? AND kind = ?');
+    $st->execute([$memberId, $kind]);
+    $up = $pdo->prepare('UPDATE instrument_favorite SET owner_member_id = NULL WHERE user_id = ? AND kind = ? AND parts = ? AND owner_member_id = ?');
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         if (instrument_favorite_clean($kind, json_decode((string)$r['parts'], true), true) === $parts) {
-            $up->execute([$r['user_id'], $kind, $r['parts'], $ownerId]);
+            $up->execute([$r['user_id'], $kind, $r['parts'], $memberId]);
         }
     }
 }
 
 const INSTRUMENT_GALLERY_MAX = 60; // 「ギャラリー」に流す数（新しく公開した順）
 
+const INSTRUMENT_GALLERY_TABS = ['all' => 'すべて', 'active' => '現役', 'near' => '上下3学年', 'grade' => '学年指定', 'other' => 'その他'];
+
 /**
- * 展示中の楽器。名前は持ち主が決まっていれば持ち主の本名（maker に作った人）、なければ作った人の名義（game_name）か本名。
- * 列が無ければ空。$ownerId = その人が持ち主の分だけ。$viewerId が持ち主の楽器には held を付ける。
- * $admin = 管理者が編集する一覧。作った人と持ち主の user_id（by・holder）を付ける
+ * ギャラリーのタブに入るか。$entry = 所有者の入部年度（サークル外・不明・ゲーム名の人は null = その他）。
+ * $year = 学年指定の入部年度、$myEntry = 見る人の入部年度
  */
-function instrument_gallery(PDO $pdo, ?int $ownerId = null, ?int $viewerId = null, bool $admin = false): array
+function instrument_gallery_in_tab(string $tab, ?int $entry, int $thisYear, ?int $year, ?int $myEntry): bool
+{
+    return match ($tab) {
+        'active' => $entry !== null && $entry >= $thisYear - 3 && $entry <= $thisYear,
+        'near'   => $entry !== null && $myEntry !== null && abs($entry - $myEntry) <= 3,
+        'grade'  => $entry !== null && $entry === $year,
+        'other'  => $entry === null,
+        default  => true,
+    };
+}
+
+/**
+ * 展示中の楽器。名前は所有者が決まっていれば所有者（メンバー名かサークル外の名前。maker に作った人）、なければ作った人の名義（game_name）か本名。
+ * 列が無ければ空。$memberId = その人が所有者の分だけ。$viewer の所有の楽器には held を付ける。
+ * $admin = 管理者が編集する一覧。作った人の user_id（by）と所有者（holder・ownerName）を付ける。
+ * $keep = 所有者の入部年度を受け取って、出すかを返す（タブの絞り込み）
+ */
+function instrument_gallery(PDO $pdo, ?int $memberId = null, ?int $viewer = null, bool $admin = false, ?Closure $keep = null): array
 {
     if (!instrument_exhibit_ready($pdo)) {
         return [];
     }
     $stickers = instrument_stickers_ready($pdo) ? 'f.stickers' : 'NULL';
-    $holder = instrument_owner_ready($pdo) ? 'f.owner_user_id' : 'NULL';
+    $ready = instrument_owner_ready($pdo);
+    $holder = $ready ? 'f.owner_member_id' : 'NULL';
+    $outside = $ready ? 'f.owner_name' : 'NULL';
     $st = $pdo->prepare('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS maker,
-            o.user_id AS holder, o.name AS holder_name
+            o.member_id AS holder, o.name AS holder_name, ' . $outside . ' AS outside, o.entry_year AS holder_entry,
+            IF(u.game_name IS NULL, m.entry_year, NULL) AS maker_entry
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
-        LEFT JOIN user_account o ON o.user_id = ' . $holder . '
-        WHERE f.exhibited_at IS NOT NULL' . ($ownerId === null ? '' : ' AND COALESCE(' . $holder . ', f.user_id) = ?') . ' ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
-        LIMIT ' . INSTRUMENT_GALLERY_MAX);
-    $st->execute($ownerId === null ? [] : [$ownerId]);
-    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        LEFT JOIN member m ON m.member_id = u.member_id
+        LEFT JOIN member o ON o.member_id = ' . $holder . '
+        WHERE f.exhibited_at IS NOT NULL'
+        . ($memberId === null ? '' : ' AND (' . $holder . ' = ? OR (' . $holder . ' IS NULL AND ' . $outside . ' IS NULL AND u.member_id = ?))')
+        . ' ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts');
+    $st->execute($memberId === null ? [] : [$memberId, $memberId]);
     $out = [];
-    foreach ($rows as $r) {
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $parts = instrument_favorite_clean($r['kind'], json_decode((string)$r['parts'], true), true);
-        if ($parts !== null) {
-            $held = $r['holder'] !== null;
-            $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)($held ? $r['holder_name'] : $r['maker']), 'owner' => (int)$r['user_id'],
-                'stickers' => instrument_stickers_decode($r['stickers'])]
-                + ($held ? ['maker' => (string)$r['maker']] : [])
-                + ($held && (int)$r['holder'] === $viewerId ? ['held' => true] : [])
-                + ($admin ? ['by' => (int)$r['user_id'], 'holder' => $held ? (int)$r['holder'] : null, 'exhibit' => true] : []);
+        if ($parts === null) {
+            continue;
+        }
+        $member = $r['holder'] !== null;
+        $held = $member || $r['outside'] !== null;
+        // ゲーム名の人の楽器を学年で分けると誰か絞れてしまうので、入部年度は使わない（maker_entry が NULL）
+        $entry = $member ? $r['holder_entry'] : ($held ? null : $r['maker_entry']);
+        if ($keep !== null && !$keep($entry === null ? null : (int)$entry)) {
+            continue;
+        }
+        $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)($member ? $r['holder_name'] : ($held ? $r['outside'] : $r['maker'])), 'owner' => (int)$r['user_id'],
+            'stickers' => instrument_stickers_decode($r['stickers'])]
+            + ($held ? ['maker' => (string)$r['maker']] : [])
+            + ($member && (int)$r['holder'] === $viewer ? ['held' => true] : [])
+            + ($admin ? ['by' => (int)$r['user_id'], 'holder' => $member ? (int)$r['holder'] : null, 'ownerName' => $r['outside'], 'exhibit' => true] : []);
+        if (count($out) >= INSTRUMENT_GALLERY_MAX) {
+            break;
         }
     }
     return $out;
