@@ -1025,7 +1025,9 @@ async function openFavorite(fav) {
   memoForm.elements.kind.value = fav.kind;
   memoForm.elements.parts.value = JSON.stringify(fav.parts);
   memoForm.elements.memo.value = fav.memo;
-  if (memoForm.elements.owner) window.fillSuggestId(memoForm.elements.owner_name, fav.holder);
+  const maker = memoForm.querySelector('[type="checkbox"][name="show_maker"]');
+  if (maker) maker.checked = fav.showMaker !== false;
+  if (memoForm.elements.owner) window.fillSuggestId(memoForm.querySelector('[data-suggest-id]'), fav.holder, fav.ownerName);
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(fav.exhibit);
   window.autoform?.resync(memoForm);
@@ -1036,11 +1038,11 @@ if (memoForm) {
   // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.disabled ? undefined : memoForm.elements.owner?.value }; },
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), showMaker: memoForm.querySelector('[type="checkbox"][name="show_maker"]')?.checked, ...window.suggestOwner(memoForm) }; },
     after: () => {
       sent.fav.memo = sent.memo;
       sent.fav.exhibit = sent.exhibit;
-      if (sent.holder !== undefined) sent.fav.holder = sent.holder;
+      if (sent.holder !== undefined) Object.assign(sent.fav, { holder: sent.holder, ownerName: sent.ownerName, showMaker: sent.showMaker });
       renderFavorites();
       return false;
     },

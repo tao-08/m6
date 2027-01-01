@@ -5,9 +5,9 @@
  * =====================================================================
  *  みんなのギャラリーは、楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
  *  マイギャラリー（?tab=mine）は、公開・非公開に関係なく本人のお気に入りをすべて出す。
- *  持ち主が決まっている楽器は持ち主の名前で出る。
- *  管理者は、みんなのギャラリーの楽器（公開中だけ）のメモ・持ち主・公開を変えられる。
- *  POST は持ち主を外す（持ち主本人）と、楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
+ *  所有者が決まっている楽器は所有者の名前で出る。タブは所有者の学年で絞り込む。
+ *  管理者は、みんなのギャラリーの楽器（公開中だけ）の所有者・メモ・公開を変えられる。
+ *  POST は所有者を外す（所有者本人）と、楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -24,8 +24,8 @@ if (is_post()) {
         $kind = $_POST['kind'] ?? null;
         $parts = instrument_favorite_clean($kind, json_decode(is_string($_POST['parts'] ?? null) ? $_POST['parts'] : '', true), true);
         if ($parts !== null) {
-            instrument_favorite_disown(db(), (int)$user['user_id'], $kind, $parts);
-            flash('持ち主を外しました');
+            instrument_favorite_disown(db(), (int)($user['member_id'] ?? 0), $kind, $parts);
+            flash('所有者を外しました');
         }
         redirect('instrument_gallery');
     }
@@ -41,10 +41,24 @@ if (is_post()) {
 }
 
 $mine = ($_GET['tab'] ?? '') === 'mine';
+// みんなのギャラリーの絞り込み（?who=、学年指定は ?entry= の入部年度）
+$thisYear = current_fiscal_year();
+$myEntry = my_entry_year();
+$tabs = INSTRUMENT_GALLERY_TABS;
+if ($myEntry === null) {
+    unset($tabs['near']);
+}
+$who = is_string($_GET['who'] ?? null) && isset($tabs[$_GET['who']]) ? $_GET['who'] : 'all';
+$years = $who === 'grade' ? array_map('intval', db()->query('SELECT DISTINCT entry_year FROM member WHERE entry_year IS NOT NULL ORDER BY entry_year')->fetchAll(PDO::FETCH_COLUMN)) : [];
+$year = filter_var($_GET['entry'] ?? null, FILTER_VALIDATE_INT);
+if (!in_array($year, $years, true)) {
+    $year = in_array($myEntry, $years, true) ? $myEntry : ($years ? end($years) : null);
+}
 // 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
 $items = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
-    : instrument_gallery(db(), null, (int)$user['user_id'], is_admin());
+    : instrument_gallery(db(), null, (int)($user['member_id'] ?? 0), is_admin(),
+        static fn(?int $entry): bool => instrument_gallery_in_tab($who, $entry, $thisYear, $year, $myEntry));
 $items = instrument_shot_attach($items);
 $editAll = !$mine && is_admin(); // 管理者は、公開中の楽器を誰の分でも編集できる
 $editable = $mine || $editAll;
@@ -71,8 +85,25 @@ render_header('ギャラリー', 'tools');
     <a class="tab<?= $mine ? ' is-active' : '' ?>" href="instrument_gallery?tab=mine"<?= $mine ? ' aria-current="page"' : '' ?>>マイギャラリー</a>
 </nav>
 
+<?php if (!$mine): ?>
+<form method="get" class="stats-filter" action="instrument_gallery">
+    <div class="tabs tabs--filter" role="radiogroup" aria-label="所有者">
+        <?php foreach ($tabs as $value => $label): ?>
+        <label class="tab"><input type="radio" name="who" value="<?= $value ?>" data-autosubmit<?= $who === $value ? ' checked' : '' ?>><?= h($label) ?></label>
+        <?php endforeach; ?>
+    </div>
+    <?php if ($who === 'grade' && $years): ?>
+    <div class="year-slot year-slot--grade" data-slot-input tabindex="0" role="spinbutton" aria-label="学年" title="上下にドラッグで学年を切り替え"><div class="year-slot__reel">
+        <?php foreach ($years as $y): $g = grade_of($y); ?>
+        <?= grade_slot_item((string)$y, ($g !== null ? h(grade_label($g)) : '') . sprintf("<small>'%02d</small>", $y % 100), (string)$year) ?>
+        <?php endforeach; ?>
+    </div><input type="hidden" name="entry" value="<?= (int)$year ?>"></div>
+    <?php endif; ?>
+</form>
+<?php endif; ?>
+
 <?php if (!$items): ?>
-<div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : '公開された楽器はまだありません' ?></p></div>
+<div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : ($who === 'all' ? '公開された楽器はまだありません' : '該当する楽器はありません') ?></p></div>
 <?php else: ?>
 <div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
@@ -82,6 +113,7 @@ render_header('ギャラリー', 'tools');
                 <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <?= $state($it, $i) ?>
+                <?php if (isset($it['maker'])): ?><span class="igal__maker muted">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
                 <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
             </button>
         </li>
@@ -101,6 +133,7 @@ render_header('ギャラリー', 'tools');
                     <span class="igal-row__text">
                         <span class="igal__name" data-shape="<?= $i ?>"></span>
                         <?php if (!$mine): ?><span class="muted small"><?= h($it['name']) ?></span><?php endif; ?>
+                        <?php if (isset($it['maker'])): ?><span class="igal__maker muted">制作者: <?= h($it['maker']) ?></span><?php endif; ?>
                         <span class="igal-row__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
                     </span>
                     <?= $state($it, $i) ?>

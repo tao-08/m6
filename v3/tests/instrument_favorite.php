@@ -46,3 +46,5 @@ check('ステッカー: 側面で向きが無ければ断る', instrument_sticke
 check('ステッカー: 形がおかしければ断る', [instrument_stickers_clean('x'), instrument_stickers_clean(['a' => $one]), instrument_stickers_clean([['image' => '../a'] + $one]), instrument_stickers_clean([['x' => '1'] + $one])], [null, null, null, null]);
 check('ステッカー: 多すぎる分は古いものから捨てる', count(instrument_stickers_clean(array_fill(0, INSTRUMENT_PLACED_MAX + 5, $one))), INSTRUMENT_PLACED_MAX);
 check('ステッカー: 保存の無い登録は null、貼っていなければ空', [instrument_stickers_decode(null), instrument_stickers_decode('[]')], [null, []]);
+$tabs = static fn(?int $entry): array => array_values(array_filter(array_keys(INSTRUMENT_GALLERY_TABS), static fn(string $t): bool => instrument_gallery_in_tab($t, $entry, 2026, 2019, 2022)));
+check('ギャラリー: 所有者の入部年度でタブに分ける', [$tabs(2026), $tabs(2019), $tabs(null)], [['all', 'active'], ['all', 'near', 'grade'], ['all', 'other']]);
