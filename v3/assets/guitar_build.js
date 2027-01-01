@@ -1009,7 +1009,7 @@ function stringed(p, bass, detail = 1) {
   const switchSpans = []; // [始め, 持ち上げる高さ(x, y)]
   b.part('switch');
   const switchesFrom = b.size();
-  const tip = p.real ? tipOf(p, pre) : null; // 選んだスイッチの先
+  const tip = p.real ? { ...tipOf(p, pre), rod: p.making } : null; // 選んだスイッチの先。rod = 組み立てる途中は、先がかぶさる前の棒を中まで描く
   let tipSpot = null; // 先を付けられるスイッチの1つ目
   const levers3d = [...presets]; // 切り替えの、動く部分の頂点（instrument_turn.js）
   if (c && (!c.switchesOnGuard || guard === 2)) {
