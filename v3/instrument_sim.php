@@ -104,8 +104,6 @@ render_header($title, 'tools');
 <?= sheet_close() ?>
 <?php endif; ?>
 
-<?php if (!$workshop): ?><p class="muted small isim-note">アビーコレクションと同じ楽器データを使って表示しています。</p><?php endif; ?>
-
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_sim.js') ?>"></script>
 <?php render_footer();

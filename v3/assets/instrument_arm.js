@@ -15,6 +15,7 @@ const START = 6;  // これだけ動いたら、押すか回すかを決める�
 const TURN = [-2.7, 0.6]; // 回せる範囲（rad）。外へ回して後ろまでと、弦の側へ少し。出っ張りで止まる形（ビグスビー）は、代わりに userData.arm.turn
 const STEPS = 400; // 離した後の揺れを、1秒にいくつの点で音に渡すか
 const BINS = 14;
+const WRAP_REACH = 0.008; // ビグスビーの棒の中心から、玉と巻いた弦が届く長さ（3D）
 
 /** active = つかめる場面か（省くと、いつでも） */
 export function createArm({ stage, canvas, camera, object, player, draw, active = () => true }) {
@@ -80,6 +81,14 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
         if (role === 'arm') { v.sub(arm.pin).applyQuaternion(spin).add(arm.pin); n.applyQuaternion(spin); }
         const share = role === 'spring' ? (v.z - bottom) / (high - bottom || 1) : ['string', 'line'].includes(role) ? Math.min(1, Math.max(0, (nut[1] - v.y) / (nut[1] - low[1]))) : 1; // ばねの下の端とナットの所は動かない
         const [x, y, z] = [v.x, v.y, v.z];
+        if (role === 'string' && (arm.kind === 'bigsby' || arm.kind === 'bar')) { // ビグスビーとムスタングは駒が動かない。駒より後ろだけ、棒に巻いた所と一緒に回る
+          const w = Math.min(1, Math.max(0, (low[1] - y) / (low[1] - arm.y - WRAP_REACH)));
+          v.sub(arm.hinge).applyQuaternion(tilt).add(arm.hinge);
+          position.setXYZ(i, x + (v.x - x) * w, y + (v.y - y) * w, z + (v.z - z) * w);
+          n.applyQuaternion(part.copy(still).slerp(tilt, w));
+          normal.setXYZ(i, n.x, n.y, n.z);
+          continue;
+        }
         if (['string', 'line'].includes(role) && share < 1) v.fromArray(low); // 弦は、駒の所が動いた分だけ端が動く
         const [bx, by, bz] = [v.x, v.y, v.z];
         v.sub(arm.hinge).applyQuaternion(tilt).add(arm.hinge);

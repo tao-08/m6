@@ -1,6 +1,6 @@
 /* 楽器の3D: スイッチ。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
-import { V, darker, PI, sameColor } from './face_shapes.js';
+import { V, box, darker, PI, sameColor } from './face_shapes.js';
 import { flatMesh, roundPlate } from './guitar_geometry.js';
 import { METALS } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
@@ -138,9 +138,10 @@ export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail,
 }
 /** ピックガードの上で弦と同じ向きに滑らせる、黒い切り替え */
 export function mustangSlide(b, [x, y, z]) {
-  b.add(roundPlate(7 * MM, 20 * MM, 1.2 * MM, 0.0006, x, y, z), '#0e0e10');
+  b.add(roundPlate(7 * MM, 21 * MM, 0.5 * MM, 0.0006, x, y, z), '#9a9da2', { finish: 'metal' }); // 角ばった穴。底は金属
+  b.add(box(2.4 * MM, 19 * MM, 0.0002, V(x, y, z + 0.00065)), '#0e0e10');
   const moving = { from: b.size?.() };
-  const knob = new THREE.Shape([[-6, 0], [4, 0], [4, 2.2], [-1, 3], [-3.6, 6.4], [-6, 6.8]].map(([a, h]) => new THREE.Vector2(a * MM, h * MM)));
-  b.add(new THREE.ExtrudeGeometry(knob, { depth: 5.4 * MM, bevelEnabled: false }).rotateX(PI / 2).rotateZ(PI / 2).translate(x - 2.7 * MM, y, z + 0.0004), '#1f1e23'); // 片側が立ち上がるつまみ
+  b.add(box(5.6 * MM, 8 * MM, 5.4 * MM, V(x, y - 3 * MM, z + 3.3 * MM)), '#1d1d21', { finish: 'matte' }); // 四角いつまみ
+  for (let i = 0; i < 4; i++) b.add(box(5.6 * MM, 1.1 * MM, 0.9 * MM, V(x, y + (-6 + i * 2) * MM, z + 6.4 * MM)), '#2b2b30', { finish: 'matte' }); // 上の溝
   return moving;
 }

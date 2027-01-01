@@ -1291,7 +1291,7 @@ function partToggle(key, label, after = () => {}) {
 function metallicToggles(pre, painted = true) {
   if (painted && parts[`${pre}Color`] === GOLD_TOP) return [];
   const key = `${pre}Metallic`;
-  return [[METALLIC_LIGHT, 'メタリック薄'], [METALLIC_DEEP, 'メタリック濃']].map(([value, label]) => {
+  return [[METALLIC_LIGHT, 'メタリック'], [METALLIC_DEEP, 'スパークル']].map(([value, label]) => {
     const input = el('input', { type: 'checkbox' });
     input.checked = parts[key] === value;
     input.addEventListener('change', () => setParts({ [key]: input.checked ? value : 0 }));
@@ -1755,7 +1755,7 @@ function neckGroups(pre, necksOf = () => true, pick = undefined) {
     optionGroup('インレイ', `${pre}Inlay`, INLAY_NAMES, ['neck', 0.075]),
     ...(parts[`${pre}Inlay`] ? [swatchGroup('インレイの色', `${pre}InlayColor`, INLAY_SWATCHES, INLAY_COLOR_NAMES)] : []),
   ], fret: [
-    optionGroup('フレット', `${pre}Fret`, ['普通', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
+    optionGroup('フレット', `${pre}Fret`, ['ノーマル', 'フレットレス', 'オイルスリック', '黒', '金', '銀'], ['neck', 0.075]),
   ], neck: [
     swatchGroup(backToo ? 'ネック・ボディ裏' : 'ネック', `${pre}Wood`, necks.list, necks.names, necks.order.filter(necksOf), undefined, undefined, pick),
     woodDepthGroup('ネックの木目', `${pre}NeckGrain`, neckKindOf(parts[`${pre}Wood`], neckHex), new THREE.Color(neckHex), cuts.neck),

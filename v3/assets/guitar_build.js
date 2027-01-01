@@ -30,8 +30,8 @@ import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
-import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
-import { mustangVibrato, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
+import { TAIL, tailParts, throughHoles, backFerrules, FLOOR } from './guitar_tail_parts.js';
+import { mustangVibrato, mustangWrap, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
 import { slideSwitch, rollerWheel } from './instrument_hardware.js';
@@ -58,7 +58,7 @@ function screwsOf(p, bass, detail) {
   const c = { ...curves, ...own };
   // 別のブリッジに替えると、元の駒と弦留めは無くなるので、そのネジも外す。ストラトの揺れる駒（2）は標準
   const swapped = bass ? detail > 2 && p.real && bassBridgeOf(p, c) > 0 : ([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(p.gtArm) || (p.gtArm >= TAIL.TRAPEZE && !c.rickBridge) || (p.gtArm === 2 && !c.whammy && !c.tailplate && ![0, PACIFICA].includes(p.gtShape)));
-  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, guardTier: true, tail: c.rickBridge ? !!p.gtArm : c.vibrato ? p.gtArm === 1 || p.gtArm === 11 : swapped && !([5, 7, 8].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
+  const hidden = { guardSmall: guard !== 1, guardLarge: guard !== 2, guardTier: true, tail: c.rickBridge ? !!p.gtArm : c.vibrato ? [1, 4, 11].includes(p.gtArm) : swapped && !([5, 7, 8].includes(p.gtArm) && c.tailplate), bridge: swapped, bridgePlate: swapped && !(!bass && c.bridgeLip), ring: !bass && p.gtPuRing === PICKUP_BASE_NONE }; // テレキャスターのリアの板は残るので、ネジも残す
   const gone = !curves ? [] : bass ? bassPlaces(p, c).flatMap((place) => place.rects.map((n) => c.pickups[n])) : replacedPickups(p, c);
   return Object.entries(c.screws || {}).flatMap(([part, list]) => (hidden[part] ? [] : list
     .filter(([x, y, plain]) => plain || (bass && !part.startsWith('pickup')) || !gone.some(([l, t, w, h]) => x > l - 14 && x < l + w + 14 && y > t - 6 && y < t + h + 6))
@@ -93,7 +93,7 @@ function stringed(p, bass, detail = 1) {
   b.slots(p.metalSlots || 0);
   startSlots();
   b.faces = faceMemo(JSON.stringify([bass, detail, Object.entries(p).filter(([k]) => !/Metal$|^gtTail$|^metalSlots$/.test(k))])); // 胴の表は金具の色が違っても同じ
-  /* フレットの線。0 普通, 1 フレットレス（打たない）, 2 オイルスリック, 3 黒, 4 金, 5 銀 */
+  /* フレットの線。0 ノーマル,1 フレットレス（打たない）, 2 オイルスリック, 3 黒, 4 金, 5 銀 */
   const fret = [METAL, null, OIL, '#2a2a30', '#d2ab4c', '#f2f5fa'][p[`${bass ? 'ba' : 'gt'}Fret`] || 0];
   const fretLook = fret === METAL || fret === OIL ? undefined : { finish: 'metal' };
   if (!skins) { // 材質が色を付けないときは、頂点の色で塗り分ける
@@ -1185,7 +1185,7 @@ function stringed(p, bass, detail = 1) {
     } else if (hw === 'offset' || hw === 'mustang' || (['tom', 'bar'].includes(hw) && (p.gtShape === 3 || c?.vibrato))) { // ジャズマスターは、駒を替えても後ろの弦留めを使う
       if (c?.vibrato) {
         end = -c.tailEnd * u;
-        reach([end + 0.006, 0.0135], [end + 0.001, 0.0115]);
+        reach(...mustangWrap(end));
       } else if (c?.tailplate) { // 弦を留める棒と、板の上の部品
         end = -c.tailEnd * u;
         const from = b.size();
@@ -1269,12 +1269,16 @@ function stringed(p, bass, detail = 1) {
       b.add(rod(V(-0.058, end, front + 0.018), V(0.058, end, front + 0.018), 0.012), tailMetal);
     }
   }
-  if (c?.vibrato && p.gtArm !== 1 && p.gtArm !== 11 && detail > 1) mustangVibrato(b, c, { u, front, metal: tailMetal, detail, step: spacing, count, hw });
+  if (c?.vibrato && ![1, 4, 11].includes(p.gtArm) && detail > 1) { // 6連サドル（裏通し）は揺れる弦留めを使わない
+    const from = b.size();
+    mustangVibrato(b, c, { u, front, metal: tailMetal, detail, step: spacing, count, hw });
+    held = [from, b.size()]; // 棒と玉は、弦と同じ高さのまま。胴に近い部品の押し下げから外す
+  }
   if (!bass && ![1, 10].includes(p.gtArm) && p.gtArm < TAIL.TRAPEZE && !c?.bigsby && FaceParts.hasArm(p)) { // ビグスビーとマエストロの腕は本体と一緒に描く
     if (c?.whammy) { // 形ごとの受けに差すアーム
       const [y0, plate] = [-c.whammy * u, front + 0.006 - tailDrop];
       const armX = c.whammyX ? c.whammyX * u : plateArmX;
-      if (!held) b.add(cylinder(0.0046, 0.0046, 0.007, V(), 14).rotateX(PI / 2).translate(armX, y0, plate + 0.0035), darker(tailMetal, 0.18));
+      if (!held && !(c.vibrato && detail > 1 && p.gtArm !== 11)) b.add(cylinder(0.0046, 0.0046, 0.007, V(), 14).rotateX(PI / 2).translate(armX, y0, plate + 0.0035), darker(tailMetal, 0.18));
       b.hinge = { kind: 'plate', y: y0, z: plate, ...b.hinge, pin: [armX, y0] };
       b.moving('arm', () => drawBentArm(b, ARM_PATH_PLATE.map(([x, y, z]) => V(armX + x * MM, y0 + y * MM, front + z * MM)), tailMetal, c.vibrato ? '#1b1a1e' : '#f2f0ea', detail));
     } else { // 駒の高い弦の側の受けに差す。胴からほぼ直角に立ち上がり、折れてネックの側へ伸びる
@@ -1754,12 +1758,15 @@ function stringed(p, bass, detail = 1) {
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
   b.sticky(false);
   b.part('bridge');
-  // 裏の金具の高さ。テレキャスは表の穴の真裏に一列（アームの付く駒では裏に通さない）
-  const ferruleY = c?.through && (hw === 'tele' || hw === 'hard') && paths ? paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length : c?.ferrules && -c.ferrules * u;
-  if (p.real && detail > 1 && ferruleY) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
-    const z = -rim - (shaped ? BACK_LAYER : 0);
-    const k = c.through ? 0.6 : 1; // テレキャスは直径約8mm（弦の間 10.8mm で重ならない）
-    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r * k, r * k, 0.001, 18).rotateX(PI / 2).translate(x, ferruleY, z - deep), hex);
+  // テレキャスは、表の板の穴の真裏に一列（アームの付く駒や別のテールピースでは裏に通さない）
+  const plateThrough = (c?.through || (p.gtShape === 14 && hw === 'hard')) && !tailKind && (hw === 'tele' || hw === 'hard') && paths;
+  const backZ = -rim - (shaped ? BACK_LAYER : 0);
+  if (p.real && detail > 1 && plateThrough) {
+    const m = spacing / 10.4, y = paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length;
+    backFerrules(b, { bridge: y, z: backZ - 0.0002, m, xs: paths.map((_, i) => (i - (paths.length - 1) / 2) * spacing), holes: paths.map(() => 0), metal, detail });
+  }
+  if (p.real && detail > 1 && c?.ferrules) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
+    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r, r, 0.001, 18).rotateX(PI / 2).translate(x, -c.ferrules * u, backZ - deep), hex);
     disc(0.0068, 0.0004, metal);
     disc(0.0046, 0.0008, darker(metal, 0.2));
     disc(0.0024, 0.0012, '#141416');
@@ -1865,8 +1872,14 @@ function stringed(p, bass, detail = 1) {
     lines3d[i].from = b.size();
     b.add(g, skinOf(i).hex, { finish: skinOf(i).finish });
     strandTail(b, side * spacing, tail, front, wide, wide, true, skinOf(i));
+    if (twist) bigsbyTwist(b, side * spacing, tail.at(-10), tail.at(-4), front, wide, skinOf(i)); // より合わせた所も弦の一部。アームで一緒に回る
     lines3d[i].to = b.size();
-    if (twist) bigsbyTwist(b, side * spacing, tail.at(-8), tail.at(-2), front, wide, skinOf(i));
+    if (plateThrough || throughHoles(tailKind)) { // 裏通し。穴に入った先は胴をまっすぐ抜けて、裏の金具の玉で留まる（透視で見える）
+      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) - FLOOR * spacing / 10.4; // 穴の底まで
+      b.add(new THREE.CylinderGeometry(wide / 2, wide / 2, from - to, 6, 1, true).rotateX(PI / 2).translate(side * spacing, y, (from + to) / 2), skinOf(i).hex, { finish: skinOf(i).finish });
+      const roof = front + z - 0.001; // 胴を抜ける穴。弦より少し大きい（透視で見える）
+      for (const h of [to, roof - 0.0005]) b.add(new THREE.TorusGeometry(wide / 2 + 0.0005, 0.00012, 4, 10).translate(side * spacing, y, h), '#3a2a1c'); // 穴の両端の口。筒は描かず、中の弦を隠さない
+    }
   });
   if (bass && strung && real) {
     const stringTop = (y) => front + lerp(strung.saddleLow, strung.nutLow, (y - bridge) / (top - bridge)) + strung.wide; // 一番太い弦の上の面

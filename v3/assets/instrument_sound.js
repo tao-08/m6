@@ -196,31 +196,31 @@ export function soundOf(parts, pre) {
   const denseOf = (name) => DENSE[toneOf(p[`${pre}Tone`], name)] || 1;
   const frame = { ...woods, dense: { body: denseOf('Dense'), neck: denseOf('NeckDense') }, bass, scale: scale / 1000, hollow, box: rows ? { rows, at: BOX_AT, from: BODY_WOODS[standardBodyWood(p, pre)] } : null, headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
-  const ownSlides = !bass && (shape === MUSTANG || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
+  const ownSlides = !bass && ((shape === MUSTANG && p.gtGuard !== 4) || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] }
     : ownSlides && pickups.length === 2 ? { choices: [[0], [0, 1], ...(shape === MUSTANG ? [[0, 1]] : []), [1], []], thins: [] } : { choices: choicesOf(pickups), thins: [] };
-  const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
+  const { roles, mix, master } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : !bass && shape === JAZZMASTER ? 1e6 : 500e3; // ジャズマスターとジャガーは 1MΩ
   const strings = Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) }));
   const hw = bass || acoustic || !FaceParts.hasArm(p) ? '' : bridgeKind(p, body.curves, body, bass), tilts = { trem: 'trem', prs: 'trem', floyd: 'floyd' }[hw]; // 裏のばねと釣り合って浮いている台
   return {
     pre, bass, acoustic, scale: scale / 1000, count, woods, frame, pickups, choices: always ? [pickups.map((_, i) => i)] : choices, thins, flip: !bass && shape === MUSTANG && choices.length > 3 ? 2 : null, start: always ? 0 : bass ? Math.floor(choices.length / 2) : choices.length - (ownSlides && pickups.length === 2 ? 2 : 1), frets: neck.frets || 21,
-    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, switches: acoustic || !pickups.length ? [] : switchesOf(p, bass, shape, pickups), held: bass && shape === RICK_4001 && pickups.length > 1, cap: bass ? 47e-9 : shape === JAZZMASTER || shape === PRS ? 33e-9 : 22e-9, split: bass ? null : splitting(shape), bleed: !bass && shape === PRS && pickups.length ? 180e-12 : null, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
+    active: bass && ACTIVE.includes(shape), eq: bass && TRBX.includes(shape), knobs: roles, mix, master, switches: acoustic || !pickups.length ? [] : switchesOf(p, bass, shape, pickups), held: bass && shape === RICK_4001 && pickups.length > 1, cap: bass ? 47e-9 : shape === JAZZMASTER || shape === PRS ? 33e-9 : 22e-9, split: bass ? null : splitting(shape), bleed: !bass && shape === PRS && pickups.length ? 180e-12 : null, late: bass && ACTIVE.includes(shape) && !TRBX.includes(shape), pot,
     wind: { turns: pickups.length ? TURNS[turnsOf(p[`${pre}Tone`], pickups).now] : 1, wire: WIRES[tone('Wire') - 1] }, tonePot: { value: POTS[tone('Pot')] || pot, curve: tone('Curve') ? 'B' : 'A' },
     strings, float: tilts ? floatOf(tilts, strings, scale / 1000) : null,
   };
 }
 /** ノブの付く所の名前（画面のタブ）。役目の分からない所は番号 */
 export function knobNamesOf(parts, pre, count) {
-  const { knobs: roles, eq } = soundOf(parts, pre);
-  return Array.from({ length: count }, (_, i) => (roles[i] ? knobName(roles, roles[i], { eq }) : `ノブ ${i + 1}`));
+  const { knobs: roles, eq, master } = soundOf(parts, pre);
+  return Array.from({ length: count }, (_, i) => (roles[i] ? knobName(roles, roles[i], { eq, master }) : `ノブ ${i + 1}`));
 }
 /** 楽器に付いているつまみの役目（guitar_wiring.js の pots。胴の絵のつまみと同じ並び）。mix = ピックアップを音量の真ん中の端子へつなぐ。形にない役目は V と T だけにする */
 function knobsOf(pre, shape, body, count) {
-  if (!count) return { roles: [], mix: false };
+  if (!count) return { roles: [], mix: false, master: false };
   const spec = wiringOf(pre, pre === 'ba' ? FIVE_OF[shape] ?? shape : shape), few = (body.curves.knobs || body.knobs || []).length;
-  if (!spec) return { roles: ['V', 'T'], mix: false };
-  return { roles: potsOf(spec, few), mix: Boolean(spec.mix || spec.type === 'gretsch') };
+  if (!spec) return { roles: ['V', 'T'], mix: false, master: false };
+  return { roles: potsOf(spec, few), mix: Boolean(spec.mix || spec.type === 'gretsch'), master: spec.type === 'gretsch' };
 }
 /** 選んだ巻き数の番号。巻き枠に入らない量なら、入る中で最も多い番号。limit = その番号まで選べる */
 function turnsOf(value, pickups) {
