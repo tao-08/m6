@@ -21,9 +21,13 @@ const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
 // 「サウンドシミュレーター」の代表的な機種は番号だけで届く。中身は、その形の標準
-for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]));
-/** 機種名 */
-const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
+for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]).concat(Object.entries(item.parts || {})));
+/** 機種名。ジャズマスターとジャガーは形が同じで、ピックガードの番号で分かれる（1 はジャガー）。ピックガードが無ければ分けられない */
+const shapeName = (item) => {
+  const p = window.FaceParts.normalize(item.parts);
+  if (item.kind === 'gt' && p.gtShape === 3 && p.gtGuard) return p.gtGuard === 1 ? 'Jaguar' : 'Jazzmaster';
+  return SHAPE_NAMES[item.kind]?.[p[`${item.kind}Shape`]] ?? '';
+};
 document.querySelectorAll('[data-shape]').forEach((el) => { el.textContent = shapeName(items[el.dataset.shape]); });
 
 /* ----- 3D（canvas は1つ。画像づくりとプレビューで使い回す） ----- */
