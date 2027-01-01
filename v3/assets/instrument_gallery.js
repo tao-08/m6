@@ -259,7 +259,13 @@ async function fillMemo(item) {
   memoForm.elements.memo.value = item.memo;
   const maker = memoForm.querySelector('[type="checkbox"][name="show_maker"]');
   if (maker) maker.checked = item.showMaker !== false;
-  if (memoForm.elements.owner) window.fillSuggestId(memoForm.querySelector('[data-suggest-id]'), item.holder, item.ownerName);
+  if (memoForm.elements.owner) {
+    const input = memoForm.querySelector('[data-suggest-id]');
+    window.fillSuggestId(input, item.holder, item.ownerName);
+    // 所有者を決めていなければ制作者が所有者。表示だけで、送る値は空のまま（非公開の制作者は本人にだけ出す）
+    const own = !item.by || item.by === Number(root.dataset.me);
+    if (!item.holder && !item.ownerName) input.value = item.maker ?? (own ? root.dataset.meName : '');
+  }
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);
@@ -338,10 +344,14 @@ const openPreview = (e) => {
   const item = items[node.dataset.index];
   if (room && 'play' in root.dataset) play(item); else openItem(item);
 };
+const memberLink = dialog.querySelector('[data-view-member]');
+dialog.querySelector('.modal__title').after(memberLink); // 見出しの横に置く
 async function openItem(item) {
   if (memoForm) await fillMemo(item); // 前の楽器の保存が終わってから viewing を替える
   viewing = item;
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
+  memberLink.hidden = !item.member;
+  if (item.member) memberLink.href = `member?id=${item.member}`;
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
   dialog.querySelector('[data-view-maker]').textContent = item.maker ? `制作者: ${item.maker}` : '';
