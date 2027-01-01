@@ -14,12 +14,11 @@ export const BRASS = '#c9a55c';
 const BALL_COLORS = ['#c9a04a', '#c4342c', '#2b292e', '#2e9b55', '#7a4bb3', '#d4d7dd'];
 /** i 本目（太い弦が 0）の玉の色。6本と12本の組だけ色を分け、ベースは真鍮 */
 export const ballColor = (i, count) => (count === 6 ? BALL_COLORS[i] : count === 12 ? BALL_COLORS[Math.floor(i / 2)] : BRASS);
-/** ボールエンド。穴の軸が左右の短い筒で、外周の溝に弦を一周掛ける。中心が原点、m = 1mm。返り値は [形, 色, 質感] */
+/** ボールエンド。左右に穴が通った短い筒で、外周の溝に弦を一周掛ける。中心が原点、m = 1mm。返り値は [形, 色, 質感] */
 export function ballEnd(m, color, round = 18) {
-  const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4]];
+  const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4], [0.8, -1.4]]; // 最後の点で穴の内側の壁を張る。穴は向こうが見える
   return [
     [new THREE.LatheGeometry(spool.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round).rotateZ(-Math.PI / 2), color, 'metal'],
-    ...[-1, 1].map((side) => [new THREE.CircleGeometry(0.8 * m, 8).rotateY(side * Math.PI / 2).translate(side * 1.39 * m, 0, 0), '#141417']),
     [new THREE.TorusGeometry(1.65 * m, 0.22 * m, 5, round).rotateY(Math.PI / 2), '#c9ccd2', 'metal'],
   ];
 }

@@ -147,6 +147,8 @@ export const TELE = { curves: {
     },
   },
   neck: 0.11 };
+// ジャズマスター（ジャガーでない方）は、リアのピックアップのネジもリアと一緒に上げる
+const JM_BIG_SCREWS = { ...JM_SCREWS, pickup: JM_SCREWS.pickup.map(([x, y]) => [x, y > -50 ? y - 5.5 : y]) };
 
 export const JAZZMASTER = { curves: {
     scale: 0.74,
@@ -167,7 +169,7 @@ export const JAZZMASTER = { curves: {
         switches: null,
         toggle: { at: [-80.5, -198.5], color: '#ecdcae', nut: 'hex', lean: [-0.35, 0.94] },
         switchesOnGuard: false,
-        screws: { guard: JM_GUARD_SCREWS, ...JM_SCREWS },
+        screws: { guard: JM_GUARD_SCREWS, ...JM_BIG_SCREWS },
       },
     },
     smallGuard: { // 小ピックガード時だけ差し替えるパーツ（左上・右の切り替え・つまみを、それぞれ別の金属の板に載せる）
@@ -199,7 +201,7 @@ export const JAZZMASTER = { curves: {
       boardEnd: 0.0115, // 前のピックアップが指板に隠れないよう、指板を短く止める
     },
     past: 0.017, // 指板の端と、駒からピックアップまでの長さは、正面の写真4枚で測った（駒からネック側の磁石まで約145mm）
-    pickups: [[-60.5, -156, 120.5, 54, 0, 'eared'], [-60.5, -18.5, 120.5, 54, 0, 'eared']],
+    pickups: [[-60.5, -156, 120.5, 54, 0, 'eared'], [-60.5, -24, 120.5, 54, 0, 'eared']], // リアは実物の写真どおり、駒との間をあける,
     bridge: [-57, 45, 114, 21.5],
     bridgeRound: true,
     saddleColor: '#c79a4b',
@@ -218,7 +220,7 @@ export const JAZZMASTER = { curves: {
     jackNut: true,
     whammy: 143, // 弦留めの板の、アームの受けの y。x は guitar_build.js の plateArmX
     jackOnGuard: true,
-    screws: { guardLarge: [...JM_GUARD_SCREWS, [-119, -211.5], [-81.5, -211.5], [-71.5, -181], [-71, -92]], ...JM_SCREWS }, // 足した4本は、プリセットのまわり
+    screws: { guardLarge: [...JM_GUARD_SCREWS, [-119, -211.5], [-81.5, -211.5], [-71.5, -181], [-71, -92]], ...JM_BIG_SCREWS }, // 足した4本は、プリセットのまわり
     ...JM_HEAD,
     frets: 22,
     marks: { shape: 'dot', at: [3, 5, 7, 9, 12, 15, 17, 19, 21], color: '#f4f2ee' },
