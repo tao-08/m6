@@ -1,6 +1,6 @@
 /* 楽器の3D: ギターとベース1本の組み立て（createGuitar・createBass） */
 import * as THREE from './toon/vendor/three.module.js';
-import { G_RECTS, G_TONES } from './face_instrument_meta.js';
+import { G_RECTS, G_TONES, HOTEI_KIND } from './face_instrument_meta.js';
 import { builder, FaceParts, darker, box, V, PI, sphere, meshOf, outline, cylinder, rod, lerp, perColor, forColor, startSlots, mixColor, sameColor } from './face_shapes.js';
 import { backDetails, backLids, lesPaulBack, prsBack, trbxBack, revstarBack, explorerBack, cappedHeel, boltSpots } from './guitar_back.js';
 import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIND_STEP, BIND_SIDE, SIDE_LIP, SIDE_TALL } from './guitar_binding.js';
@@ -147,6 +147,7 @@ function stringed(p, bass, detail = 1) {
   const grain = p[`${pre}GrainBody`] ? p[`${pre}Grain`] : 0; // 胴とネック
   const headGrain = p[`${pre}GrainHead`] ? p[`${pre}Grain`] : 0; // ヘッドの表
   const grainDepth = p[`${pre}GrainDepth`] ?? 1;
+  const hotei = p[`${pre}Hotei`]; // 布袋柄。胴の表だけ、木目に重ねる
   const age = p[`${pre}Age`]; // 使い込んだ加工。胴の塗装だけに付ける（リアル）
   const stained = STAINS[index];
   // メタリック塗装。木の色のままの裏には付けない
@@ -156,7 +157,7 @@ function stringed(p, bass, detail = 1) {
   const neckMetal = metalAt(p[`${pre}Wood`] === NECK_BODY || (lp && !chosenNeck && !LP_BACKS[index]) ? index : FaceParts.neckPaintOf(p[`${pre}Wood`]));
   const sidePaint = lp && chosenNeck ? neckMetal : stained || (lp && LP_BACKS[index]) ? 0 : metallic; // 胴の裏と側面。レスポールはネックと同じ色
   const neckPaint = neckMetal || (sidePaint === LIGHT_PAINT ? 0 : sidePaint);
-  const faceSkin = skins && (grain || age || stained || metallic) ? `body:${grain}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? `-${metallic}` : ''}` : 'body'; // 胴の表
+  const faceSkin = skins && (grain || hotei || age || stained || metallic) ? `body:${grain + (hotei ? HOTEI_KIND : 0)}-${grainDepth}-${age}${stained || metallic ? `-${stained ? 1 : 0}` : ''}${metallic ? `-${metallic}` : ''}` : 'body'; // 胴の表
   const woodKind = FaceParts.WOOD_GRAINS.includes(grain) ? grain : 0;
   const solid = !bass && INSIDES[p.gtShape] ? 0 : p.bareGrain ?? (woodKind || FaceParts.WOOD_GRAINS[0]); // 掘った面の木目。箱の胴は、内側に別の板が見える
   const bareWood = (finish) => finish === 'body' && (stained || (lp && index === GOLD_TOP && !chosenNeck)); // 塗っていない裏は木目を見せる
@@ -232,7 +233,7 @@ function stringed(p, bass, detail = 1) {
   const ownBack = backHex ? () => new THREE.Color(backHex) : null;
   // フチは胴の一番外側から始め、表の面は inner だけ内側まで。ピックガードなどの部品より下に置く
   const inner = bindWidth;
-  const drawn = skins ? 0 : sketchGrain(grain); // 頂点の色で描く木目
+  const drawn = skins ? 0 : sketchGrain(grain) || (hotei ? 12 : 0); // 頂点の色で描く木目。布袋柄だけのときは 12（細かい網目を使う）
   /** 胴の表の色。縁から中央へなめらかに変え、杢目は横じま、ナチュラルは縦に流れる木目を描く */
   const tone = new THREE.Color();
   const woodTint = new THREE.Color('#7c5636');
@@ -252,9 +253,8 @@ function stringed(p, bass, detail = 1) {
       const depth = deep * (pale ? 0.25 : 1) * (0.12 + 0.88 * smooth((noise2(side * 38 + 3, Math.floor(phase) * 7.31) - 0.2) * 2));
       tone.multiplyScalar(1 + depth * Math.sign(wave) * Math.abs(wave) ** 0.7 * (wave > 0 ? 0.6 : 0.8));
     }
-    if (kind === 12) { // 布袋柄。濃さは線の濃さ
-      if (G_RECTS.some(([l, low, r, high]) => x >= l && x <= r && y >= low && y <= high)) tone.lerp(new THREE.Color(G_TONES[pale ? 0 : 1]), Math.min(1, deep));
-    } else if (kind > 5) tone.multiplyScalar(1.12 - 0.62 * Math.min(1.3, deep * FIGURES[kind](x, y)));
+    if (kind === 12) return tone; // 布袋柄の線は、下の surfaceColor で重ねる
+    if (kind > 5) tone.multiplyScalar(1.12 - 0.62 * Math.min(1.3, deep * FIGURES[kind](x, y)));
     else if (kind > 1) tone.lerp(woodTint, Math.min(0.9, (pale ? 0.3 : 0.5) * deep * FIGURES[kind](x, y)));
     return tone;
   };
@@ -267,6 +267,8 @@ function stringed(p, bass, detail = 1) {
       else tone.copy(stainAt(x, y)).multiplyScalar(0.45 + 0.55 * inside);
     } else tone.set(color);
     drawGrain(tone, x, y, drawn, pale);
+    // 布袋柄。濃さは線の濃さ
+    if (hotei && !skins && G_RECTS.some(([l, low, r, high]) => x >= l && x <= r && y >= low && y <= high)) tone.lerp(new THREE.Color(G_TONES[pale ? 0 : 1]), Math.min(1, deep));
     return tone.clone();
   };
   /** 平らな面のぼかしの網目（topFace の coarse）。色がまっすぐ変わる辺は粗いままにして、面を減らす */
@@ -326,7 +328,7 @@ function stringed(p, bass, detail = 1) {
     : detail > 1 // 穴をあけると、穴のまわりの細長い面が多く割れるので粗くする
     ? GRAIN_MESH[1][drawn] : GRAIN_MESH[0][drawn];
   const sharp = scoop && body.curves.facets && !drawn; // 折れ目の近くだけ網目を細かくする
-  const ownTop = bursts || stained || grain || body.arch || body.curves?.sideShade || drop || open; // 表を別の網目で張る
+  const ownTop = bursts || stained || grain || hotei || body.arch || body.curves?.sideShade || drop || open; // 表を別の網目で張る
   if (ownTop) topFace(b, faceEdge, sharp ? (scoop.bends ? 0.0018 : 0.0045) : scoop && body.curves.scoopSize && !bursts && !stained && !drawn ? 0.004 : misty && detail > 1 ? 0.0045 : fineness, height, surfaceColor, faceSkin, p.real && bursts && !misty && !drawn && !drop && !arched && !open && !body.arch && !body.curves?.sideShade ? byColor(surfaceColor) : sharp ? [bursts || stained ? 0.0095 : 0.028, (x, y) => Math.abs(scoop.crease(x, y) - 0.001) < 0.006, scoop.bends] : drop && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.02, scoop ? (x, y) => { const d = scoop.crease(x, y); return d > -0.004 && d < 0.006; } : (x, y) => Math.abs(carve.crease(x, y) - 0.007) < (body.gentleEdge ? 0.009 : 0.012)] : open && !dome && !body.arch && !bursts && !stained && !drawn && !body.curves?.sideShade ? [0.03, () => false] : null, [...(open ? holes : []), ...(well ? [well.hole] : [])], dome ? 0.006 : 0);
   if (ownTop && (!bind || p.making)) skirt(b, faceEdge, rim - 0.0001, height, surfaceColor, faceSkin); // フチがある胴はフチがふさぐ
   b.part('bind');

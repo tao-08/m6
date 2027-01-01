@@ -5,6 +5,7 @@
  *  guitar_paint.js の finishOf が p.real のときに分けた質感（geometry.userData.finishes）へ材質を割り当てる。
  *  影と毎フレームの描画は使わない（スマートフォンでも重くしない）。アビーコレクションでは読み込まない。
  * ===================================================================== */
+import { HOTEI_KIND } from './face_instrument_meta.js';
 import * as THREE from './toon/vendor/three.module.js';
 import { MM } from './guitar_rules.js';
 import { lensMaterial } from './instrument_knob.js';
@@ -191,7 +192,8 @@ export function createReal(renderer, stickers) {
       Object.assign(params, { roughness: 0.14, metalness: 0.12 });
       return materials[name] = surface(new THREE.MeshStandardMaterial(params), { marble: MARBLE_KINDS[spec] }, stickers);
     }
-    const [kind, depth, age, stain, metallic, under, cut, sheen] = spec.split('-').map(Number);
+    const [grain, depth, age, stain, metallic, under, cut, sheen] = spec.split('-').map(Number);
+    const [kind, hotei] = [grain % HOTEI_KIND, grain >= HOTEI_KIND ? 1 : 0];
     const made = metallic ? new THREE.MeshPhysicalMaterial({ ...params, ...METALS_IN[metallic], clearcoat: glossy ? 1 : 0 }) : new THREE.MeshStandardMaterial(params);
     if (base === 'body') {
       Object.assign(made, { envMap: paintRoom, envMapIntensity: intensity * 1.15 });
@@ -205,9 +207,9 @@ export function createReal(renderer, stickers) {
         made.roughness = glossy ? smoothness : roughness;
         made.userData.sheen = { on: smoothness, off: roughness };
       }
-      return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut, porous }, stickers);
+      return materials[name] = surface(made, { kind, hotei, depth, age, stain, metallic, under, cut, porous }, stickers);
     }
-    return materials[name] = surface(made, { kind, depth, age, stain, metallic, under, cut }, stickers);
+    return materials[name] = surface(made, { kind, hotei, depth, age, stain, metallic, under, cut }, stickers);
   };
   // 裏に回しても同じ明るさになるように、前と後ろの対称な位置から照らす
   const lamps = [1, -1].map((side) => {
