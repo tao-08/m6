@@ -196,10 +196,10 @@ export function soundOf(parts, pre) {
   const denseOf = (name) => DENSE[toneOf(p[`${pre}Tone`], name)] || 1;
   const frame = { ...woods, dense: { body: denseOf('Dense'), neck: denseOf('NeckDense') }, bass, scale: scale / 1000, hollow, box: rows ? { rows, at: BOX_AT, from: BODY_WOODS[standardBodyWood(p, pre)] } : null, headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
-  const ownSlides = !bass && ((shape === MUSTANG && p.gtGuard !== 4) || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
+  const ownSlides = !bass && ((shape === MUSTANG && p.gtGuard < 4) || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] }
     : ownSlides && pickups.length === 2 ? { choices: [[0], [0, 1], ...(shape === MUSTANG ? [[0, 1]] : []), [1], []], thins: [] } : { choices: choicesOf(pickups), thins: [] };
-  const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;
+  const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && (bass ? (mix || roles.includes('F')) && !body.curves.toggle : shape === MUSTANG && p.gtGuard === 5); // 切り替えの無い形は、いつも全部が鳴る
   const tone = (name) => toneOf(p[`${pre}Tone`], name), pot = (bass && !TRBX.includes(shape)) || (!bass && LOW_POTS.includes(shape)) ? 250e3 : !bass && shape === JAZZMASTER ? 1e6 : 500e3; // ジャズマスターとジャガーは 1MΩ
   const strings = Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * step, ...stringOf(p, pre, i, count, scale / 1000) }));
   const hw = bass || acoustic || !FaceParts.hasArm(p) ? '' : bridgeKind(p, body.curves, body, bass), tilts = { trem: 'trem', prs: 'trem', floyd: 'floyd' }[hw]; // 裏のばねと釣り合って浮いている台

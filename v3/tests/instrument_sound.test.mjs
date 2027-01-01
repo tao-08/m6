@@ -330,6 +330,8 @@ console.log(`  ok   音: 軽い木と重い木で伸びが変わる（中央値�
   const mustang = build('gt', 14), both = [false, true].map((flip) => hit(mustang, { picks: [0, 1], flip, turns: restOf(mustang) }));
   assert.ok(db(wide(both[1], 60, 200, low), wide(both[0], 60, 200, low)) < -6, 'ムスタング: 逆相は低い音が打ち消し合う');
   assert.deepEqual([mustang.choices[mustang.start], mustang.flip, loud(hit(mustang, { picks: [] }))], [[1], 2, 0], 'ムスタング: 初めはリア、両方を切ると無音');
+  const bare = build('gt', 14, { gtGuard: 5 });
+  assert.deepEqual([bare.choices, bare.flip, loud(hit(bare, { turns: restOf(bare) })) > 0], [[[0, 1]], null, true], 'ムスタングのスイッチなし: いつも両方が鳴る');
   const jazz = build('gt', 3), knobs = restOf(jazz), [lead, rhythm, shut] = [hit(jazz, { picks: [0], turns: knobs }), hit(jazz, { picks: [1], turns: knobs, set: { rhythm: 1 } }), hit(jazz, { turns: { ...knobs, RV: 0 }, set: { rhythm: 1 } })];
   assert.ok(bright(rhythm) < bright(lead) - 0.5 && loud(shut) < loud(rhythm) / 50, `ジャズマスター: リズムはフロントだけで、専用のつまみが効く ${(bright(rhythm) - bright(lead)).toFixed(1)} dB`);
   const jaguar = build('gt', 3, { gtGuard: 1 }), [open, cut] = [0, 1].map((on) => hit(jaguar, { turns: restOf(jaguar), set: { cut: on } }));

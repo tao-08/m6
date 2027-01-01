@@ -15,6 +15,18 @@ const wiresFor = (pre, i) => {
   return { count, controls, wires: wiresOf(pre, i, controls, count, true) };
 };
 
+test('スイッチの違う形も、ピックアップからジャックまで線がつながる', () => {
+  const corner = ['preset', 'roller', 'roller'];
+  for (const [i, more] of [[14, []], [14, ['toggle']], [3, ['preset', 'preset', 'preset', ...corner]], [3, [...corner, 'toggle']], [3, ['toggle']]]) { // ムスタングのスイッチなしと現行型、ジャガー、ジャズマスターのプリセットありとなし
+    const wires = wiresOf('gt', i, ['pot', 'pot', ...more].map((kind) => ({ kind })), 2, true).filter((v) => v.kind === 'hot');
+    for (const n of [0, 1]) {
+      const seen = new Set([`pickup${n}`]);
+      for (let k = 0; k < 12; k++) for (const { from, to } of wires) if (seen.has(from[0])) seen.add(to[0]);
+      assert.ok(seen.has('jack'), `pickup${n} ${more}`);
+    }
+  }
+});
+
 test('線の両端は、ある部品につながる', () => {
   for (const [pre, i] of shapes) {
     const { controls, count, wires } = wiresFor(pre, i);
