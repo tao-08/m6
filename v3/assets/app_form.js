@@ -192,7 +192,9 @@ function flashSaved(form, before, after, only = null) {
 }
 // 欄の枠を光らせて元に戻す。cls = is-just-saved（保存できた・緑）/ is-just-restored（元に戻す・やり直すで値が戻った・アクセント色）
 function flashEl(el, cls = 'is-just-saved') {
-  const t = el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
+  // data-suggest-id の欄は送るのが hidden なので、見えている入力欄を光らせる
+  const typed = el.type === 'hidden' && el.form?.querySelector(`[data-suggest-id="${el.name}"], [data-suggest-text="${el.name}"]`);
+  const t = typed || el.closest('.live-pick')?.querySelector('.live-pick__btn') || el;
   t.classList.remove(cls);
   void t.offsetWidth; // 付け直してアニメーションを最初からやり直す
   t.classList.add(cls);
