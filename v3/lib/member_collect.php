@@ -1,6 +1,6 @@
 <?php
 /**
- * lib/member_collect.php — メンバーページの「コレクション」欄（マイ楽器・アバター・カジノの持ち物）
+ * lib/member_collect.php — メンバーページの「白本・コレクション」欄（白本・マイ楽器・アバター・カジノの持ち物）
  *   楽器 = ギャラリーに公開した分、アバター = 本人が自分を描いた公開の顔、カジノ = ショップで買った物
  *   ゲーム名（game_name）を使っている人の楽器と持ち物は、ギャラリーやランキングでは別名で出ている。
  *   本名のページに並べると誰の別名か分かるので、本人と本名が見える管理者にだけ出す
@@ -13,8 +13,8 @@ require_once __DIR__ . '/face.php';
 require_once __DIR__ . '/casino.php';
 require_once __DIR__ . '/repository.php'; // tip_attr
 
-/** 出すものが無ければ空文字。本人（$isMe）には作る場所へのリンクを出すので、空でも欄を出す */
-function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe): string
+/** 出すものが無ければ空文字。本人（$isMe）には作る場所へのリンクを出すので、空でも欄を出す。$book = 欄の先頭に入れる白本の HTML */
+function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe, string $book = ''): string
 {
     $viewerUserId = (int)$viewer['user_id'];
     $st = $pdo->prepare('SELECT user_id, game_name FROM user_account WHERE member_id = ?');
@@ -32,7 +32,7 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe)
     $faces = $ownerId && face_ready($pdo)
         ? face_rows($pdo, $viewerUserId, 'f.member_id = ? AND f.user_id = ? AND f.is_private = 0', [$memberId, $ownerId])
         : [];
-    if (!$instruments && !$faces && !$items && !$isMe) {
+    if (!$instruments && !$faces && !$items && $book === '' && !$isMe) {
         return '';
     }
     $json = static fn(array $v): string => h(json_encode($v, JSON_UNESCAPED_UNICODE));
@@ -42,7 +42,8 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe)
     ob_start();
     ?>
 <details class="card album-box collect" data-collect>
-    <summary class="album-box__toggle"><span class="album-box__chevron" aria-hidden="true">▸</span> コレクション</summary>
+    <summary class="album-box__toggle"><span class="album-box__chevron" aria-hidden="true">▸</span> 白本・コレクション</summary>
+    <?= $book ?>
     <?php if ($instruments || $isMe): ?>
         <?= $head('マイ楽器', 'ギャラリーに公開した楽器が表示されます') ?>
         <ul class="collect__list">
