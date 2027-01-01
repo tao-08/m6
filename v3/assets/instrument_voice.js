@@ -240,7 +240,7 @@ export const PICKUPS = {
   rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 0.85, wire: 0.05, guess: true },
   p90: { h: 6.45, r: 8.2, c: 150, coils: [0], wide: 14, gap: 3, level: 1.45 },
   jazzmaster: { h: 4.54, r: 8, c: 150, coils: [0], wide: 14, gap: 3.4, level: 1.15 },
-  tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 0.6, guess: true },
+  tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 1, guess: true },
   higain: { h: 5, r: 10, c: 140, coils: [0], wide: 9, gap: 3, level: 1.25, guess: true },
   toaster: { h: 2.3, r: 7.2, c: 120, coils: [0], wide: 10, gap: 3.6, level: 0.85, guess: true },
   split: { h: 3.36, r: 6.5, c: 30, coils: [0], wide: 11, press: [3.2, 2.4], level: 1.1 },
