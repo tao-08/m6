@@ -156,30 +156,30 @@ function through(k, xs) {
   return xs.map(() => [[THROUGH_AT - 0.6, 1.2], [THROUGH_AT, 0.3]]);
 }
 
-// ボールエンドの色。ダダリオの色分けで、6弦から1弦へ: 真鍮、赤、黒、緑、紫、銀
-const HOLE = 2.3; // ボールエンドが沈む穴の半径（mm）。裏から穴が見えるように、玉より少し大きい
-const SEAT = -1.15; // ボールエンドの中心の、胴の裏の面からの高さ（mm）。マイナスは奥
-const BALL_COLORS = ['#c9a04a', '#c4342c', '#2b292e', '#2e9b55', '#7a4bb3', '#d4d7dd'];
+const HOLE = 0.9; // 弦の通る穴の半径（mm）。弦より大きく、ボールエンド（半径 1.9）より小さい
+export const FLOOR = -6; // 穴の底の、胴の裏の面からの高さ（mm）。マイナスは奥
+const SEAT = FLOOR + Math.sqrt(1.9 ** 2 - HOLE ** 2); // ボールエンドの中心。下端が穴の縁で止まる高さ
 /** 裏通しの弦を留める金具。胴の裏の面 z に並べる。穴のある輪の中に、弦を掛けたボールエンドが縦向きに沈んで見える */
 export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
   const round = detail > 2 ? 18 : 8;
   // 外の側面 → 上の面 → 穴の内側の順に並べると、どの面も表が見える向きになる
   const lathe = (pairs) => new THREE.LatheGeometry(pairs.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round).rotateX(PI / 2);
+  b.drill(xs.map((x, i) => [x, bridge - holes[i] * m, 3.4 * m]), z); // 縁は金具のつばに隠れる
   xs.forEach((x, i) => {
     const y = bridge - holes[i] * m;
     const put = (g, hex, finish) => b.add(g.rotateX(PI).translate(x, y, z), hex, finish && { finish });
     put(lathe([[4.4, -0.4], [4.4, 0.9], [3.9, 1.5], [3.1, 1.5], [2.9, 1.3]]), metal, 'metal');
-    put(lathe([[2.9, 1.3], [2.8, 0]]), '#2a2724');
-    put(new THREE.RingGeometry(HOLE * m, 2.8 * m, round).translate(0, 0, 0.1 * m), '#6f6b64'); // 穴の縁。黒い穴と見分ける
-    put(new THREE.CircleGeometry(HOLE * m, round).translate(0, 0, 0.08 * m), '#050404'); // ボールエンドが沈む穴
+    put(lathe([[2.9, 1.3], [2.9, FLOOR]]), '#57534d', 'metal'); // 穴の内側
+    put(new THREE.RingGeometry(HOLE * m, 3.1 * m, round).translate(0, 0, FLOOR * m), '#77736c'); // 穴の底
+    put(new THREE.CircleGeometry(HOLE * m, round).translate(0, 0, (FLOOR - 0.3) * m), '#050404'); // 弦の通る穴
     // ボールエンドは、穴の軸が弦と直角（左右）の短い筒。外周の溝に弦を一周掛けて、輪の奥に沈めて留まる
     const ball = (g) => g.rotateZ(-PI / 2).translate(0, 0, SEAT * m);
     const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4]];
-    const color = BALL_COLORS[i % BALL_COLORS.length];
+    const color = ballColor(i, xs.length);
     put(ball(new THREE.LatheGeometry(spool.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round)), color, 'metal');
     for (const side of [-1, 1]) put(ball(new THREE.CircleGeometry(0.8 * m, 8).rotateX(-side * PI / 2).translate(0, side * 1.39 * m, 0)), DARK);
     put(new THREE.TorusGeometry(1.65 * m, 0.22 * m, 5, detail > 2 ? 20 : 10).rotateY(PI / 2).translate(0, 0, SEAT * m), '#c9ccd2', 'metal');
-    for (const h of [-3.15, -3.55, -3.95]) put(new THREE.TorusGeometry(0.34 * m, 0.17 * m, 4, 8).translate(0, 0, h * m), '#c9ccd2', 'metal'); // 付け根のねじり。胴の中（透視で見える）
+    for (const h of [FLOOR - 0.5, FLOOR - 0.9, FLOOR - 1.3]) put(new THREE.TorusGeometry(0.34 * m, 0.17 * m, 4, 8).translate(0, 0, h * m), '#c9ccd2', 'metal'); // 付け根のねじり。胴の中（透視で見える）
   });
 }
 

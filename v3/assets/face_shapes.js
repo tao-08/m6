@@ -104,6 +104,38 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     if (g !== geo) g.dispose();
     geo.dispose();
   }
+  /** 高さ z の裏向きの平らな面に、丸い穴 [x, y, 半径] をあける。穴のまわりの三角形だけ細かく割る */
+  function drill(holes, z) {
+    const lists = [position, normal, color, ...others];
+    const middle = (a, b) => {
+      for (const list of lists) for (let k = 0; k < 3; k++) list.push((list[a * 3 + k] + list[b * 3 + k]) / 2);
+      skin.push(skin[a]);
+      if (parts) owner.push(owner[a]);
+      return position.length / 3 - 1;
+    };
+    const cut = (tri, out) => {
+      const [xs, ys] = [0, 1].map((k) => tri.map((v) => position[v * 3 + k]));
+      const near = holes.filter(([x, y, r]) => Math.min(...xs) < x + r && Math.max(...xs) > x - r && Math.min(...ys) < y + r && Math.max(...ys) > y - r);
+      if (!near.length) return void out.push(...tri);
+      const long = [0, 1, 2].map((i) => Math.hypot(xs[i] - xs[(i + 1) % 3], ys[i] - ys[(i + 1) % 3]));
+      const i = long.indexOf(Math.max(...long));
+      if (long[i] > 0.0006) {
+        const [a, b, c] = [tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]], half = middle(a, b);
+        cut([a, half, c], out);
+        cut([half, b, c], out);
+      } else if (!near.some(([x, y, r]) => Math.hypot((xs[0] + xs[1] + xs[2]) / 3 - x, (ys[0] + ys[1] + ys[2]) / 3 - y) < r)) out.push(...tri);
+    };
+    for (const list of [index, ...faces.values()]) {
+      const out = [];
+      for (let i = 0; i < list.length; i += 3) {
+        const tri = [list[i], list[i + 1], list[i + 2]];
+        if (tri.every((v) => Math.abs(position[v * 3 + 2] - z) < 0.0008 && normal[v * 3 + 2] < -0.5)) cut(tri, out);
+        else out.push(...tri);
+      }
+      list.length = 0;
+      for (const v of out) list.push(v);
+    }
+  }
   function build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -235,7 +267,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
   }
   return {
-    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, stays, lean, add, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, stays, lean, add, drill, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */

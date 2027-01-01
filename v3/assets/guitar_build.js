@@ -30,7 +30,7 @@ import { strapButton, pinKind, strapPin } from './guitar_strap.js';
 import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
-import { TAIL, tailParts, throughHoles, backFerrules } from './guitar_tail_parts.js';
+import { TAIL, tailParts, throughHoles, backFerrules, FLOOR } from './guitar_tail_parts.js';
 import { mustangVibrato, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
@@ -1869,10 +1869,10 @@ function stringed(p, bass, detail = 1) {
     if (twist) bigsbyTwist(b, side * spacing, tail.at(-10), tail.at(-4), front, wide, skinOf(i)); // より合わせた所も弦の一部。アームで一緒に回る
     lines3d[i].to = b.size();
     if (plateThrough || throughHoles(tailKind)) { // 裏通し。穴に入った先は胴をまっすぐ抜けて、裏の金具の玉で留まる（透視で見える）
-      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) + 0.0023; // ボールエンドに掛かる手前まで
+      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) - FLOOR * spacing / 10.4; // 穴の底まで
       b.add(new THREE.CylinderGeometry(wide / 2, wide / 2, from - to, 6, 1, true).rotateX(PI / 2).translate(side * spacing, y, (from + to) / 2), skinOf(i).hex, { finish: skinOf(i).finish });
-      const bore = -rim - (shaped ? BACK_LAYER : 0), roof = front + z - 0.001; // 胴を抜ける穴。弦より少し大きい（透視で見える）
-      for (const h of [bore + 0.0045, roof - 0.0005]) b.add(new THREE.TorusGeometry(wide / 2 + 0.0005, 0.00012, 4, 10).translate(side * spacing, y, h), '#3a2a1c'); // 穴の両端の口。筒は描かず、中の弦を隠さない
+      const roof = front + z - 0.001; // 胴を抜ける穴。弦より少し大きい（透視で見える）
+      for (const h of [to, roof - 0.0005]) b.add(new THREE.TorusGeometry(wide / 2 + 0.0005, 0.00012, 4, 10).translate(side * spacing, y, h), '#3a2a1c'); // 穴の両端の口。筒は描かず、中の弦を隠さない
     }
   });
   if (bass && strung && real) {
