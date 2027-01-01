@@ -421,6 +421,9 @@ function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $par
     }
     $pdo->prepare('INSERT IGNORE INTO instrument_favorite (user_id, kind, parts) VALUES (?, ?, ?)')
         ->execute([$userId, $kind, json_encode($parts)]);
+    if (instrument_exhibit_ready($pdo)) { // 新しく保存した楽器は初期で公開（上書きや既存分の公開は変えない）
+        instrument_favorite_exhibit($pdo, $userId, $kind, $parts, true);
+    }
     if ($stickers !== null && instrument_stickers_ready($pdo)) {
         instrument_favorite_stickers($pdo, $userId, $kind, $parts, $stickers);
     }
