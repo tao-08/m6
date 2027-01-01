@@ -326,8 +326,12 @@ const isStandard = () => Object.entries(standardNow()).every(([key, value]) => p
 const standardOf = (key) => (key.endsWith('Shape') ? null : standardNow()[key]);
 const standardClass = (name, on) => (on ? `${name} is-standard` : name);
 
-/** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
+/** 今の楽器にステッカーが貼ってあるか */
+const hasStickers = () => instrument !== 'kb' && Boolean(stickers?.list(instrument).length);
+
+/** 今のシェイプのノーマル仕様に戻し、貼ったステッカーもはがす */
 function resetParts() {
+  if (hasStickers()) stickers.load(instrument, []); // 登録済みのお気に入りの貼り方は変えない
   const standard = standardNow();
   for (const key of Object.keys(standard)) touched.delete(key);
   setParts(standard, false);
@@ -1541,7 +1545,7 @@ function leftyToggle() {
 /** シェイプの欄。見出しの横に左利きの切り替えと、ノーマル仕様へ戻すボタンを置く */
 function shapeSection(key) {
   const group = shapeGroup('シェイプ', key);
-  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard(), on: { click: resetParts } },
+  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard() && !hasStickers(), on: { click: resetParts } },
     el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), 'リセット');
   const actions = instrument === 'kb' ? reset : el('div', { class: 'isim-group__actions' }, leftyToggle(), reset);
   group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), actions));
