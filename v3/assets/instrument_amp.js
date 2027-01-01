@@ -649,7 +649,7 @@ export const AMPS = {
     power: { tube: 'EL84', pairs: 2, b: 320, screen: 318, bias: -10, cathode: { r: 47, c: 250e-6 }, raa: 4000, flux: 0.7, sag: { r: 150, c: 100e-6 } },
     level: 0.535,
   },
-  jc: { name: 'JC-120', bass: false, solid: true, labels: { speed: 'ビブラートスピード', depth: 'ビブラートデプス' }, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.2, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
+  jc: { name: 'JC-120', bass: false, solid: true, labels: { speed: 'ビブラートスピード', depth: 'ビブラートデプス' }, knobs: { gain: 0, bass: 0.5, mid: 0.5, treble: 0.55, master: 0.1, reverb: 0, speed: 0.5, depth: 0.5, sway: 0, bright: 0 }, switches: { bright: ['BRI'], sway: ['', 'VIB', 'CHORUS'] }, tone: { rt: 250e3, rb: 250e3, rm: 10e3, r4: 100e3, ct: 150e-12, cb: 82e-9, cm: 47e-9, fender: true, rx: 1e3 },
     // HIGH は 33kΩ と 68kΩ が並列。LOW は 68kΩ と 33kΩ で分けて 1/3（図の -30dBm と -20dBm の差と合う）
     ...jacks('ch2high', Object.fromEntries([['ch1', true], ['ch2', false]].flatMap(([id, one]) => [['high', 703e3, 1], ['low', 99.5e3, 0.327]].map(([side, ohm, scale]) => [id + side, { name: `${id === 'ch1' ? 'CH-1' : 'CH-2'} ${side.toUpperCase()}`, ohm, ...(one && { knobs: ['bass', 'mid', 'treble', 'master', 'bright'] }), wiring: { one, scale } }]))), ['gain', 'bass', 'mid', 'treble', 'master', 'reverb', 'speed', 'depth', 'sway', 'bright'], ['ch1high']),
     level: 0.138,
