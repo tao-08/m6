@@ -47,17 +47,17 @@ const RANK_AT = [0, 1, 2, 4, 6, 8, 10, 12]; // 復旧した数
 
 export const MISSIONS = [
   { key: 'circus', name: 'サーカス', todo: 'バンパー', goal: 20 },
-  { key: 'lottery', name: 'くじ引き', todo: 'LUCKのターゲット', goal: 5 },
-  { key: 'coaster', name: 'コースター', todo: '左右の坂', goal: 3 },
-  { key: 'stars', name: 'プラネタリウム', todo: '床の星', goal: 8 },
-  { key: 'carousel', name: 'メリーゴーランド', todo: 'スピナー', goal: 25 },
-  { key: 'plant', name: '発電所', todo: 'POWERのターゲット', goal: 6 },
+  { key: 'lottery', name: 'くじ引き', todo: 'LUCKターゲット', goal: 5 },
+  { key: 'coaster', name: 'コースター', todo: '赤・青コースター', goal: 3 },
+  { key: 'stars', name: 'プラネタリウム', todo: 'スターマーカー', goal: 8 },
+  { key: 'carousel', name: 'メリーゴーランド', todo: 'フリップボードの回転', goal: 25 },
+  { key: 'plant', name: '発電所', todo: 'POWERターゲット', goal: 6 },
   { key: 'gallery', name: '射的', todo: 'ターゲット', goal: 10 },
-  { key: 'gokart', name: 'ゴーカート', todo: '左右の周回', goal: 3 },
+  { key: 'gokart', name: 'ゴーカート', todo: '左右のフリップボード', goal: 3 },
   { key: 'ghost', name: 'お化け退治', todo: '動くお化け', goal: 4 },
-  { key: 'fireworks', name: '花火大会', todo: '提灯のターゲット', goal: 4 },
-  { key: 'mirror', name: 'ミラーハウス', todo: 'MIRRORの穴', goal: 3 },
-  { key: 'lights', name: 'イルミネーション', todo: '光る道', goal: 4 },
+  { key: 'fireworks', name: '花火大会', todo: 'レッドランプターゲット', goal: 4 },
+  { key: 'mirror', name: 'ミラーハウス', todo: 'ミラーハウスの穴', goal: 3 },
+  { key: 'lights', name: 'イルミネーション', todo: '点灯中の道', goal: 4 },
 ];
 const HALF = MISSIONS.length / 2; // 半分復旧したところでも一度パレードになる
 const LIGHT_ORDER = ['orbitL', 'rampR', 'orbitR', 'rampL'];
@@ -379,8 +379,8 @@ export class Game {
   draw() {
     this.lucky = false;
     const list = [
-      ['+100,000', () => this.add(100000, L.MID, 420, 'くじ引き')],
-      ['ジャックポット獲得', () => this.add(this.jackpot, L.MID, 420, 'くじ引き')],
+      ['+100,000', () => this.add(100000, L.MID, 420, 'LUCKY BONUS')],
+      ['ジャックポット獲得', () => this.add(this.jackpot, L.MID, 420, 'LUCKY BONUS')],
       ['得点 ×5', () => { this.fieldX = 5; this.fieldLeft = FIELD_SEC; }],
       ['花火タイム', () => { this.frenzy = FRENZY_SEC; }],
     ];
@@ -418,7 +418,7 @@ export class Game {
     this.wishes++;
     this.charge(POWER_MAX);
     this.saveLeft = Math.max(this.saveLeft, 10);
-    const n = this.add(20000 * Math.min(3, this.wishes), L.MID, 432, '願い星');
+    const n = this.add(20000 * Math.min(3, this.wishes), L.MID, 432, 'スターボーナス');
     this.emit('wish', { n });
   }
 
