@@ -171,4 +171,13 @@ L.TARGETS.forEach((t, i) => {
   }
 }
 
+// 回る板は左右で別々に回る
+{
+  const g = new Game(rng);
+  const s = L.SPINNERS[1];
+  field(g, (s.x1 + s.x2) / 2, s.y + 5, 0, -900);
+  run(g, 0.2);
+  assert(g.spin[1] > 0 && g.spin[0] === 0 && g.spinAngle[0] === 0);
+}
+
 console.log('OK');

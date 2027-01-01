@@ -629,8 +629,8 @@ export function createView(canvas) {
     drops.forEach((m, i) => { m.position.y += ((g.drops[i] ? 13 : -15) - m.position.y) * Math.min(1, dt * 22); });
     for (const m of [...cellsMesh, ...marks, gallery]) m.scale.lerp(ONE, Math.min(1, dt * 12));
     stopper.position.y += ((g.balls.some((b) => b.toLanes) ? 0 : -25) - stopper.position.y) * Math.min(1, dt * 25);
-    for (const m of spinners) m.rotation.x = g.spinAngle * TAU;
-    carousel.rotation.y += dt * (0.25 + g.spin * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
+    spinners.forEach((m, i) => { m.rotation.x = g.spinAngle[i] * TAU; });
+    carousel.rotation.y += dt * (0.25 + Math.max(...g.spin) * 0.35 + (g.isFixed('carousel') ? 0.8 : 0));
     ghost.visible = g.ghostOn;
     if (g.ghostOn) {
       ghost.position.copy(V(g.ghostX, L.GHOST.y, 3 + Math.sin(time * 5) * 3));

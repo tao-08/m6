@@ -128,8 +128,8 @@ export class Game {
     this.saveArmed = true;
     this.skill = 0;         // 打ち出しで狙うレーン（-1 = 終わった）
     this.skillN = 0;
-    this.spin = 0;
-    this.spinAngle = 0;
+    this.spin = [0, 0];      // 回る板の速さと角度（左・右）
+    this.spinAngle = [0, 0];
     this.ghostX = L.GHOST.x;
     this.cool = { booth: 0, haunt: 0, mirrorLow: 0, mirrorTop: 0 };
     this.blackout = 0;
@@ -454,19 +454,17 @@ export class Game {
       f.a += move;
       f.w = move / dt;
     }
-    if (this.spin > 0.5) {
-      const before = Math.floor(this.spinAngle);
-      this.spinAngle += this.spin * dt;
-      this.spin *= 1 - 1.0 * dt;
-      if (Math.floor(this.spinAngle) > before) {
-        this.add(this.mission && this.mission.key === 'carousel' ? 1000 : 200, 35, L.SPINNERS[0].y);
-        this.bonus += 20;
-        this.emit('tick', {});
-        this.progress('carousel');
-      }
-    } else {
-      this.spin = 0;
-    }
+    L.SPINNERS.forEach((sp, i) => {
+      if (this.spin[i] <= 0.5) { this.spin[i] = 0; return; }
+      const before = Math.floor(this.spinAngle[i]);
+      this.spinAngle[i] += this.spin[i] * dt;
+      this.spin[i] *= 1 - 1.0 * dt;
+      if (Math.floor(this.spinAngle[i]) === before) return;
+      this.add(this.mission && this.mission.key === 'carousel' ? 1000 : 200, (sp.x1 + sp.x2) / 2, sp.y);
+      this.bonus += 20;
+      this.emit('tick', {});
+      this.progress('carousel');
+    });
     this.ghostX = L.GHOST.x + Math.sin(this.time * 1.3) * L.GHOST.swing;
     if (this.pending.length) {
       for (const p of this.pending) p.t -= dt;
@@ -660,10 +658,11 @@ export class Game {
         }
       });
     }
-    if (L.SPINNERS.some((s) => b.x > s.x1 - 2 && b.x < s.x2 + 2 && (b.py - s.y) * (b.y - s.y) < 0)) {
-      this.spin = Math.max(this.spin, Math.min(26, Math.abs(b.vy) / 48));
+    L.SPINNERS.forEach((s, i) => {
+      if (b.x <= s.x1 - 2 || b.x >= s.x2 + 2 || (b.py - s.y) * (b.y - s.y) >= 0) return;
+      this.spin[i] = Math.max(this.spin[i], Math.min(26, Math.abs(b.vy) / 48));
       this.emit('spin', {});
-    }
+    });
     if (b.vy < -100) {
       for (const o of L.ORBITS) {
         if (b.x > o.x1 && b.x < o.x2 && b.py > o.y && b.y <= o.y) {
