@@ -172,3 +172,6 @@ foreach (['instrument_sim' => 'instrument_sim.php', 'instrument_gallery' => 'par
     sort($listed);
     check("楽器の3D: {$entry} が最初に読むファイルの一覧", $listed, $reached);
 }
+$h = face_parts_clean(['gtGrain' => 12]);
+check('顔: 前の布袋柄は重ねる柄に移す', [$h['gtGrain'], $h['gtHotei']], [0, 1]);
+check('顔: 布袋柄は木目と同時に持てる', array_intersect_key(instrument_favorite_clean('gt', ['gtGrain' => 1, 'gtHotei' => 1]), ['gtGrain' => 0, 'gtHotei' => 0]), ['gtGrain' => 1, 'gtHotei' => 1]);
