@@ -203,7 +203,7 @@ function shirohon_member_html(PDO $pdo, int $memberId): string
             . '<img src="' . h($url . 'jpg') . '" alt="自己紹介" loading="lazy"></a>';
     }
     krsort($years);
-    $html = '<div class="card shirohon"><h3>白本</h3>';
+    $html = '<div class="card shirohon"><h3 class="collect__title">白本</h3>';
     if ($mine) {
         $html .= '<form method="post" action="shirohon" class="no-print">' . csrf_field()
             . '<input type="hidden" name="action" value="hide"><input type="hidden" name="hide" value="' . ($hidden ? 0 : 1) . '">'

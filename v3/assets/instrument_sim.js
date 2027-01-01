@@ -1399,14 +1399,33 @@ function brief(build, name) {
 }
 function openMore(group, build) {
   moreSheet.querySelector('.modal__title').textContent = group.querySelector('.isim-group__title').textContent;
-  const full = build()[0];
-  (full.querySelector('.isim-group__head') || full.querySelector('.isim-group__title')).remove(); // 見出しはモーダルの題と同じ
-  moreSheet.querySelector('[data-more]').replaceChildren(full);
+  // 選ぶと作り直す。開いた欄と、中のボタンでの絞り込みを今の値で出すため
+  const fill = () => {
+    const full = build()[0];
+    if (!full) return moreSheet.close();
+    (full.querySelector('.isim-group__head') || full.querySelector('.isim-group__title')).remove(); // 見出しはモーダルの題と同じ
+    moreSheet.querySelector('[data-more]').replaceChildren(full);
+  };
+  fill();
+  moreSheet.fill = fill;
+  // 3Dプレビューは1つだけなので、開いている間はモーダルへ移す。元の場所は高さを残す
+  slotEl.style.minHeight = `${slotEl.offsetHeight}px`;
+  moreSheet.querySelector('[data-more]').before(stageEl);
   openSheet(moreSheet);
 }
-// 選んだら閉じる（選ぶ処理は見本のボタンが先に済ませる）
-moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, .isim-variant, .isim-swatch')) moreSheet.close(); });
-moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
+// 選んでも閉じない。選ぶ処理は見本のボタンが先に済ませる
+moreSheet.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-more] button');
+  if (!button) return;
+  const index = [...moreSheet.querySelectorAll('[data-more] button')].indexOf(button);
+  moreSheet.fill();
+  moreSheet.querySelectorAll('[data-more] button')[index]?.focus({ preventScroll: true });
+});
+moreSheet.addEventListener('close', () => {
+  moreSheet.querySelector('[data-more]').replaceChildren();
+  slotEl.prepend(stageEl);
+  slotEl.style.minHeight = '';
+});
 
 /* ----- ピックアップ ----- */
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック'];
