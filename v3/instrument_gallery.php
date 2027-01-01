@@ -5,7 +5,8 @@
  * =====================================================================
  *  みんなのギャラリーは、楽器シミュレーターのお気に入りで鍵を開けた（公開にした）ものだけを出す。
  *  マイギャラリー（?tab=mine）は、公開・非公開に関係なく本人のお気に入りをすべて出す。
- *  POST は楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
+ *  持ち主が決まっている楽器は持ち主の名前で出る。
+ *  POST は持ち主を外す（持ち主本人）と、楽器のリクエスト（partials/instrument_request.php）。問い合わせの「要望」として保存する。
  * =====================================================================
  */
 declare(strict_types=1);
@@ -18,6 +19,15 @@ $user = require_login();
 
 if (is_post()) {
     verify_csrf();
+    if (($_POST['action'] ?? '') === 'disown') {
+        $kind = $_POST['kind'] ?? null;
+        $parts = instrument_favorite_clean($kind, json_decode(is_string($_POST['parts'] ?? null) ? $_POST['parts'] : '', true), true);
+        if ($parts !== null) {
+            instrument_favorite_disown(db(), (int)$user['user_id'], $kind, $parts);
+            flash('持ち主を外しました');
+        }
+        redirect('instrument_gallery');
+    }
     $body = trim((string)($_POST['body'] ?? ''));
     if ($body === '' || mb_strlen($body) > 500) {
         flash('内容は1〜500文字で入力してください', 'error');
@@ -33,7 +43,7 @@ $mine = ($_GET['tab'] ?? '') === 'mine';
 // 非公開の楽器が出るのはマイギャラリーだけ。本人の user_id はセッションから取る
 $items = $mine
     ? array_map(static fn(array $it): array => $it + ['name' => '', 'owner' => (int)$user['user_id']], instrument_favorite_list(db(), (int)$user['user_id']) ?? [])
-    : instrument_gallery(db());
+    : instrument_gallery(db(), null, (int)$user['user_id']);
 $items = instrument_shot_attach($items);
 $editable = $mine;
 $canExhibit = $mine && instrument_exhibit_ready(db());

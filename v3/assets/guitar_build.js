@@ -7,7 +7,7 @@ import { BIND_LINES, BIND_FINISHES, bindGapColor, bindLineColor, bindChecks, BIN
 import { contourOf, carves, scoops, facets, heelOf, notched, shell, heelOutline, tongueOutline, tongueTip } from './guitar_body.js';
 import { fretWrap, pickupFence } from './guitar_extras.js';
 import { floydSocket } from './guitar_floyd.js';
-import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
+import { bridgeKind, detailedBridge, OFFSET_FIT, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
 import { cutPocket, glueFoot } from './guitar_pocket.js';
@@ -1920,6 +1920,7 @@ function stringed(p, bass, detail = 1) {
   }
   if (shortAt) b.shift(shortAt[0], (y, z, x) => (y < shortAt[2] ? Math.min(0, z - height(x, y) - 0.2 * MM) : 0), shortAt[1]); // 木の端が穴の中に見えないように、胴の表まで薄くする
   let bolts = [];
+  let postHoles = []; // ピックガードに開いている、ブリッジの柱の穴
   let pickupHoles = []; // 板に開いている、ピックアップの穴
   const inside = p.making && p.real && detail > 2 ? makeInside() : null;
   /**
@@ -1962,11 +1963,12 @@ function stringed(p, bass, detail = 1) {
       : ['trem', 'prs', 'floyd'].includes(hw) ? { kind: 'trem', top: bridge + tremoloOf(hw, p).front * MM, pivot: bridge + tremoloOf(hw, p).pivot * MM, block: hw === 'floyd' ? 29 : 19 }
         : hw === 'tele' || hw === 'hard' ? { kind: 'tele' }
           : hw === 'mustang' ? { kind: 'slots', posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
-          : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [[-post, bridge], [post, bridge]], wide: 4.5 }
+          : hw === 'offset' ? { kind: p.gtShape === 3 ? 'vibrato' : null, posts: [-1, 1].map((side) => [side * post * OFFSET_FIT, bridge]), wide: 4.5 }
             : hw === 'tom' || hw === 'bar' ? { posts: [[-post, bridge], [post, bridge], ...(tail === null ? [] : [[-41 * MM, tail], [41 * MM, tail]])] }
               : ['wrap', 'prsWrap', 'barWrap'].includes(hw) ? { posts: [[-41 * MM, bridge], [41 * MM, bridge]] } : null;
     const foot = real ? top - span * (fretAt(real.frets) + pastOf(real)) - 0.0015 : base; // 指板の胴の側の端
     const level = front + arched + 0.015 - BOARD_DEEP - HEEL_DEEP;
+    if (!floating && guardArea.length > 2) postHoles = (seat?.posts || []).filter(([x, y]) => underLine(guardArea, x, y)).map(([x, y]) => { const r = ((seat.wide || 5.5) + 1) * MM; return roundRect(x, y, r * 2, r * 2, r, 0, 8); });
     /** 胴の上の端の高さ */
     const brink = (x) => spans(poly, 0, x).filter((y) => y < top).at(-1);
     const direct = !heel && bolts.length > 0 && real; // 板を使わずボルトで直に留める（TRBX）。胴の端は斜め
@@ -2075,7 +2077,7 @@ function stringed(p, bass, detail = 1) {
       };
     }
   }
-  m.userData = { inside, solid, carry, choices, jack: m.userData.jack, knobs: m.userData.knobs, rollers: m.userData.rollers, levers: m.userData.levers, arm: m.userData.arm, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
+  m.userData = { inside, solid, carry, postHoles, choices, jack: m.userData.jack, knobs: m.userData.knobs, rollers: m.userData.rollers, levers: m.userData.levers, arm: m.userData.arm, strings: m.userData.strings, grip: (top - length * 0.42) * scale, strum: bridge + 0.065, front: front + 0.024, back: depth / 2 + thick, spots };
   return m;
 }
 /**

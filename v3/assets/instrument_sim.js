@@ -1021,6 +1021,7 @@ async function openFavorite(fav) {
   memoForm.elements.kind.value = fav.kind;
   memoForm.elements.parts.value = JSON.stringify(fav.parts);
   memoForm.elements.memo.value = fav.memo;
+  if (memoForm.elements.owner) memoForm.elements.owner.value = fav.holder ?? ''; // 一覧に無い人なら未選択になり、送らないのでそのまま残る
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(fav.exhibit);
   window.autoform?.resync(memoForm);
@@ -1031,10 +1032,11 @@ if (memoForm) {
   // 送った内容を一覧にも反映する（送っている間に次を開くことがあるので、送った値を控える）
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
+    begin: () => { sent = { fav: editing, memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.value }; },
     after: () => {
       sent.fav.memo = sent.memo;
       sent.fav.exhibit = sent.exhibit;
+      sent.fav.holder = sent.holder;
       renderFavorites();
       return false;
     },

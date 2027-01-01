@@ -95,8 +95,8 @@ const TRACED = {
     2: { control: [[57.5, -11.6], [60.8, -4.6], [78.1, 11.8], [88.4, 35.2], [93.1, 56.3], [92.6, 77.4], [82.8, 96.1], [81.4, 103.1], [84.2, 110.1], [91.2, 112.5], [98.2, 108.7], [107.6, 86.7], [116.9, 63.3], [115.5, 53.9], [107.6, 16.5], [91.2, 2.4], [79.5, -16.3], [70.1, -21.9], [63.1, -21], [58.9, -17.2]] },
   },
 };
-/** ジャズマスターのアームの部品が入る穴（駒の頂点から） */
-const VIBRATO = [[-27.3, -58.1], [-6.6, -57.5], [-6, -50.2], [-3.3, -46.9], [2.7, -46.9], [6, -50.2], [6.6, -57.5], [29.3, -58.1], [31.3, -60.8], [32, -111.6], [29.3, -114.3], [-26.7, -114.3], [-29.3, -111.6], [-29.3, -60.8]];
+/** ジャガー・ジャズマスターのアームの部品が入る穴（駒の頂点から）。四角い穴と、ネック側の丸い溝。ジャガーの実物の写真の比を、描いてある弦留めの板の大きさに合わせた */
+const vibratoHole = (bridge) => join(roundRect(0, bridge - 86 * MM, 63.6 * MM, 58 * MM, 5.3 * MM, 0, 6), roundRect(0, bridge - 56 * MM, 14.2 * MM, 18 * MM, 7.1 * MM, 0, 10));
 
 /** 角の丸い四角の輪郭 */
 export function roundRect(x, y, w, h, r, turn = 0, steps = 5) {
@@ -677,7 +677,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
     if (seat.kind === 'slots') for (const side of [-1, 1]) add('bridge', roundRect(side * 26 * MM, bridge - 23 * MM, 55 * MM, 12 * MM, 6 * MM, Math.PI / 2 + side * 0.18), 26 * MM); // バネの入る2本の斜めの溝
-    if (seat.kind === 'vibrato') add('bridge', place(VIBRATO, MM), 26 * MM);
+    if (seat.kind === 'vibrato') add('bridge', vibratoHole(bridge), 26 * MM);
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
   const socketRing = jack?.ring; // 表に付く差し込み口の穴
