@@ -238,6 +238,14 @@ for (const [kind, amp] of Object.entries(AMPS)) {
   console.log('  ok   アンプ: フォロワと SVT の出力管の手前の電圧が、図と合う');
 }
 
+/* JCM800: 音が無いときの電圧が、1981年4月の図の表（100W・MV）と合う。ハムバッカーのコードは、鳴り始めて2秒後の大きさでも歪んでいる */
+{
+  const [first, second, third, last] = createAmp('marshall', {}, RATE * 2).circuits.map((c) => c.x);
+  for (const [got, want, name] of [[first[2], 210, '1段目の板'], [first[3], 1.75, '1段目のカソード'], [second[2], 250, '2段目の板'], [second[3], 2.6, '2段目のカソード'], [third[2], 165, '3段目の板'], [third[7], 167, 'フォロワのカソード'], [last[8], 220, '位相反転の板'], [last[9], 210, '位相反転の板'], [last[13], -42, '出力管のグリッド']]) near(got, want, 0.06, `JCM800 の${name}`);
+  assert.ok(thd('marshall', {}, 0.07) > 0.18, 'JCM800: 弱まったコードで歪まない');
+  console.log('  ok   アンプ: JCM800 の電圧が図と合い、音が弱まっても歪みが残る');
+}
+
 /* 初めのジャックとは別の真空管を通る列の分。入力1つと、真空管の電流 */
 const ASIDE = { fender: 3, marshall: 1, vox: 7, svt: 3, bassman: 2, jc: 3 };
 /* アンプの中の絵に渡す波形: 真空管の数だけ電流が並び、出力管の2つの側は交代で流れる。見ていても音は変わらない */
