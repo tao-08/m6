@@ -102,6 +102,7 @@ export function effectOf(names, pre, to, painting) {
   if (names.includes('Grain') && !names.includes('Color') && !painting && !to[`${pre}Grain`]) return { effect: scrape }; // 「なし」は削り落とす
   if (names.includes('Grain') && !names.includes('Color')) return painting || PLAIN_GRAINS.includes(to[`${pre}Grain`]) ? { effect: spray, plain: true } // 杢目(塗る前)はただ入れ替え、柄は貼る・描く
     : { effect: Math.random() < 0.5 ? foto : brush };
+  if (names.includes('Hotei') && !names.includes('Color')) return to[`${pre}Hotei`] ? { effect: Math.random() < 0.5 ? foto : brush } : { effect: scrape }; // 布袋柄も描く・削る
   if (painting && names.includes('Color')) return { effect: burst };
   if (names.includes('BodyFinish') && to[`${pre}BodyFinish`] <= GLOSS && !names.includes('Color')) return { effect: buff };
   return painting ? { effect: spray } : null;
