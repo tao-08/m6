@@ -9,9 +9,9 @@ const stub = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => stub())
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stub }) };
 const { createGuitar, createBass } = await import('../assets/face_items.js');
 const meta = await import('../assets/face_instrument_meta.js');
-const { headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
+const { standardKnob, headShapesFor, headStandard, pegsFor, FITS, fitOf, withFit } = await import('../assets/guitar_choice.js');
 const { soundOf } = await import('../assets/instrument_sound.js');
-const { bodyOf } = await import('../assets/guitar_shapes.js');
+const { bodyOf, curvesOf } = await import('../assets/guitar_shapes.js');
 
 const { KNOB_SPOTS, knobAt, withKnobAt, knobColorAt, knobColorsWith, tipAt, tipsWith } = await import('../assets/guitar_choice.js');
 const { SCREW_PARTS, screwColorOf, withScrewColor } = await import('../assets/guitar_screws.js');
@@ -31,6 +31,12 @@ assert.deepEqual([...FITS.map((name) => fitOf(range('baFit'), name) + 1), ...FIT
 assert.deepEqual([...meta.KNOB_ORDER].sort((a, b) => a - b), meta.KNOB_NAMES.map((_, i) => i), 'ノブの並び順に抜けがある');
 assert.deepEqual([meta.KNOB_NAMES[FaceParts.KNOB_NONE], meta.TIP_NAMES[FaceParts.TIP_NONE]], ['なし', 'なし']);
 console.log('  ok   部品: 名前と見本の数が項目と同じ');
+
+// 標準のノブと同じ番号は、ピックガードで替わるノブに合わせる（違う番号を返すと、その番号のノブが欄から消え、標準が違う名前で出る）
+for (const [shape, guard, same] of [[1, 1, 10], [1, 2, undefined], [1, 4, 3], [3, 1, 8], [3, 2, undefined], [2, 2, 4]]) {
+  const now = standardKnob(curvesOf({ ...FaceParts.normalize({ gtShape: shape, gtGuard: guard }), real: true }, false));
+  assert.equal(now, same, `gtShape ${shape} gtGuard ${guard}: 標準のノブ`);
+}
 
 // Off は2進数の桁ごとに別々に変わる。弦は、ペグかブリッジが無ければ張れない
 {

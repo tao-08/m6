@@ -123,6 +123,15 @@ export const withKnobAt = (value, n, kind) => { const list = knobDigits(value).m
 export const paintsKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; return pick ? !pick.none && !pick.clear && !pick.cut : !c?.knobClear; };
 /** 金属のノブか。オイルスリックは、金属のノブだけで選べる */
 export const metalKnob = (p, pre, c) => { const pick = KNOBS[p[`${pre}Knob`] || 0]; if (pick) return Boolean(pick.knurl); if (c?.knobKind) return c.knobKind.kind === 'rimmed'; return !c?.knobClear && Boolean(c?.knurl || c?.knobDome || !c?.knobColor); };
+/** 標準のノブと同じ形の番号。標準にしかない形は undefined。c = curvesOf */
+export const standardKnob = (c) => {
+  const own = c.knobKind;
+  if (own?.finish === 'ivory') return undefined; // 番号のある物は黒なので、別の物として並べる
+  if (own) return own.kind === 'strat' ? 2 : own.kind === 'witch' ? 3 : own.kind === 'speed' ? 6 : own.kind === 'hat' ? (own.hex === '#dba94a' ? 4 : own.disc ? 5 : undefined) : own.kind === 'fluted' && !c.rickBridge ? 8 : undefined;
+  if (c.knobClear) return 7;
+  if (c.knobShape || c.knurl === 'drum' || c.knurl === 'round') return undefined;
+  return c.knobDome || /^dome/.test(c.knurl || '') ? 9 : 10;
+};
 const bright = (hex) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return 0.3 * r + 0.59 * g + 0.11 * b > 0.5; };
 /**
  * 形か色を選んだノブを1つ描く。描いた（または「なし」で描かなかった）ら true。標準のままなら false を返し、呼んだ側が形ごとのノブを描く。

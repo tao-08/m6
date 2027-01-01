@@ -13,11 +13,11 @@ import { createReal } from './instrument_real.js';
 import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
-import { FITS, fitOf, withFit, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith, knobColorAt, knobColorsWith, tipAt, tipsWith } from './guitar_choice.js';
+import { FITS, fitOf, withFit, standardKnob, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith, knobColorAt, knobColorsWith, tipAt, tipsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
 import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
-import { GUITARS, BASSES } from './guitar_shapes.js';
+import { GUITARS, BASSES, curvesOf } from './guitar_shapes.js';
 import { pinKind } from './guitar_strap.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, unfold, SIZE } from './instrument_stickers.js';
@@ -515,12 +515,14 @@ const THUMB_KEYS = {
 function optionThumb(key, val, focus, looks = null) {
   const pre = instrument;
   const name = key.slice(2);
+  const knobKindAt = (guard) => curvesOf({ ...parts, real: true, [`${pre}Guard`]: guard }, pre === 'ba')?.knobKind;
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'Knob') changes[`${pre}KnobColor`] = knobColorAt(parts, pre, Math.max(0, knobSeat)); // 選んでいる所の色で写す
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
   // ピックガードは、選ぶ欄のほかでは外して写す（白い部品が紛れない）。Off は穴まで作るので、板に付く部品があるように外さない
   if (name === 'Off') delete changes[`${pre}Guard`];
+  else if (key === `${pre}Knob` && !val && knobKindAt(parts[`${pre}Guard`]) !== knobKindAt(0)) changes[`${pre}Guard`] = parts[`${pre}Guard`]; // 標準のノブがピックガードで替わる形
   else if (name !== 'Guard') changes[`${pre}Guard`] = 0;
   else changes[`${pre}GuardColor`] = FaceParts.settleGuard({ ...parts, [key]: val }, parts, { [key]: val }, touched)[`${pre}GuardColor`];
   if (name === 'Bind') changes[`${pre}BindBody`] = 1;
@@ -1325,14 +1327,7 @@ const sameAsStandard = (pre, title) => {
   const tuner = other?.head.tuner || body.head?.tuner || c.tuner;
   if (title === 'ペグ') return known.Peg ?? (pre === 'gt' ? { kluson: 1, sealed: 2, grover: 3, prs: 4 } : { bassOpen: 1, bassSealed: 2, bassLight: 3, bassReso: 4 })[tuner?.kind];
   if (title === 'ペグのつまみ') return known.PegButton ?? (pre === 'gt' ? { oval: 1, keystone: 2, wing: 3, imperial: 4, facet: 5, flare: 6, bean: 7 } : { clover: 1, bow: 2, yKey: 3, lollipop: 4 })[tuner?.button];
-  if (title === 'ノブ') {
-    if (known.Knob) return known.Knob;
-    const own = c.knobKind;
-    if (own) return own.kind === 'strat' ? 2 : own.kind === 'witch' ? 3 : own.kind === 'speed' ? 6 : own.kind === 'hat' ? (own.hex === '#dba94a' ? 4 : own.disc ? 5 : undefined) : own.kind === 'fluted' && !body.curves.rickBridge ? 8 : undefined;
-    if (c.knobClear) return 7;
-    if (c.knobShape || c.knurl === 'drum' || c.knurl === 'round') return undefined;
-    return c.knobDome || /^dome/.test(c.knurl || '') ? 9 : 10;
-  }
+  if (title === 'ノブ') return known.Knob || standardKnob(curvesOf({ ...parts, real: true }, pre === 'ba') || {}); // ピックガードでノブの替わる形がある
   if (title === 'ナット') return c.nutColor === '#f1e3bd' ? 2 : !c.nutColor || c.nutColor === '#f4f2ee' ? 1 : 3;
   if (title === 'ジョイントプレート') return c.heelCaps ? 4 : c.boltRows === 3 ? 3 : undefined;
   if (title === 'ストラップピン') return { dish: 1, small: 2, lock: 4 }[pinKind({ ...parts, [`${pre}Fit`]: 0 }, pre)];
