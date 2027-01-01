@@ -298,12 +298,12 @@ function load_member_index(PDO $pdo): array
 {
     $index = [];
     // kana = ふりがな（ひらがなにそろえたもの）/ bands = 出演バンド数（「もしかして」の並び順に使う）
-    foreach ($pdo->query('SELECT m.member_id, m.name, m.name_kana,
+    foreach ($pdo->query('SELECT m.member_id, m.name, m.name_kana, m.entry_year,
             (SELECT COUNT(DISTINCT bm.band_id) FROM band_member bm WHERE bm.member_id = m.member_id) AS bands
         FROM member m') as $row) {
         $index[member_key($row['name'])] = [
             'id' => (int)$row['member_id'], 'name' => $row['name'],
-            'kana' => kana_key((string)($row['name_kana'] ?? '')), 'bands' => (int)$row['bands'],
+            'kana' => kana_key((string)($row['name_kana'] ?? '')), 'bands' => (int)$row['bands'], 'year' => (int)$row['entry_year'],
         ];
     }
     return $index;
@@ -2313,6 +2313,17 @@ function merge_members(PDO $pdo, int $fromId, int $toId): void
     // アビーコレクションの顔も統合先へ（表がまだ無いサーバーでは何もしない）
     try {
         $pdo->prepare('UPDATE face SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') {
+            throw $e;
+        }
+    }
+
+    // 白本の紐付けと非表示の設定も統合先へ（表がまだ無いサーバーでは何もしない）
+    try {
+        $pdo->prepare('UPDATE shirohon_page SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
+        $pdo->prepare('UPDATE shirohon_rank SET member_id = ? WHERE member_id = ?')->execute([$toId, $fromId]);
+        $pdo->prepare('INSERT IGNORE INTO shirohon_hide (member_id) SELECT ? FROM shirohon_hide WHERE member_id = ?')->execute([$toId, $fromId]);
     } catch (PDOException $e) {
         if ($e->getCode() !== '42S02') {
             throw $e;

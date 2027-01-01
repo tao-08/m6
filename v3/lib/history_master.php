@@ -110,7 +110,7 @@ const CHANGE_MASTERS = [
     'special' => [
         'name' => 'スペシャルコンテンツ', 'table' => 'special_content', 'pk' => 'special_id', 'title' => 'title', 'url' => null,
         'cols' => ['title' => 'タイトル', 'author' => '作者', 'url' => 'URL', 'file_name' => 'ファイル'], 'file' => 'file_name',
-        'rows' => ['special_view_year' => 'special_id'],
+        'rows' => ['special_view_year' => 'special_id', 'shirohon' => 'special_id', 'shirohon_page' => 'special_id', 'shirohon_rank' => 'special_id'],
         'restore' => true,
     ],
     'comment' => [
