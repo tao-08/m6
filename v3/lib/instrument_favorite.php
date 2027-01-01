@@ -401,7 +401,7 @@ function instrument_gallery(PDO $pdo, ?int $memberId = null, ?int $viewer = null
 }
 
 /** 登録する（$on）・外す。上限で登録できなければ false。$parts は instrument_favorite_clean、$stickers は instrument_stickers_clean の戻り値 */
-function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $parts, bool $on, ?array $stickers = null): bool
+function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $parts, bool $on, ?array $stickers = null, ?bool $exhibit = null): bool
 {
     // 項目が後から増えると保存した文字列と変わるので、そろえ直した形どうしで比べる
     $rows = instrument_favorite_rows($pdo, $userId);
@@ -421,7 +421,7 @@ function instrument_favorite_set(PDO $pdo, int $userId, string $kind, array $par
     }
     $pdo->prepare('INSERT IGNORE INTO instrument_favorite (user_id, kind, parts) VALUES (?, ?, ?)')
         ->execute([$userId, $kind, json_encode($parts)]);
-    if (instrument_exhibit_ready($pdo)) { // 新しく保存した楽器は初期で公開（上書きや既存分の公開は変えない）
+    if (instrument_exhibit_ready($pdo) && ($exhibit ?? true)) { // 登録のとき公開する（省いたら公開。上書きや既存分は変えない）
         instrument_favorite_exhibit($pdo, $userId, $kind, $parts, true);
     }
     if ($stickers !== null && instrument_stickers_ready($pdo)) {

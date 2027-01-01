@@ -102,6 +102,12 @@ render_header($title, 'tools');
         <button type="button" class="btn btn--primary" data-fav-load><?= icon('edit') ?> 呼び出す</button>
     </div>
 <?= sheet_close() ?>
+<?= sheet_open('isim-ask-sheet', 'ギャラリーに公開しますか？', true) ?>
+    <div class="isim-memo__actions">
+        <button type="button" class="btn" data-ask="0">しない</button>
+        <button type="button" class="btn btn--primary" data-ask="1"><?= icon('public') ?> する</button>
+    </div>
+<?= sheet_close() ?>
 <?php endif; ?>
 
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>

@@ -948,6 +948,22 @@ function showStartHints() {
   else favHint();
 }
 
+/** 公開するか聞く。公開する → true、公開しない → false、閉じた・Esc → null */
+function askExhibit() {
+  const sheet = document.getElementById('isim-ask-sheet');
+  return new Promise((resolve) => {
+    let answer = null;
+    const picks = sheet.querySelectorAll('[data-ask]');
+    const onPick = (e) => { answer = e.currentTarget.dataset.ask === '1'; sheet.close(); };
+    picks.forEach((b) => b.addEventListener('click', onPick));
+    sheet.addEventListener('close', () => {
+      picks.forEach((b) => b.removeEventListener('click', onPick));
+      resolve(answer);
+    }, { once: true });
+    sheet.showModal();
+  });
+}
+
 async function toggleFavorite() {
   if (favBusy) return;
   favBusy = true;
@@ -957,7 +973,13 @@ async function toggleFavorite() {
   try {
     // メモは消すと戻せないので、書いてあるときだけ確かめる
     if (saved?.memo && !confirm('お気に入りを削除しますか？メモも消えます。')) return;
-    const done = await setFavorite(instrument, saved?.parts ?? combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument));
+    // 公開できるサーバーで新しく登録するときだけ、公開するか聞く（工房は聞かず公開）
+    let exhibit;
+    if (!saved && !WORKSHOP && favorites[0]?.exhibit !== undefined) {
+      exhibit = await askExhibit();
+      if (exhibit === null) return;
+    }
+    const done = await setFavorite(instrument, saved?.parts ?? combo, !saved, instrument === 'kb' ? undefined : stickers?.list(instrument), exhibit);
     // 公開できるサーバー（項目に exhibit がある）で初めて登録したら、編集ボタンを案内する
     if (done && !saved && !WORKSHOP && favorites[0]?.exhibit !== undefined) { // 工房には指す先の一覧が無い
       showHint('isim-edit-hint', '公開・非公開の設定ができます', (node) => {
@@ -971,9 +993,9 @@ async function toggleFavorite() {
   }
 }
 
-async function setFavorite(kind, combo, on, placed) {
+async function setFavorite(kind, combo, on, placed, exhibit) {
   try {
-    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed }, `${WORKSHOP ? 'ギャラリーに' : 'お気に入りを'}保存できませんでした`));
+    ({ favorites } = await apiPost('api_instrument_favorite.php', { kind, parts: combo, on, stickers: placed, exhibit },`${WORKSHOP ? 'ギャラリーに' : 'お気に入りを'}保存できませんでした`));
     renderFavorites();
     return true;
   } catch (e) {
