@@ -18,7 +18,7 @@ $owners = $canExhibit && instrument_owner_ready(db()) ? instrument_owner_options
         <?php if ($canExhibit): ?>
         <input type="hidden" name="exhibit" value="0">
         <div class="isim-exhibit">
-            <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('public') ?></label>
+            <label class="icon-btn isim-exhibit__lock" title="公開"><input type="checkbox" name="exhibit" value="1" aria-label="公開"><?= icon('lock', 'isim-exhibit__off') ?><?= icon('public', 'isim-exhibit__on') ?></label>
             <span class="icon icon--sm isim-exhibit__tip"<?= tip_attr('公開すると、「みんなのギャラリー」に名前とメモが表示されます') ?>>info</span>
         </div>
         <?php endif; ?>

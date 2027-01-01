@@ -93,8 +93,9 @@ if (isset($body['to'])) { // 登録の中身を今の楽器で上書き（メモ
 }
 $parts = instrument_favorite_clean($kind, $body['parts'] ?? null);
 $on = $body['on'] ?? null;
+$exhibit = $body['exhibit'] ?? null; // 登録するときの公開（省くと公開）
 $stickers = isset($body['stickers']) ? instrument_stickers_clean($body['stickers']) : null;
-if ($parts === null || (isset($body['stickers']) && $stickers === null) || (!is_bool($on) && ($on !== null || $stickers === null))) {
+if ($parts === null || (isset($body['stickers']) && $stickers === null) || (!is_bool($on) && ($on !== null || $stickers === null)) || ($exhibit !== null && !is_bool($exhibit))) {
     fail(400, '送信内容が正しくありません');
 }
 
@@ -104,7 +105,7 @@ try {
         if (instrument_stickers_ready($pdo) && !instrument_favorite_stickers($pdo, $userId, $kind, $parts, $stickers)) {
             fail(404, 'お気に入りが見つかりません');
         }
-    } elseif (!instrument_favorite_set($pdo, $userId, $kind, $parts, $on, $stickers)) {
+    } elseif (!instrument_favorite_set($pdo, $userId, $kind, $parts, $on, $stickers, $exhibit)) {
         fail(409, 'お気に入りは' . INSTRUMENT_FAVORITE_MAX . '件までです');
     }
     $favorites = instrument_favorite_list($pdo, $userId) ?? [];

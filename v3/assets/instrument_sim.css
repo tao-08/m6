@@ -238,6 +238,7 @@
 .isim-exhibit__lock input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .isim-exhibit__lock:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .isim-exhibit__lock:has(:focus-visible) { box-shadow: var(--ring); }
+.isim-exhibit__lock:has(:checked) .isim-exhibit__off, .isim-exhibit__lock:not(:has(:checked)) .isim-exhibit__on { display: none; }
 .isim-exhibit__tip { color: var(--muted); cursor: help; }
 
 /* 初回の吹き出し（見た目は app.css の .push-hint） */
