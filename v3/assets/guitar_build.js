@@ -690,10 +690,11 @@ function stringed(p, bass, detail = 1) {
   const knobsTo = b.size();
   const knobRanges = knobs.map(([x, y], n) => ({ x, y, from: knobSpans[n][0], to: knobSpans[n + 1]?.[0] ?? knobsTo })); // 回すつまみの頂点（instrument_turn.js）
   b.part('pin');
-  // ストラップの留め具。胴の下の縁に付ける。下の中央がえぐれた形は、左の羽の先
+  // ストラップの留め具。胴の下の縁の中央に付ける。下の中央がえぐれた形（左右とも中央より下まで伸びる）は、左の羽の先
   const lowest = poly.reduce((low, q) => (q[1] < low[1] ? q : low));
   const under = spans(poly, 0, 0.001)[0] ?? lowest[1];
-  const [pinX, pinY] = under - lowest[1] > 0.02 ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
+  const hollowed = [-1, 1].every((side) => poly.some(([x, y]) => x * side > 0 && y < under - 0.02));
+  const [pinX, pinY] = hollowed ? poly.reduce((low, q) => (q[0] < 0 && q[1] < low[1] ? q : low), [0, Infinity]) : [0, under];
   if (p.real && detail > 1) {
     // 下の縁の傾きに合わせて、縁に垂直に立てる。羽の先は真下へ
     const edgeY = (x) => spans(poly, 0, x)[0] ?? pinY;
@@ -1765,7 +1766,7 @@ function stringed(p, bass, detail = 1) {
   if (p.real && !bass && p.gtShape === 11) lids.push(...revstarBack(b, { body, rim, metal, detail, pin: pinKind(p, pre) }));
   b.sticky(false);
   b.part('pin');
-  if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
+  if (setHeel && !lp && !blockHeel && !tongue && !body.curves.heelBlock) strapButton(b, 0, body.curves.heelPin ? body.curves.heelPin * u : joint - 0.022, -rim, metal, p.real && detail > 1 && pinKind(p, pre), detail); // ES-335、SG、V、エクスプローラーは付け根のすぐ下
   // 肩や角の側面のストラップピン。位置の指定が無い形は、低い弦の側のいちばん高い所に付く
   const strapX = body.curves?.strapAt ? body.curves.strapAt * body.curves.scale / 1000
     : lp ? -(neckAt(joint) / 2 + 0.05)
