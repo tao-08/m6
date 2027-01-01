@@ -1,5 +1,5 @@
 <?php
-/** 楽器のプレビュー（ギャラリーと「サウンドシミュレーター」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する */
+/** 楽器のプレビュー（ギャラリーと「サウンドシミュレーター」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する。$lazy = JS はまだ読まない */
 ?>
 <?= sheet_open('igal-view', 'プレビュー', true) ?>
     <div class="igal-view__stage" data-view-stage>
@@ -48,6 +48,12 @@
     <?php foreach (['fender', 'marshall', 'dsl', 'orange', 'vox', 'jc', 'svt', 'hartke', 'bassman'] as $kind): ?><i hidden data-photo="<?= $kind ?>" data-src="<?= asset_url("assets/amps/{$kind}.webp") ?>"></i><?php endforeach; ?>
 </dialog>
 <?php endif; ?>
+<?php if (empty($lazy)): ?>
 <?= instrument_module_head('instrument_gallery', ['instrument_build', 'instrument_real', 'instrument_oil', 'instrument_knob', 'instrument_cut', 'instrument_surface', 'instrument_inner', 'instrument_stickers', 'instrument_stage', 'instrument_xray', 'instrument_play', 'instrument_room', 'instrument_cable', 'instrument_pick', 'instrument_neck', 'instrument_turn', 'instrument_strings', 'instrument_arm', 'instrument_bend', 'instrument_circuit', 'instrument_tape', 'instrument_pedal_front', 'pedal_model', 'pedal_board', 'pedal_board_data', 'instrument_amp_view', 'instrument_amp_layout', 'instrument_amp_flat', 'instrument_amp_whole', 'instrument_amp_front', 'amp_panel', 'amp_cloth', 'instrument_amp_twin', 'instrument_amp_ac30', 'instrument_amp_jc', 'instrument_amp_svt', 'instrument_amp_bassman', 'instrument_amp_orange', 'instrument_amp_hartke', 'instrument_amp_2203', 'instrument_amp_dsl', 'instrument_amp_3d', 'instrument_sound', 'instrument_box_data', 'instrument_voice', 'instrument_amp']) ?>
 <script src="<?= asset_url('assets/face_parts.js') ?>"></script>
 <script type="module" src="<?= asset_url('assets/instrument_gallery.js') ?>"></script>
+<?php else: // 後から import() するページ（lib/member_collect.php）。importmap は1ページに1つなので、楽器と顔の JS をまとめて入れる ?>
+<script type="importmap"><?= instrument_import_map(array_map(static fn(string $path): string => basename($path, '.js'),
+    glob(__DIR__ . '/../assets/{instrument,amp,pedal,face}_*.js', GLOB_BRACE) ?: [])) ?></script>
+<script src="<?= asset_url('assets/face_parts.js') ?>"></script>
+<?php endif; ?>

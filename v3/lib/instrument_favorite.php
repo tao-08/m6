@@ -192,17 +192,19 @@ function instrument_favorite_exhibit(PDO $pdo, int $userId, string $kind, array 
 
 const INSTRUMENT_GALLERY_MAX = 60; // 「ギャラリー」に流す数（新しく公開した順）
 
-/** 展示中の楽器。名前は名義（game_name）があれば名義。列が無ければ空 */
-function instrument_gallery(PDO $pdo): array
+/** 展示中の楽器。名前は名義（game_name）があれば名義。列が無ければ空。$ownerId = その人の分だけ */
+function instrument_gallery(PDO $pdo, ?int $ownerId = null): array
 {
     if (!instrument_exhibit_ready($pdo)) {
         return [];
     }
     $stickers = instrument_stickers_ready($pdo) ? 'f.stickers' : 'NULL';
-    $rows = $pdo->query('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
+    $st = $pdo->prepare('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, COALESCE(u.game_name, u.name) AS name
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
-        WHERE f.exhibited_at IS NOT NULL ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
-        LIMIT ' . INSTRUMENT_GALLERY_MAX)->fetchAll(PDO::FETCH_ASSOC);
+        WHERE f.exhibited_at IS NOT NULL' . ($ownerId === null ? '' : ' AND f.user_id = ?') . ' ORDER BY f.exhibited_at DESC, f.user_id, f.kind, f.parts
+        LIMIT ' . INSTRUMENT_GALLERY_MAX);
+    $st->execute($ownerId === null ? [] : [$ownerId]);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
     $out = [];
     foreach ($rows as $r) {
         $parts = instrument_favorite_clean($r['kind'], json_decode((string)$r['parts'], true), true);
