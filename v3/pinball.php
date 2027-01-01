@@ -45,6 +45,8 @@ render_header('ミッドナイトパーク', 'tools');
         </div>
         <div class="pinball-stage" data-stage>
             <canvas role="img" aria-label="ピンボールの盤面"></canvas>
+            <div class="pinball-lights" data-restored role="img" aria-label="復旧 0/12"></div>
+            <div class="pinball-lights" aria-hidden="true"></div>
             <div class="pinball-pops" data-pops aria-hidden="true"></div>
             <div class="pinball-overlay" data-overlay>
                 <p data-nogl hidden>この端末では3Dを表示できません</p>

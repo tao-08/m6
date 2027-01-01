@@ -429,7 +429,7 @@ export function createView(canvas) {
   const lamp = (x, y, r, color, on, z = 0.8) => lamps.push({ x, y, r, color: new THREE.Color(color), on, z, now: 0 });
   const on = (g, key) => g.mission !== null && g.mission.key === key; // そのミッションで狙う部品は点滅させる
   const blink = (t, speed = 7) => (Math.sin(t * speed) > 0 ? 1 : 0.12);
-  L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i && g.waiting ? blink(t, 10) : 0)));
+  L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i ? blink(t, 10) : 0)));
   const arrowRow = (key, x0, y0, x1, y1, color) => {
     for (let i = 0; i < 4; i++) {
       const k = i / 3;
@@ -550,6 +550,7 @@ export function createView(canvas) {
     }
   }
   const rockets = [];
+  let nextShow = 0; // 花火大会を復旧したあとの、台の外の打ち上げまでの秒数
   function fireworks(n) { for (let i = 0; i < n; i++) rockets.push(i * 0.28 + Math.random() * 0.2); }
 
   /* ---------- 大きさ ---------- */
@@ -558,7 +559,7 @@ export function createView(canvas) {
   const home = new THREE.Vector3();
   const aim = new THREE.Vector3(0, 0, -8);
   let ratio = 1;
-  function resize(width, height, dpr = ratio) {
+  function resize(width, height, dpr = ratio, inner = width) {
     ratio = dpr;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
@@ -576,7 +577,7 @@ export function createView(canvas) {
     const seen = () => corners.map((c) => c.clone().project(camera));
     const fits = (d) => {
       place(d);
-      return seen().every((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 0.985);
+      return seen().every((p) => Math.abs(p.x) <= inner / width && Math.abs(p.y) <= 0.985);
     };
     let best = { size: 0 };
     for (let tilt = 0.96; tilt <= 1.2; tilt += 0.03) {
@@ -669,6 +670,11 @@ export function createView(canvas) {
       f.s.visible = f.life > 0;
       f.s.scale.setScalar(f.size * (1.4 - f.life * 0.4));
       f.s.material.opacity = Math.max(0, f.life);
+    }
+    if (g.isFixed('fireworks') && dark === 1 && (nextShow -= dt) <= 0) { // 両わきの余白と奥の空に上げる（揺らさない）
+      nextShow = 0.5 + Math.random() * 0.9;
+      const x = Math.random() < 0.5 ? -50 + Math.random() * 60 : 490 + Math.random() * 60;
+      burst(x, Math.random() * 450, ['#ffd34d', '#ff5aa0', '#4de3ff', '#8dff7a', '#c08aff'][Math.floor(Math.random() * 5)], 26, 150, 90);
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       if ((rockets[i] -= dt) > 0) continue;

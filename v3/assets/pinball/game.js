@@ -632,13 +632,15 @@ export class Game {
         this.emit('stopper', {});
       }
     }
+    // 打ち出した球がレーンの高さより下に戻ったら、スキルショットは終わり
+    if (this.skill >= 0 && b.vy > 0 && b.py <= 110 && b.y > 110 && b.x < 458) this.skill = -1;
     if (b.y < 130) {
       L.LANES.forEach((l, i) => {
         if ((b.py - l.y) * (b.y - l.y) > 0 || b.py === b.y || Math.abs(b.x - l.x) > 18) return;
         if (this.skill >= 0) {
           if (this.skill === i) {
             this.skillN++;
-            const n = this.add(25000 * this.skillN, l.x, l.y, 'SKILL SHOT');
+            const n = this.add(100000 * this.skillN, l.x, l.y, 'SKILL SHOT');
             this.emit('skill', { n });
           }
           this.skill = -1;

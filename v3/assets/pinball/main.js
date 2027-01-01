@@ -4,6 +4,7 @@
  * ===================================================================== */
 import { Game, STEP, MISSIONS, BALLS, POWER_MAX } from './game.js';
 import { createView } from './view.js';
+import { ICONS } from './art.js';
 import { createSound } from './sound.js';
 
 const app = document.getElementById('pinball-app');
@@ -55,6 +56,23 @@ function idleText() {
   if (g.lucky) return ['くじ引き', 'ミラーハウスで抽選'];
   return [MISSIONS[g.pick].name, 'チケット売り場で復旧開始'];
 }
+// 台の外の灯り: ミッションの要素を左右に 6 個ずつ。復旧した順に点く
+const restored = $('[data-restored]');
+const lights = ICONS.map((icon, i) => {
+  const el = document.createElement('span');
+  el.textContent = icon;
+  app.querySelectorAll('.pinball-lights')[i < ICONS.length / 2 ? 0 : 1].append(el);
+  return el;
+});
+function paintLights(g) {
+  const dark = g.blackout > 0; // 停電中はすべて消える
+  lights.forEach((el, i) => {
+    el.classList.toggle('is-lit', !dark && (g.fixed[i] || g.parade > 0));
+    el.classList.toggle('is-running', !dark && g.mission?.key === MISSIONS[i].key);
+  });
+  const label = `復旧 ${g.fixed.filter(Boolean).length}/${ICONS.length}`;
+  if (restored.getAttribute('aria-label') !== label) restored.setAttribute('aria-label', label);
+}
 const shown = {};
 function put(key, value) {
   if (shown[key] === value) return;
@@ -82,6 +100,7 @@ function paint() {
     hud.power.setAttribute('aria-valuenow', String(power));
   }
   hud.power.classList.toggle('is-on', g.mission !== null);
+  paintLights(g);
 }
 
 /** 当たった場所に点を出す */
@@ -187,10 +206,10 @@ function resize() {
   const navH = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
   const top = stage.getBoundingClientRect().top + window.scrollY;
   const h = Math.max(340, window.innerHeight - top - navH - 8);
-  const w = Math.min(app.clientWidth, h * 0.78);
+  const w = app.clientWidth;
   stage.style.width = `${w}px`;
   stage.style.height = `${h}px`;
-  view.resize(w, h);
+  view.resize(w, h, view.ratio, Math.min(w - 24, h * 0.78)); // 台の大きさは幅 inner で決め、残りは余白
 }
 
 /* ---------- 始める・終わる ---------- */

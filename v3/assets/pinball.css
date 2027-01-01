@@ -33,6 +33,16 @@ main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-power.is-on { opacity: 1; }
 .pinball-power.is-low { background-image: linear-gradient(#ff5a4d, #ff5a4d); }
 
+/* 台の両わきの余白に、ミッションを復旧した要素が灯る */
+.pinball-lights { position: absolute; top: 0; bottom: 0; left: 0; width: 22px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; font-size: var(--fs-lg); pointer-events: none; }
+.pinball-lights + .pinball-lights { left: auto; right: 0; }
+.pinball-lights span { filter: grayscale(1) brightness(.35); transition: filter var(--t-base) ease; }
+.pinball-lights span.is-lit { filter: drop-shadow(0 0 4px #ffd34d) drop-shadow(0 0 9px #ff9d1c); }
+.pinball-lights span.is-running { animation: pinball-blink .8s steps(2, jump-none) infinite; }
+@keyframes pinball-blink { to { filter: drop-shadow(0 0 5px #7df3ff); } }
+@media (prefers-reduced-motion: reduce) { .pinball-lights span.is-running { animation: none; filter: drop-shadow(0 0 5px #7df3ff); } }
+@media (max-width: 760px) { main.container:has(.pinball-app) { padding-inline: 4px; } }
+
 .pinball-stage { position: relative; touch-action: none; overflow: hidden; border-radius: var(--r-md); background: #080320; }
 .pinball-stage canvas { display: block; width: 100%; height: 100%; }
 .pinball-pops { position: absolute; inset: 0; pointer-events: none; }

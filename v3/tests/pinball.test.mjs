@@ -151,4 +151,24 @@ L.TARGETS.forEach((t, i) => {
   assert(g.mission === null && seen(g, 'fail').length === 1);
 }
 
+// スキルショット: 点滅中のレーンに最初に入ると 100,000 点。レーンの高さより下に戻ったら終わり
+{
+  const g = new Game(rng);
+  g.skill = 1;
+  field(g, L.LANES[1].x, 70, 0, 60);
+  run(g, 0.4);
+  assert.strictEqual(seen(g, 'skill')[0].n, 100000);
+  const h = new Game(rng);
+  h.skill = 1;
+  field(h, 140, 100, 0, 200);
+  run(h, 0.2);
+  assert.strictEqual(h.skill, -1);
+  for (const p of [0, 0.5, 1]) {
+    const w = new Game(rng);
+    w.launch(p);
+    run(w, 4);
+    assert(w.waiting || w.skill === -1, `打ち出し ${p} で点滅が残る`);
+  }
+}
+
 console.log('OK');
