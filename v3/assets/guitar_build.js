@@ -1752,12 +1752,15 @@ function stringed(p, bass, detail = 1) {
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
   b.sticky(false);
   b.part('bridge');
-  // 裏の金具の高さ。テレキャスは表の穴の真裏に一列（アームの付く駒では裏に通さない）
-  const ferruleY = c?.through && (hw === 'tele' || hw === 'hard') && paths ? paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length : c?.ferrules && -c.ferrules * u;
-  if (p.real && detail > 1 && ferruleY) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
-    const z = -rim - (shaped ? BACK_LAYER : 0);
-    const k = c.through ? 0.6 : 1; // テレキャスは直径約8mm（弦の間 10.8mm で重ならない）
-    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r * k, r * k, 0.001, 18).rotateX(PI / 2).translate(x, ferruleY, z - deep), hex);
+  // テレキャスは、表の板の穴の真裏に一列（アームの付く駒や別のテールピースでは裏に通さない）
+  const plateThrough = c?.through && !tailKind && (hw === 'tele' || hw === 'hard') && paths;
+  const backZ = -rim - (shaped ? BACK_LAYER : 0);
+  if (p.real && detail > 1 && plateThrough) {
+    const m = spacing / 10.4, y = paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length;
+    backFerrules(b, { bridge: y, z: backZ - 0.0002, m, xs: paths.map((_, i) => (i - (paths.length - 1) / 2) * spacing), holes: paths.map(() => 0), metal, detail });
+  }
+  if (p.real && detail > 1 && c?.ferrules) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
+    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r, r, 0.001, 18).rotateX(PI / 2).translate(x, -c.ferrules * u, backZ - deep), hex);
     disc(0.0068, 0.0004, metal);
     disc(0.0046, 0.0008, darker(metal, 0.2));
     disc(0.0024, 0.0012, '#141416');
@@ -1864,6 +1867,10 @@ function stringed(p, bass, detail = 1) {
     b.add(g, skinOf(i).hex, { finish: skinOf(i).finish });
     strandTail(b, side * spacing, tail, front, wide, wide, true, skinOf(i));
     lines3d[i].to = b.size();
+    if (plateThrough || throughHoles(tailKind)) { // 裏通し。穴に入った先は胴をまっすぐ抜けて、裏の金具の玉で留まる（透視で見える）
+      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) - 0.0009;
+      b.add(new THREE.CylinderGeometry(wide / 2, wide / 2, from - to, 6, 1, true).rotateX(PI / 2).translate(side * spacing, y, (from + to) / 2), skinOf(i).hex, { finish: skinOf(i).finish });
+    }
     if (twist) bigsbyTwist(b, side * spacing, tail.at(-8), tail.at(-2), front, wide, skinOf(i));
   });
   if (bass && strung && real) {

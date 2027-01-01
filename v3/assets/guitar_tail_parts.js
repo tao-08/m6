@@ -156,14 +156,18 @@ function through(k, xs) {
   return xs.map(() => [[THROUGH_AT - 0.6, 1.2], [THROUGH_AT, 0.3]]);
 }
 
-/** 裏通しの弦を留める輪。胴の裏の面 z に並べる */
+/** 裏通しの弦を留める金具。胴の裏の面 z に並べる。穴のある輪の中に、弦の端の玉が沈んで見える */
 export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
+  const round = detail > 2 ? 18 : 8;
+  // 外の側面 → 上の面 → 穴の内側の順に並べると、どの面も表が見える向きになる
+  const lathe = (pairs) => new THREE.LatheGeometry(pairs.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round).rotateX(PI / 2);
   xs.forEach((x, i) => {
     const y = bridge - holes[i] * m;
-    const turn = (g) => g.rotateX(PI).translate(x, y, z);
-    b.add(turn(new THREE.LatheGeometry([[2.2, 0], [2.5, 0.7], [4, 0.7], [4.5, 0.2], [4.5, -0.4]].map(([r, h]) => new THREE.Vector2(r * m, h * m)), detail > 2 ? 18 : 8).rotateX(PI / 2)), metal, { finish: 'metal' });
-    b.add(turn(new THREE.CircleGeometry(2.3 * m, 12).translate(0, 0, 0.1 * m)), BRASS, { finish: 'metal' });
-    b.add(turn(new THREE.CircleGeometry(0.9 * m, 8).translate(0, 0, 0.2 * m)), DARK);
+    const put = (g, hex, finish) => b.add(g.rotateX(PI).translate(x, y, z), hex, finish && { finish });
+    put(lathe([[4.4, -0.4], [4.4, 0.9], [3.9, 1.5], [3.1, 1.5], [2.9, 1.3]]), metal, 'metal');
+    put(lathe([[2.9, 1.3], [2.8, 0]]), '#2a2724');
+    put(new THREE.CircleGeometry(2.8 * m, round).translate(0, 0, 0.1 * m), DARK);
+    put(new THREE.TorusGeometry(1.25 * m, 0.6 * m, 6, detail > 2 ? 14 : 8).translate(0, 0, 0.7 * m), BRASS, 'metal');
   });
 }
 
