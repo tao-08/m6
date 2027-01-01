@@ -17,7 +17,7 @@
  *    LUCK    … 的を 4 枚そろえると、次のミラーハウスで抽選
  *    frenzy  … 提灯を 4 つそろえると花火タイム。20 秒間、部品に当てた点が 3 倍
  *    bonus   … 球を落としたときに bonus × bonusX
- *  任務（アトラクションの復旧）はチケット売り場で始まる。制限は電力で、切れると停電して失敗。6 つ・12 すべての復旧でパレード
+ *  ミッション（アトラクションの復旧）はチケット売り場で始まる。制限は電力で、切れると停電して失敗。6 つ・12 すべての復旧でパレード
  * ===================================================================== */
 import * as L from './layout.js';
 
@@ -37,7 +37,7 @@ const RIDE_SLOTS = 3.2;   // 1 秒に替わる賞品の数
 const SCORE_MAX = 2000000000; // lib/pinball.php の PINBALL_MAX_SCORE と同じ
 export const BALLS = 3;
 export const POWER_MAX = 100;
-const POWER_DRAIN = 1.5; // 任務の間、1 秒あたり
+const POWER_DRAIN = 1.5; // ミッションの間、1 秒あたり
 export const BUMPER_POINTS = [500, 1000, 2000, 4000];
 export const JACKPOT_MIN = 50000;
 const JACKPOT_MAX = 500000;
@@ -113,7 +113,7 @@ export class Game {
     this.parade = 0;        // パレードの残り秒数
     this.power = POWER_MAX;
     this.mission = null;
-    this.pick = 0;          // 次に始まる任務
+    this.pick = 0;          // 次に始まるミッション
     this.fixed = MISSIONS.map(() => false);
     this.totalFixed = 0;
     this.lap = 0;
@@ -241,7 +241,7 @@ export class Game {
     const list = [
       ['JACKPOT', () => { this.add(this.jackpot, 250, 40, 'JACKPOT'); this.jackpot = JACKPOT_MIN; }],
       ['得点 ×' + Math.min(5, this.fieldX + 1), () => this.raiseField()],
-      this.mission ? ['任務 +1', () => { if (this.mission) this.progress(this.mission.key); }] : ['50,000', () => this.add(50000, 250, 40, 'PRIZE')],
+      this.mission ? ['ミッション +1', () => { if (this.mission) this.progress(this.mission.key); }] : ['50,000', () => this.add(50000, 250, 40, 'PRIZE')],
       ['バンパー強化', () => { this.bumperLv = Math.min(3, this.bumperLv + 1); }],
       this.rideExtra ? ['EXTRA BALL', () => { if (this.rideExtra) { this.rideExtra = false; this.giveExtra(); } }] : ['100,000', () => this.add(100000, 250, 40, 'PRIZE')],
     ];
@@ -903,7 +903,7 @@ export class Game {
     } else {
       this.ballNo++;
     }
-    // 次の球: 任務の進み・お化け・ジャックポットは残し、倍率は戻す
+    // 次の球: ミッションの進み・お化け・ジャックポットは残し、倍率は戻す
     Object.assign(this, { bonus: 0, bonusX: 1, fieldX: 1, fieldLeft: 0, combo: 0, comboLeft: 0, hurry: 0, frenzy: 0, boost: 0, rides: 0, kickback: true, saveArmed: true,
       bumperLv: Math.max(0, this.bumperLv - 1), lanes: [false, false, false] });
     if (this.mission) this.power = Math.max(this.power, 50);

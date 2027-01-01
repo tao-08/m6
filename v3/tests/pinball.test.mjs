@@ -84,7 +84,7 @@ for (let v = 700; v <= 1800; v += 100) {
   assert(g.waiting && !g.relaunch);
 }
 
-// 任務: すべて成功させるとパレード（マルチボール）になり、終わると次の周へ
+// ミッション: すべて成功させるとパレード（マルチボール）になり、終わると次の周へ
 {
   const g = new Game(rng);
   for (let m = 0; m < MISSIONS.length; m++) {
@@ -139,7 +139,7 @@ L.TARGETS.forEach((t, i) => {
   assert(seen(g, 'target').some((e) => e.i === i), `的 ${i}`);
 });
 
-// 電力が切れると任務は失敗する。任務がなければ減らない
+// 電力が切れるとミッションは失敗する。ミッションがなければ減らない
 {
   const g = new Game(rng);
   g.launch(1);

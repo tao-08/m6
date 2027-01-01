@@ -427,7 +427,7 @@ export function createView(canvas) {
   /* ---------- ランプと光 ---------- */
   const lamps = [];
   const lamp = (x, y, r, color, on, z = 0.8) => lamps.push({ x, y, r, color: new THREE.Color(color), on, z, now: 0 });
-  const on = (g, key) => g.mission !== null && g.mission.key === key; // その任務で狙う部品は点滅させる
+  const on = (g, key) => g.mission !== null && g.mission.key === key; // そのミッションで狙う部品は点滅させる
   const blink = (t, speed = 7) => (Math.sin(t * speed) > 0 ? 1 : 0.12);
   L.LANES.forEach((l, i) => lamp(l.x, l.y, 9, '#ffe27a', (g, t) => (g.lanes[i] ? 1 : g.skill === i && g.waiting ? blink(t, 10) : 0)));
   const arrowRow = (key, x0, y0, x1, y1, color) => {
@@ -457,7 +457,7 @@ export function createView(canvas) {
     lamp(m.x, m.y, 26, '#4de3ff', (g, t) => (g.lucky || on(g, 'mirror') ? blink(t, 12) : g.cool.mirrorLow > 0 ? 0 : 0.35));
   }
   lamp(...art.FRENZY_AT, 20, '#ff8a5a', (g, t) => (g.frenzy > 0 ? (g.frenzy < 5 ? blink(t, 12) : 1) : 0));
-  for (let i = 0; i < 4; i++) { // 売り場への矢印。任務を始められるときに流れる
+  for (let i = 0; i < 4; i++) { // 売り場への矢印。ミッションを始められるときに流れる
     lamp(L.MID, 512 - i * 26, 8 - i, '#ffd34d', (g, t) => (g.hurry > 0 || (!g.mission && !g.parade) ? (Math.floor(t * 7) % 4 === i ? 1 : 0.25) : 0.05));
   }
   lamp(30, 836, 10, '#ff2020', (g) => (g.kickback ? 1 : 0.05));
@@ -473,7 +473,7 @@ export function createView(canvas) {
     const [x, y] = prizeAt(i);
     lamp(x, y + 6, 24, '#ffd34d', (g) => (g.ride ? (g.ride.slot === i ? 1.3 : 0) : 0.08), 84);
   });
-  // 飾りの電球（外周とレール）。任務・マルチボールで流れ方が変わる
+  // 飾りの電球（外周とレール）。ミッション・マルチボールで流れ方が変わる
   const chase = (n) => (g, t) => {
     if (g.blackout > 0) return 0;
     const fast = g.multi ? 16 : g.mission ? 8 : 3;

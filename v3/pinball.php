@@ -76,7 +76,7 @@ render_header('ミッドナイトパーク', 'tools');
         <li><?= icon('stars') ?><span>上の3レーンをそろえるとボーナス倍率とバンパーの得点アップ</span></li>
         <li><?= icon('bolt') ?><span>お化け屋敷に3回入るとマルチボール。光る道でジャックポット、4本そろえるとスーパージャックポット</span></li>
     </ul>
-    <h4>任務</h4>
+    <h4>ミッション</h4>
     <ul>
         <li><?= icon('confirmation_number') ?><span>チケット売り場で開始。電力が切れる前に復旧。6件目と12件目の復旧でパレード</span></li>
     </ul>

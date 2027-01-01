@@ -5,7 +5,7 @@
 import * as L from './layout.js';
 
 export const ICONS = ['🎪', '🎫', '🎢', '🌟', '🎠', '🔋', '🎯', '🚗', '👻', '🎆', '🌀', '✨']; // game.js の MISSIONS と同じ順
-export const HUB = { x: L.MID, y: 606, r: 84 };            // 任務の丸い表示
+export const HUB = { x: L.MID, y: 606, r: 84 };            // ミッションの丸い表示
 export const iconAt = (i) => {
   const a = -Math.PI / 2 + (i * Math.PI) / 6;
   return [HUB.x + Math.cos(a) * 65, HUB.y + Math.sin(a) * 65];
@@ -122,7 +122,7 @@ export function floor() {
   path([198, 800, 320, 640, 340, 420], '#5dff9b');
   path([192, 800, 410, 660, 431, 400], '#4de3ff');
   path([234, 790, 234, 560, 234, 400], '#ffd34d');
-  // 中央の任務の丸
+  // 中央のミッションの丸
   g.fillStyle = '#12072f';
   g.beginPath();
   g.arc(HUB.x, HUB.y, HUB.r + 8, 0, TAU);
