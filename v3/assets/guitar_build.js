@@ -11,7 +11,7 @@ import { bridgeKind, detailedBridge, strandTail } from './guitar_bridge.js';
 import { holeOutlines, archDome, PAINT_LIFT, holePocket } from './guitar_front.js';
 import { BRIDGE_FEET, drawInside, bareShaft, roundRect, ROUTE_DEEP } from './guitar_inside.js';
 import { cutPocket, glueFoot } from './guitar_pocket.js';
-import { flatMesh, edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, faceMemo, band, bevelTrim, sideTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
+import { flatMesh, edge, topFace, spans, toEdge, sprayDepth, smooth, withoutFront, punch, flatFace, underLine, faceMemo, band, bevelTrim, sideTrim, besideNeck, mirrorZ, circle, holeRim, finer, roundPlate, coverPlate, flat, smoothNormals, simplify, smoothExtrude, skirt } from './guitar_geometry.js';
 import { guardBracket, guardPoints, guardArt, raisedGuard, fingerRest, guardPlies, flatPlies, bevelPlies, pliesOf, GUARD_PLIES, GLUED_PLIES, plexiGuard } from './guitar_guard.js';
 import { headPainter, HEADS, BASS_HEADS, GUITAR_HEADS, headClamp, curveHead, headJoin, headBinding, nutSlope, tiltedHead, addShell, addWood, headStrings } from './guitar_head.js';
 import { inlayOf, fretMarks, sideDots, SEAM_DOTS } from './guitar_inlay.js';
@@ -765,10 +765,9 @@ function stringed(p, bass, detail = 1) {
     }
     if (kind === 'cover' || kind === 'dark') { // 両端の丸いピックアップ。cover は金属のふた
       dig(wide, tall, tall / 2 - 0.0002, 0.0007);
-      const h = tall / 2;
-      const half = wide / 2 - h;
-      const pill = new THREE.Shape().absarc(half, 0, h, -PI / 2, PI / 2).absarc(-half, 0, h, PI / 2, PI * 1.5);
-      b.add(new THREE.ExtrudeGeometry(pill, { depth: 0.008, bevelEnabled: false, curveSegments: 6 }).rotateZ(angle).translate(x, y, front + 0.01), kind === 'cover' ? metal : DARK);
+      // 縁は丸く、上は平ら（膨らませると金属の映り込みが波打つ）。上の面は front + 0.018
+      const soft = kind === 'cover' ? 0.0022 : 0.0012;
+      b.add(coverPlate(wide, tall, tall / 2, 0.008 - soft, soft, 0, x, y, front + 0.01, angle, 10), kind === 'cover' ? metal : DARK);
       for (let i = 0; kind === 'dark' && i < 6; i++) {
         const d = (i - 2.5) * wide * 0.14;
         const [px, py] = [x + Math.cos(angle) * d, y + Math.sin(angle) * d];
