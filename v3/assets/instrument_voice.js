@@ -242,6 +242,7 @@ export const PICKUPS = {
   rail: { h: 4, r: 10, c: 90, coils: [-4.5, 4.5], wide: 6, gap: 2.8, level: 2.05, wire: 0.05, guess: true },
   p90: { h: 6.45, r: 8.2, c: 150, coils: [0], wide: 14, gap: 3, level: 1.45 },
   jazzmaster: { h: 4.54, r: 8, c: 150, coils: [0], wide: 14, gap: 3.4, level: 1.15 },
+  jaguar: { h: 3.8, r: 6.8, c: 110, coils: [0], wide: 9, gap: 3, level: 1.15 }, // h・r は Zollner の実測（クロー付き。無しは 3.15H）。音は「ストラトより大きい」だけで、level・c は推定
   tron: { h: 1.6, r: 4.2, c: 80, coils: [-8.5, 8.5], wide: 7, gap: 3, level: 1.45, guess: true },
   higain: { h: 5, r: 10, c: 140, coils: [0], wide: 9, gap: 3, level: 1.25, guess: true },
   toaster: { h: 2.3, r: 7.2, c: 120, coils: [0], wide: 10, gap: 3.6, level: 0.85, guess: true },

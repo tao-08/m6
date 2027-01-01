@@ -80,7 +80,7 @@ export const FEATURED_MAX = 5;
 /** 欄に最初から並べる番号。name = 部品の名前、all = 付けられる番号（並び順）、chosen = 選んでいる番号。全部で6つまでなら、すべて返す */
 export function featured(pre, shape, name, all, chosen) {
   if (all.length <= FEATURED_MAX + 1) return all;
-  const first = name === 'Arm' ? STANDARD_BRIDGES[shape] : name === 'Pickup' && pre === 'gt' ? [0, 7] // ジャズマスターのピックアップは、どの形でも出す
+  const first = name === 'Arm' ? STANDARD_BRIDGES[shape] : name === 'Pickup' && pre === 'gt' ? [0, 7, ...(shape === 3 ? [8] : [])] // ジャズマスターのピックアップは、どの形でも出す
     : [0, ...(FEATURED[pre].find(([shapes]) => shapes.includes(shape))?.[1][name] || [])];
   const same = SAME_AS_STANDARD[pre][shape]?.[name];
   const list = [...new Set([...first, ...all])].filter((i) => all.includes(i) && i !== same).slice(0, FEATURED_MAX);
@@ -273,7 +273,7 @@ export const INSTRUMENT_COLOR_ORDER = [
 export const instrumentColorOrder = (len) => INSTRUMENT_COLOR_ORDER.filter((i) => i < len);
 
 /* ピックアップの位置ごとの種類。番号は gtPuF・gtPuC・gtPuR と baPuF・baPuR */
-export const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム', 'ジャズマスター'];
+export const PICKUP_NAMES = ['標準', 'なし', 'シングル', 'ハム', 'P90', 'フィルタートロン', 'シングルサイズハム', 'ジャズマスター', 'ジャガー'];
 export const BASS_PICKUP_NAMES = ['標準', 'なし', 'スプリット', 'シングル', 'ハム', 'ソープバー', 'メタルフレーム'];
 /** その形で選べる位置と名前。[項目名, 位置の名前, 選択肢の名前（'' は出さない）] */
 export function pickupChoices(parts, kind, { PICKUP_SHAPES, PICKUP_SHAPES_BA }) {

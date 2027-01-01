@@ -571,10 +571,11 @@ function stringed(p, bass, detail = 1) {
       if (!place?.kind) return;
       const near = Math.min(...ys.filter((v) => v !== place.y).map((v) => Math.abs(v - place.y)), 0.045);
       // 斜めのシングルは、もとの傾きのまま
-      const turn = (place.kind === 'single' || place.kind === 'rail') && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
+      const slim = ['single', 'rail', 'jaguar'].includes(place.kind);
+      const turn = slim && slotOf[i] !== undefined ? pickups[slotOf[i]][5] || 0 : 0;
       const colour = puColorOf(p, i);
       const covered = colour === 1 || colour === 6 || (!colour && !PICKUP_BLACK_HUM.includes(p.gtShape));
-      const small = (place.kind === 'single' || place.kind === 'rail') && PICKUP_HUM_SHAPES.includes(p.gtShape);
+      const small = slim && PICKUP_HUM_SHAPES.includes(p.gtShape);
       const base = place.kind === 'hum' || place.kind === 'p90' || small ? pickupBase(p, metal) : null; // 色を選んだら枠を付ける
       const framed = p.gtPuRing !== PICKUP_BASE_NONE && (base || small || (place.kind === 'hum' && (covered || PICKUP_RINGS[p.gtShape])));
       const side = place.y <= Math.min(...ys) ? -1 : 1; // ネジの列は、リアだけブリッジ側
@@ -787,6 +788,7 @@ function stringed(p, bass, detail = 1) {
       openCoils(b, x, y, wide * 0.76, tall * 0.86, front + 0.016, c?.coils || ['#34343b', '#34343b'], side, detail, moats ? 0.0125 : 0, stringsAt(y));
     }
     if (kind === 'p90') drawPickup(b, { ...p, gtPuColor: puColorOf(p, side < 0 ? 2 : 0) || 2 }, { kind, x, y, turn: 0, side, size: [wide, tall] }, { front, metal, detail, overGuard, moats }); // もとから付く P90。標準は黒
+    if (kind === 'jaguar') drawPickup(b, { ...p, gtPuColor: 0 }, { kind, x, y, turn: angle }, { front, metal, detail, overGuard, moats, xs: stringsAt(y) });
     if (kind === 'slab') { // 板の穴から出る、枠なしの金属のカバー。土台を選んだら枠を付ける
       if (ringColor) pickupRing(b, x, y, wide + 0.02, tall + 0.007, front + 0.008, ringColor, p.screws && detail > 1, metal, opening(wide + 0.0018, tall + 0.0018, 0.0064));
       else dig(wide, tall, 0.0055, 0.0009);
@@ -799,7 +801,7 @@ function stringed(p, bass, detail = 1) {
       coveredHum(b, x, y, wide * 0.78, tall * 0.84, front + (noRing ? 0.01 : low ? 0.008 : 0.014), metal, side, detail, moats && !noRing ? 0.0055 : 0, stringsAt(y));
     }
     if (kind === 'twin') drawBassPickup(b, { ...p, baPuColor: 0 }, { kind: 'mm', x, y, w: wide, h: tall }, { front, metal, detail, xs: stringsAt(y), overGuard, moats }); // StingRay のハム
-    if (kind === 'offset') { // ジャズマスター
+    if (kind === 'offset') { // テレキャスター・カスタムとデラックスのハム
       dig(wide, tall, 0.004, 0.0008);
       offsetCover(b, x, y, wide, tall, { front, metal, detail, moats });
     }
@@ -872,9 +874,10 @@ function stringed(p, bass, detail = 1) {
   const sunk = (m) => m.fill && floating && !overGuard(m.x, m.y);
   for (const m of moats?.filter(sunk) || []) moat(b, m, (x, y) => plainHeight(x, y) + 0.0005, moatStep);
   const moatOnGuard = b.size();
+  const guardHue = p[`${pre}GuardColor`], moatZ = front + ([TORTOISE, TORTOISE_PLAIN, PEARL, AURORA].includes(guardHue) || MARBLES[guardHue] ? 0.0119 : 0.011) - GUARD_DROP; // 板の上の面のすぐ上。単色の板は柄の板より少し低い
   for (const m of moats?.filter((v) => !sunk(v)) || []) {
     // 枠が、浮いたピックガードの下に隠れるときは、穴の底ではなく、ピックアップの周りの溝だけを板の上に描く
-    moat(b, m.fill && floating ? { ...m, fill: m.open, gap: 0, inset: 0.0025 } : m, (x, y) => (overGuard(x, y) ? front + 0.0119 - GUARD_DROP : plainHeight(x, y) + 0.0005), moatStep);
+    moat(b, m.fill && floating ? { ...m, fill: m.open, gap: 0, inset: 0.0025 } : m, (x, y) => (overGuard(x, y) ? moatZ : plainHeight(x, y) + 0.0005), moatStep);
   }
   b.part('guard');
   const onGuardFrom = b.size();
