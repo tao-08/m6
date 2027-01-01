@@ -187,7 +187,7 @@ export function createView(canvas) {
   /* ---------- 坂（コースターのレール） ---------- */
   const railMats = [];
   L.rails.forEach((r, k) => {
-    const color = k ? '#38e08a' : '#ff4a4a';
+    const color = k ? '#1f7bff' : '#ff4a4a';
     const pts = r.pts.map((p) => V(p[0], p[1], p[2]));
     const across = pts.map((p, i) => { // レールの左右の向き（輪の中でも水平のまま）
       const a = pts[Math.max(0, i - 6)];
@@ -438,7 +438,7 @@ export function createView(canvas) {
   };
   arrowRow('orbitL', 46, 462, 36, 408, '#4de3ff');
   arrowRow('rampL', 150, 492, 130, 424, '#ff5a5a');
-  arrowRow('rampR', 318, 492, 338, 424, '#5dff9b');
+  arrowRow('rampR', 318, 492, 338, 424, '#4d9dff');
   arrowRow('orbitR', 416, 456, 430, 408, '#4de3ff');
   MISSIONS.forEach((m, i) => {
     const [x, y] = art.iconAt(i);

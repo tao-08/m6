@@ -49,11 +49,11 @@ function idleText() {
   if (state === 'ready') return ['MIDNIGHT PARK', ''];
   if (g.waiting && g.balls.length === 1) return [`BALL ${g.ballNo}`, '長押しして離す'];
   if (g.ride) return [g.ride.list[g.ride.slot][0], g.ride.double ? 'フリッパーで決定 2倍' : 'フリッパーで決定'];
-  if (g.parade > 0) return [`PARADE ${Math.ceil(g.parade)}`, '光る道でジャックポット'];
-  if (g.multi) return g.multi.super ? ['お化け屋敷', 'スーパージャックポット'] : ['MULTIBALL', '光る道でジャックポット'];
+  if (g.parade > 0) return [`PARADE ${Math.ceil(g.parade)}`, '点灯中の道でジャックポット'];
+  if (g.multi) return g.multi.super ? ['お化け屋敷', 'スーパージャックポット'] : ['MULTIBALL', '点灯中の道でジャックポット'];
   if (g.hurry > 0) return [fmt(Math.round(g.hurry / 100) * 100), 'チケット売り場で獲得'];
   if (g.mission) return [`${g.mission.name} ${g.mission.count}/${g.mission.goal}`, g.mission.todo];
-  if (g.lucky) return ['くじ引き', 'ミラーハウスで抽選'];
+  if (g.lucky) return ['LUCKY BONUS', 'ミラーハウスで抽選'];
   return [MISSIONS[g.pick].name, 'チケット売り場で復旧開始'];
 }
 // 台の外の灯り: ミッションの要素を左右に 6 個ずつ。復旧した順に点く
@@ -145,16 +145,16 @@ function handle(e) {
     case 'lanes': say('バンパー強化', `ボーナス ×${e.x}`, 1.6, 2); break;
     case 'mystery': say(e.name, `お化け ${e.haunt}/3`, 2, 2); break;
     case 'hurry': say('HURRY UP', 'チケット売り場で獲得', 1.6, 2); break;
-    case 'lucky': say('くじ引き', 'ミラーハウスで抽選', 1.8, 3); break;
+    case 'lucky': say('LUCKY BONUS', 'ミラーハウスで抽選', 1.8, 3); break;
     case 'lottery': say(e.name, '当たり', 2.2, 4); break;
     case 'frenzy': say('花火タイム', 'ターゲットとバンパーの得点 ×3', 2, 3); break;
-    case 'wish': say('願い星', fmt(e.n), 1.8, 3); break;
+    case 'wish': say('スターボーナス', fmt(e.n), 1.8, 3); break;
     case 'hurryGet': case 'skill': say(e.type === 'skill' ? 'SKILL SHOT' : 'HURRY UP', fmt(e.n), 1.8, 3); break;
     case 'jackpot': say('JACKPOT', fmt(e.n), 1.6, 4); break;
     case 'superLit': say('お化け屋敷', 'スーパージャックポット', 1.6, 4); break;
     case 'super': say('SUPER JACKPOT', fmt(e.n), 2.4, 5); break;
     case 'multi': say('MULTIBALL', 'お化けの大脱走', 2.2, 5); break;
-    case 'parade': say(e.all ? '全アトラクション復旧' : 'パレード', '光る道でジャックポット', 3, 6); break;
+    case 'parade': say(e.all ? '全アトラクション復旧' : 'パレード', '点灯中の道でジャックポット', 3, 6); break;
     case 'extra': say('EXTRA BALL', '', 1.8, 5); break;
     case 'again': say('EXTRA BALL', '', 1.6, 6); break;
     case 'kickback': say('KICKBACK', '', 1, 2); break;
