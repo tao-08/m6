@@ -42,8 +42,8 @@ export const BUMPER_POINTS = [500, 1000, 2000, 4000];
 export const JACKPOT_MIN = 50000;
 const JACKPOT_MAX = 500000;
 export const SHOTS = ['orbitL', 'rampL', 'rampR', 'orbitR'];
-export const RANKS = ['見習い', '案内係', '中堅キャスト', '花形', 'ベテランキャスト', 'キャストリーダー', '副支配人', '支配人', '伝説の支配人'];
-const RANK_AT = [0, 1, 2, 3, 4, 6, 8, 10, 12]; // 復旧した数
+export const RANKS = ['見習い', '案内係', '中堅キャスト', 'ベテランキャスト', 'キャストリーダー', '副支配人', '支配人', '伝説の支配人'];
+const RANK_AT = [0, 1, 2, 4, 6, 8, 10, 12]; // 復旧した数
 
 export const MISSIONS = [
   { key: 'circus', name: 'サーカス', todo: 'バンパー', goal: 20 },
