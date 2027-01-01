@@ -2541,7 +2541,8 @@ CREATE TABLE instrument_favorite (
     stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）
     owner_user_id INT UNSIGNED NULL DEFAULT NULL,   -- 使っていない（migrations/209_instrument_favorite_owner.sql）
     owner_member_id INT UNSIGNED NULL DEFAULT NULL, -- 所有者のメンバー（migrations/210_instrument_favorite_owner_member.sql）
-    owner_name VARCHAR(50) NULL DEFAULT NULL,        -- サークル外の所有者の名前。この2つが NULL なら作った人
+    owner_name VARCHAR(50) NULL DEFAULT NULL,        -- サークル外の所有者の名前。この2つが NULL なら制作者
+    show_maker TINYINT(1) NOT NULL DEFAULT 1,        -- 0 = ギャラリーで制作者の名前を出さない
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, kind, parts),
     KEY idx_instrument_favorite_exhibited (exhibited_at),

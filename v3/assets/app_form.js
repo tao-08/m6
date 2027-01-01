@@ -1439,7 +1439,7 @@ function setupSuggest() {
     const q = norm(raw.trim());
     const kq = normKana(raw);
     const list = document.getElementById(input.dataset.suggestList);
-    if (!q || !list || input.form?.querySelector('[data-suggest-free]:checked')) return; // サークル外は打った名前のままなので出さない
+    if (!q || !list) return;
 
     // 名前で当たったものを優先し、ふりがなだけで当たったものはその後ろに（それぞれ前方一致 → 部分一致の順）
     const groups = [[], [], [], []]; // 名前の前方一致 / ふりがなの前方一致 / 名前の部分一致 / ふりがなの部分一致
@@ -1502,44 +1502,33 @@ function setupSuggest() {
     cur = { pop, input, items, names: hits.map((h) => h.name), active: -1 };
   };
 
-  // data-suggest-id="hidden の name": 候補と同じ名前のときだけ、option の data-id をその hidden に入れる。
-  //   違う名前のあいだは hidden を無効にして送らない（保存済みの値は変わらない）。空欄は空の値を送る
-  //   同じフォームの data-suggest-free のチェックが入っていれば、違う名前もそのまま送れる（サークル外の所有者）
+  // data-suggest-id="hidden の name" data-suggest-text="hidden の name": 名前の欄（name なし）から、送る2つの hidden を決める。
+  //   候補と同じ名前なら id の hidden に option の data-id、違う名前なら text の hidden にその名前、空欄ならどちらも空。
+  //   打っている途中の名前を保存しないように、候補と違う名前は欄を離れたとき（change）だけ決める。フォームには data-autoform-hidden が要る
   const optionsOf = (input) => [...(document.getElementById(input.dataset.suggestList)?.options ?? [])];
+  const hiddensOf = (input) => [input.form.elements[input.dataset.suggestId], input.form.elements[input.dataset.suggestText]];
   const syncId = (e) => {
     const input = e.target;
     if (!input.matches?.('[data-suggest-id]')) return;
-    const hidden = input.form.elements[input.dataset.suggestId];
     const name = input.value.trim();
     const opt = optionsOf(input).find((o) => o.value === name);
-    const free = input.form.querySelector('[data-suggest-free]')?.checked;
-    hidden.disabled = !opt && name !== '' && !free;
-    if (!hidden.disabled) hidden.value = opt?.dataset.id ?? '';
-    input.setAttribute('aria-invalid', String(hidden.disabled));
-    if (e.type === 'change' && hidden.disabled) flashToast('候補から選んでください', 'error');
+    if (e.type === 'input' && !opt) return;
+    const [id, text] = hiddensOf(input);
+    const next = [opt?.dataset.id ?? '', opt ? '' : name];
+    if (id.value === next[0] && text.value === next[1]) return;
+    [id.value, text.value] = next;
+    window.autoform?.touch(input.form);
   };
   document.addEventListener('input', syncId);
   document.addEventListener('change', syncId);
-  document.addEventListener('change', (e) => { // チェックを切り替えたら、名前の欄を判定し直す
-    if (e.target.matches?.('[data-suggest-free]')) e.target.form.querySelector('[data-suggest-id]')?.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  // 送った所有者。候補に無くて送らなかったときは空（画面の控えを変えない）
-  window.suggestOwner = (form) => {
-    const hidden = form.elements.owner;
-    const free = form.querySelector('[data-suggest-free]')?.checked;
-    if (!hidden || (hidden.disabled && !free)) return {};
-    return free && !hidden.value ? { holder: '', ownerName: form.elements.owner_name.value.trim() } : { holder: hidden.value, ownerName: '' };
-  };
-  // 画面の JS が保存済みの id か、候補に無い名前（free）を欄に入れる。候補に無い id なら空欄にして、送らずに残す
+  // 送った所有者（画面の控えを直すのに使う）
+  window.suggestOwner = (form) => (form.elements.owner ? { holder: form.elements.owner.value, ownerName: form.elements.owner_text.value } : {});
+  // 画面の JS が保存済みの id か、候補に無い名前（free）を欄に入れる
   window.fillSuggestId = (input, id, free = null) => {
-    const hidden = input.form.elements[input.dataset.suggestId];
-    const opt = optionsOf(input).find((o) => o.dataset.id === String(id));
-    input.value = free || opt?.value || '';
-    input.removeAttribute('aria-invalid');
-    const check = input.form.querySelector('[data-suggest-free]');
-    if (check) check.checked = Boolean(free);
+    const [hidden, text] = hiddensOf(input);
+    input.value = free || optionsOf(input).find((o) => o.dataset.id === String(id))?.value || '';
     hidden.value = id ?? '';
-    hidden.disabled = Boolean(id) && !opt;
+    text.value = free ?? '';
   };
 
   document.addEventListener('input', (e) => {
@@ -1565,6 +1554,12 @@ function setupSuggest() {
     //   候補が開いていれば、↑↓ で選んだもの（選んでいなければ一番上）を入れる
     if (e.key === 'Enter') {
       e.preventDefault();
+      // data-suggest-text の欄は候補に無い名前も登録できるので、選んでいなければ打った名前のまま確定する
+      if (e.target.dataset.suggestText && !(cur?.input === e.target && cur.active >= 0)) {
+        close();
+        e.target.blur();
+        return;
+      }
       if (cur?.input === e.target) choose(cur.input, cur.names[Math.max(0, cur.active)]);
       return;
     }

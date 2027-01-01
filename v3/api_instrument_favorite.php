@@ -7,8 +7,8 @@
  *                             登録に "stickers": [...] を付けると、貼ったステッカーも保存する
  *  ステッカーの保存       :  {"kind": "gt", "parts": {…}, "stickers": [...]}（"on" なし）
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
- *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1）, owner（所有者の member_id。空 = 作った人）, outside（1 = サークル外）, owner_name → 204
- *                             管理者は by（作った人の user_id）を付けると、公開中のほかの人の楽器も保存できる
+ *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1）, owner（所有者の member_id。空 = 制作者）, owner_text（サークル外の名前）, show_maker（0/1） → 204
+ *                             管理者は by（制作者の user_id）を付けると、公開中のほかの人の楽器も保存できる
  *  上書き                 :  {"kind": "gt", "parts": 元の項目, "to": 今の項目, "stickers": [...]}（"on" なし）→ レスポンスは一覧
  *  エラー                 :  {"error": "..."}（400 / 401 / 404 / 405 / 409 = 上限・同じ楽器が登録済み）
  * =====================================================================
@@ -47,18 +47,21 @@ if (autosave_requested($_SERVER)) {
             autosave_fail('お気に入りが見つかりません');
         }
         $before = instrument_shown_owner(db(), $userId, $kind, $parts);
-        $outside = ($_POST['outside'] ?? '') === '1'; // 「サークル外」は打った名前をそのまま所有者にする
-        if (($outside || isset($_POST['owner'])) && instrument_owner_ready(db())
-            && !instrument_favorite_owner(db(), $userId, $kind, $parts, $outside || ($_POST['owner'] ?? '') === '' ? null : (int)$_POST['owner'],
-                $outside && is_string($_POST['owner_name'] ?? null) ? $_POST['owner_name'] : null)) {
-            autosave_fail($outside ? '所有者の名前は' . INSTRUMENT_OWNER_NAME_MAX . '文字までで入力してください' : 'その人は所有者に選べません', !$outside);
+        // owner = メンバーの member_id、owner_text = 候補に無い名前（サークル外）。どちらも空なら制作者
+        if (isset($_POST['owner']) && instrument_owner_ready(db())
+            && !instrument_favorite_owner(db(), $userId, $kind, $parts, $_POST['owner'] === '' ? null : (int)$_POST['owner'],
+                is_string($_POST['owner_text'] ?? null) ? $_POST['owner_text'] : null)) {
+            autosave_fail('所有者の名前は' . INSTRUMENT_OWNER_NAME_MAX . '文字までで入力してください');
+        }
+        if (isset($_POST['show_maker']) && instrument_owner_ready(db())) {
+            instrument_favorite_show_maker(db(), $userId, $kind, $parts, $_POST['show_maker'] === '1');
         }
         if (isset($_POST['exhibit']) && instrument_exhibit_ready(db())) {
             instrument_favorite_exhibit(db(), $userId, $kind, $parts, $_POST['exhibit'] === '1');
         }
         $after = instrument_shown_owner(db(), $userId, $kind, $parts);
         if ($after !== null && $after !== $before) {
-            instrument_owner_notify(db(), $userId, $after);
+            instrument_owner_notify(db(), $userId, $after, ($_POST['show_maker'] ?? '1') === '1');
         }
     } catch (PDOException $e) {
         autosave_fail(config('debug') ? $e->getMessage() : 'メモを保存できませんでした');

@@ -110,7 +110,7 @@ render_header('ギャラリー', 'tools');
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
             <button type="button" class="igal__open" data-index="<?= $i ?>">
-                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
+                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : ($it['name'] !== '' ? $it['name'] . 'の楽器' : '楽器')) ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <?= $state($it, $i) ?>
                 <span class="igal__memo muted small" data-memo="<?= $i ?>"><?= h($it['memo']) ?></span>
