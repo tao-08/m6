@@ -97,8 +97,10 @@ function threadedSaddle(b, t, x, y, f, wide, metal, { out = 0.0057, z = 0.0174, 
  */
 // ジャズマスターのブリッジは少し後ろへ。実物はリアのピックアップとの間が約13mm（ジャガーは別の配置）
 const jazzBack = (p) => (p.gtShape === 3 && p.gtGuard !== 1 ? 0.003 : 0);
-function channelBridge(b, t, { y, f, low, thick, high }) {
-  const [w, h, wall, post] = [88 * MM, 19 * MM, 1.5 * MM, 36.5 * MM];
+/** ジャズマスター・ジャガーの胴は、ほかの部品より小さく描いてある。台の長さと柱の間をその分だけ縮め、弦留めの板や胴の穴との比を実物に合わせる */
+export const OFFSET_FIT = 0.9;
+function channelBridge(b, t, { y, f, low, thick, high, fit = 1 }) {
+  const [w, h, wall, post] = [88 * MM * fit, 19 * MM, 1.5 * MM, 36.5 * MM * fit];
   t.plate(w, h, h * 0.47, 0, y, f + low, f + low + thick);
   const half = w / 2 - h * 0.3;
   const side = new THREE.Shape().moveTo(-half, 0).lineTo(half, 0).bezierCurveTo(half * 0.9, high * 0.62, half * 0.66, high * 0.86, 0, high).bezierCurveTo(-half * 0.66, high * 0.86, -half * 0.9, high * 0.62, -half, 0);
@@ -557,7 +559,7 @@ export function detailedBridge(b, kind, c, p, at) {
     const saddle = forColor(metal, (m) => (c.saddleColor && m === METALS[0] ? c.saddleColor : m));
     const [z, out] = [0.0186, 0.0048]; // 駒の中心の高さと太さ
     const seat = y - jazzBack(p);
-    const [, back] = channelBridge(b, t, { y: seat - 0.001, f, low: 0.0121, thick: 0.0015, high: 0.0068 });
+    const [, back] = channelBridge(b, t, { y: seat - 0.001, f, low: 0.0121, thick: 0.0015, high: 0.0068, fit: OFFSET_FIT });
     return xs.map((x, i) => {
       const yi = seat + STAGGER[i] * 0.7 + 0.0018;
       threadedSaddle(b, t, x, yi, f, step * 0.94, saddle, { out, z, thread: 0.0013 });

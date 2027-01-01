@@ -95,8 +95,8 @@ const TRACED = {
     2: { control: [[57.5, -11.6], [60.8, -4.6], [78.1, 11.8], [88.4, 35.2], [93.1, 56.3], [92.6, 77.4], [82.8, 96.1], [81.4, 103.1], [84.2, 110.1], [91.2, 112.5], [98.2, 108.7], [107.6, 86.7], [116.9, 63.3], [115.5, 53.9], [107.6, 16.5], [91.2, 2.4], [79.5, -16.3], [70.1, -21.9], [63.1, -21], [58.9, -17.2]] },
   },
 };
-/** ジャズマスターのアームの部品が入る穴（駒の頂点から） */
-const VIBRATO = [[-27.3, -58.1], [-6.6, -57.5], [-6, -50.2], [-3.3, -46.9], [2.7, -46.9], [6, -50.2], [6.6, -57.5], [29.3, -58.1], [31.3, -60.8], [32, -111.6], [29.3, -114.3], [-26.7, -114.3], [-29.3, -111.6], [-29.3, -60.8]];
+/** ジャガー・ジャズマスターのアームの部品が入る穴（駒の頂点から）。四角い穴と、ネック側の丸い溝。ジャガーの実物の写真の比を、描いてある弦留めの板の大きさに合わせた */
+const vibratoHole = (bridge) => join(roundRect(0, bridge - 86 * MM, 63.6 * MM, 58 * MM, 5.3 * MM, 0, 6), roundRect(0, bridge - 56 * MM, 14.2 * MM, 18 * MM, 7.1 * MM, 0, 10));
 
 /** 角の丸い四角の輪郭 */
 export function roundRect(x, y, w, h, r, turn = 0, steps = 5) {
@@ -403,6 +403,10 @@ const BOARD_SPAN = 376, BOARD_AWAY = 11; // ポットの軸から基板までの
 const PLUGS = { front: [-166, 86, 40, -1], rear: [-166, 32, 40, -1], earth: [121, 36, 68, -1], change: [238, 32, 82, -1], battery: [403, 112, 64, -1], eq: [306, 176, 136, 1], treble: [153, 176, 94, 1], jack: [-154, 174, 68, 1] };
 const PLUG_OF = { in0: 'front', in1: 'rear', can: 'earth', out: 'change', toB: 'eq', toM: 'eq', toT: 'treble', sleeve: 'jack' };
 
+/** 縦に回すつまみの軸の、取り付ける面からの深さ（mm）。円盤の上だけが溝から出る */
+const ROLLER_DEEP = 7;
+/** 滑らせる切り替えとローラーが収まる広さ [右へのずれ, 横, 縦]（mm） */
+const ROOM = { slide: [0, 14, 46], preset: [0, 32, 14], roller: [6.5, 25, 30] };
 /** 電装を描く道具。z の向き side = 1 なら表の面から下へ、-1 なら裏の穴の底から裏へ下がる */
 function electronics(b, detail) {
   const fine = detail > 2;
@@ -461,9 +465,22 @@ function electronics(b, detail) {
       block(13.2, 13.2, 1.6, [0, 0, -1.4, x, y, z], turn, CAN);
       for (const dx of [-3.6, 3.6]) for (const dy of [-4.2, 0, 4.2]) block(1.8, 0.8, 4, [dx, dy, -14, x, y, z], turn, TIN);
     },
-    slide(x, y, z, turn) {
-      block(12, 28, 9, [0, 0, -5.4, x, y, z], turn, CAN);
-      for (let i = -1; i <= 1; i++) block(2, 1.4, 4, [3, i * 6, -11.4, x, y, z], turn, TIN);
+    /** 滑らせる切り替え。耳の付いた金属の枠、茶色の底の板、2列の端子。long = 箱の長さ（mm） */
+    slide(x, y, z, turn, long = 29, ears = 15) {
+      block(11.6, long + ears, 0.8, [0, 0, -0.5, x, y, z], turn, CAN);
+      block(12, long, 7.6, [0, 0, -4.4, x, y, z], turn, CAN);
+      block(11, long - 1, 1.2, [0, 0, -8.6, x, y, z], turn, PHENOL, 'matte');
+      for (const dx of [-3, 3]) for (let i = -1; i <= 1; i++) block(0.8, 2.4, 4, [dx, i * 6, -11, x, y, z], turn, TIN);
+    },
+    preset(x, y, z, turn) { this.slide(x, y, z, turn, 20, 10); },
+    /** 縦に回すつまみの下側。円盤と、細い金属の枠に横向きで付く小さいポット（920D Custom のキットと1966年の電装の写真） */
+    roller(x, y, z) {
+      const across = (from, line, hex, finish = 'metal') => b.add(new THREE.LatheGeometry(line.map(([r, h]) => new THREE.Vector2(r * MM, h * MM)), fine ? 28 : 12).rotateZ(-PI / 2).translate(x + from * MM, y, z - ROLLER_DEEP * MM), hex, { finish }); // 軸は右（弦の側）へ
+      across(0, [[0, -3], [12, -3], [12, 3], [0, 3]].reverse(), '#1d1d21', 'plastic');
+      across(0, [[2.9, 3], [2.9, 9]].reverse(), TIN);
+      block(1.2, 27, 13, [8.6, 0, -ROLLER_DEEP - 0.5, x, y, z], 0, CAN);
+      across(9.2, [[0, 0], [6.5, 0], [6.5, 6.6], [5.7, 7.4], [0, 7.4]].reverse(), CAN);
+      for (const dy of [-5, 0, 5]) block(0.8, 2.4, 6, [11, dy, -ROLLER_DEEP - 10, x, y, z], 0, TIN);
     },
     /** コンデンサ。ポットの背中や端子の上に載る。at = 本体の中心、long = 筒、ほかは丸い板。両端の足は線で描く */
     capacitor(at, turn, long) {
@@ -493,8 +510,8 @@ function electronics(b, detail) {
     /** 取り付ける板を通って表へ出る軸。from = 部品の面、to = 板の表。ポットと切り替えはねじの切られた筒に座金、レバーは板 */
     neck(kind, x, y, from, to, turn) {
       const long = (to - from) / MM;
-      if (long < 0.3) return;
-      if (kind === 'blade' || kind === 'slide') { b.add(box((kind === 'blade' ? 1.6 : 4) * MM, 5 * MM, long * MM, V(0, 0, 0)).rotateZ(turn).translate(x, y, from + long / 2 * MM), TIN, { finish: 'metal' }); return; }
+      if (long < 0.3 || ['slide', 'preset', 'roller'].includes(kind)) return; // つまみや円盤が、そのまま穴を通る
+      if (kind === 'blade') { b.add(box(1.6 * MM, 5 * MM, long * MM, V(0, 0, 0)).rotateZ(turn).translate(x, y, from + long / 2 * MM), TIN, { finish: 'metal' }); return; }
       const wide = { pot: 4.7, toggle: 6, mini: 3 }[kind], n = fine ? Math.max(1, Math.round(long / 1.5)) : 1;
       const thread = Array.from({ length: n }, (_, i) => [[wide, long * i / n], [wide - 0.45, long * (i + 0.5) / n]]).flat();
       turned(x, y, from, [...thread, [wide, long]].reverse(), TIN, 'metal', fine ? 16 : 8);
@@ -543,9 +560,21 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   };
   const holes = [];
   const covered = (x, y) => covers.some((ring) => underLine(ring, x, y));
+  /** 板の外の点を、いちばん近い板の縁から 1mm 内側へ移す */
+  const pulled = ([x, y]) => {
+    const [nx, ny, far] = covers.flatMap((line) => line.map(([bx, by], i) => {
+      const [ax, ay] = line.at(i - 1), [dx, dy] = [bx - ax, by - ay];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return [ax + dx * t, ay + dy * t, Math.hypot(x - ax - dx * t, y - ay - dy * t)];
+    })).sort((p, q) => p[2] - q[2])[0];
+    const k = 1 + 1 * MM / (far || 1);
+    return [x + (nx - x) * k, y + (ny - y) * k];
+  };
+  const straddles = (ring) => Math.max(0, ...covers.map((line) => ring.filter(([x, y]) => underLine(line, x, y)).length)) < ring.length * 0.7 && ring.filter((q) => covered(...q)).length > ring.length * 0.8; // ピックガードと金属の板にまたがる穴（ジャガーのつまみ）
   /** 板の下に収まる部分。板の無い所（ピックガードなし）はそのまま */
   const clip = (ring) => {
     const under = covers.map((line) => [line, ring.filter(([x, y]) => underLine(line, x, y)).length]).sort((p, q) => q[1] - p[1])[0];
+    if (straddles(ring)) return ring.map((q) => (covered(...q) ? q : pulled(q)));
     return (under?.[1] > ring.length / 2 && within(ring, inset(under[0], 2 * MM))) || ring;
   };
   const airy = Boolean(BRIDGE_FEET[hollow]); // 中央に木が無い
@@ -572,6 +601,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       dig(clip(ring));
       if (traced.reach) for (const m of spots) { const near = within(ring, roundRect(m.x, m.y, m.w + 7 * MM, m.h + 1 * MM, 1 * MM)); if (near && join(near, m.ring)) dig(near); }
     }
+    for (const { kind, x, y } of controls) if (ROOM[kind]) { const [side, wide, tall] = ROOM[kind].map((v) => v * MM); const room = roundRect(x + side, y, wide, tall, 2 * MM); dig(room.every((q) => covered(...q)) ? room : clip(room)); } // 写真の穴では壁に当たる分
     for (const { x, y, r } of ears) dig(roundRect(x, y, r * 2, r * 2, r));
   } else if (hollow !== 'box') for (const { ring } of spots) add('route', ring, (airy ? 5 : ROUTE_DEEP) * MM, { through: airy }); // 中央に木の無い形は、表の板だけを抜く
   // 空洞へ電装を入れる、表の板の開口。写真の輪郭に、つまみが通る分を足す。ピックガードで隠れる
@@ -600,7 +630,9 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     if (routes.some((r) => group.every((v) => underLine(r, v.x, v.y)))) return; // もう穴の中にある
     const fits = drawn && group.every((v) => underLine(drawn, v.x, v.y));
     let ring = fits ? drawn : around(group.flatMap((v) => (v.kind === 'blade' ? [-20, 20].map((d) => [v.x + v.dir[0] * d * MM, v.y + v.dir[1] * d * MM]) : [[v.x, v.y]])), 13.5 * MM);
+    const wider = straddles(ring) ? group : [];
     ring = clip(ring);
+    for (const v of wider) ring = join(ring, around([[v.x, v.y]], 12.8 * MM)) || ring; // ポットが壁に当たる分
     main ||= ring;
     deeper.push(inset(ring, 0.3 * MM));
     add('route', ring, CONTROL_DEEP * MM);
@@ -677,7 +709,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     }
     if (seat.kind === 'tele') for (let i = 0; i < 6; i++) hole((i - 2.5) * 10.8, bridge + (i % 2 ? -5 : 3) * MM - 6 * MM, 1.7);
     if (seat.kind === 'slots') for (const side of [-1, 1]) add('bridge', roundRect(side * 26 * MM, bridge - 23 * MM, 55 * MM, 12 * MM, 6 * MM, Math.PI / 2 + side * 0.18), 26 * MM); // バネの入る2本の斜めの溝
-    if (seat.kind === 'vibrato') add('bridge', place(VIBRATO, MM), 26 * MM);
+    if (seat.kind === 'vibrato') add('bridge', vibratoHole(bridge), 26 * MM);
     for (const [x, y] of seat.posts || []) hole(x / MM, y, seat.wide || 5.5);
   }
   const socketRing = jack?.ring; // 表に付く差し込み口の穴
@@ -741,7 +773,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
   controls.forEach((v, i) => {
     if (rig?.own(i)) { turns[i] = rig.turn; t.squash = 1; t.boardPot(v.x, v.y, mount(v), rig.turn); return; }
     const turn = turns[i];
-    t.squash = v.kind === 'pot' ? 1 : room(v);
+    t.squash = v.kind === 'pot' || v.kind === 'roller' ? 1 : room(v);
     t[v.kind](v.x, v.y, mount(v), turn);
   });
   controls.forEach((v, i) => t.neck(v.kind, v.x, v.y, mount(v), v.z, turns[i])); // つまみや棒とつながって見えるように
@@ -794,12 +826,14 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
       const at = V(lug === 'tip' ? -4 * MM : 4 * MM, -29 * MM, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), jack.way)).add(jack.at);
       return { p: at.toArray(), out: [-jack.way.x * 0.6, -jack.way.y * 0.6] };
     }
-    const v = controls[part], turn = turns[part], k = v.kind === 'pot' ? 1 : room(v), [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const v = controls[part], turn = turns[part], k = v.kind === 'pot' || v.kind === 'roller' ? 1 : room(v), [c, s] = [Math.cos(turn), Math.sin(turn)];
     if (rig?.own(part)) return { p: [v.x, v.y, mount(v)].map((at, i) => at + (lug === 'can' ? [(-3 + n * 2) * c - 3 * s, (-3 + n * 2) * s + 3 * c, -14.2] : [{ in: 5, out: 0, earth: -5 }[lug] * c + (BOARD_AWAY - 1) * s, { in: 5, out: 0, earth: -5 }[lug] * s - (BOARD_AWAY - 1) * c, -7])[i] * MM), out: lug === 'can' ? rig.out(-1) : [0, 0] };
     const [dx, dy, dz, ox, oy] = v.kind === 'pot' ? (lug === 'can' ? [[-4, 4, -12.6, 0, 1], [4, 3, -12.4, 0, 1], [-3, -4, -12.4, 0, -1], [5, -3, -12.4, 0, -1], [0, 7, -12.4, 0, 1]][n % 5] : [{ in: 5.6, out: 0, earth: -5.6 }[lug], -18.8, -2.4, 0, -1])
       : v.kind === 'blade' ? [-7, { a0: 3, a1: 2, a2: 1, out: 0, b0: -1, b1: -2, b2: -3 }[lug] * 5.6, -19 * k, -1, 0]
         : v.kind === 'toggle' ? [{ a0: -3.4, a1: 0, a2: 3.4, out: 0, can: 8.6 }[lug], 0, -33 * k, 0, -1]
-          : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1] : [lug === 'can' ? -3 : 3, lug === 'out' ? 0 : 6, -13 * k, lug === 'can' ? -1 : 1, 0];
+          : v.kind === 'mini' ? [lug === 'out' ? 3.6 : -3.6, 0, -16 * k, 0, -1]
+            : v.kind === 'roller' ? (lug === 'can' ? [17, 0, -ROLLER_DEEP, 1, 0] : [11, { in: 5, out: 0, earth: -5 }[lug], -ROLLER_DEEP - 13, 1, 0])
+            : v.kind === 'preset' ? [lug[0] === 'a' || lug === 'out' ? 3 : -3, { 0: 6, 1: -6 }[lug[1]] ?? 0, -13 * k, lug[0] === 'a' || lug === 'out' ? 1 : -1, 0] : [lug === 'can' ? -3 : 3, lug === 'out' ? 0 : 6, -13 * k, lug === 'can' ? -1 : 1, 0];
     return { p: [v.x + (dx * c - dy * s) * MM, v.y + (dx * s + dy * c) * MM, mount(v) + dz * MM], out: [ox * c - oy * s, ox * s + oy * c] };
   };
   const passage = burrow(hollow ? inset(poly, 9 * MM) : poly, hollow ? 8 * MM : 7 * MM, holes.filter((h) => h.group !== 'pocket' && h.group !== 'bridge').map((h) => h.ring), hollow ? gaps : []);
@@ -892,7 +926,7 @@ export function drawInside(b, { pre, shape, poly, surf, back, bridge, wood, pick
     if (rig && kind === 'hot' && [from, to].every(([part]) => part === 'board' || rig.own(part))) { if (role) road(role, [start.p, start.p.map((v, i) => (v + end.p[i]) / 2), end.p], { back, used, r: 1 }); return; } // 基板の銅の線
     if (kind === 'cap') { // ポットは背中の上、切り替えは横
       const v = controls[from[0]], lid = v.kind === 'pot';
-      const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : [v.x + (from[1] === 'a2' ? 14 : -14) * MM, v.y, mount(v) - 22 * room(v) * MM];
+      const at = lid ? [v.x, v.y, mount(v) - (humbucker ? 16 : 14) * MM] : v.kind === 'roller' ? [v.x + 20 * MM, v.y + 14 * MM, mount(v) - 12 * MM] : v.kind === 'preset' ? [v.x, v.y - 9 * MM, mount(v) - 13 * MM] : [v.x + (from[1] === 'a2' ? 14 : -14) * MM, v.y, mount(v) - 22 * room(v) * MM];
       t.capacitor(at, turns[from[0]], humbucker);
       const path = [start.p, step(start, lid ? 3 : 1, 5), at, [end.p[0] * 0.6 + at[0] * 0.4, end.p[1] * 0.6 + at[1] * 0.4, at[2]], end.p];
       t.wire(path, TIN, 0.4);

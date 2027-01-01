@@ -15,6 +15,18 @@ const wiresFor = (pre, i) => {
   return { count, controls, wires: wiresOf(pre, i, controls, count, true) };
 };
 
+test('スイッチの違う形も、ピックアップからジャックまで線がつながる', () => {
+  const corner = ['preset', 'roller', 'roller'];
+  for (const [i, more] of [[14, []], [14, ['toggle']], [3, ['preset', 'preset', 'preset', ...corner]], [3, [...corner, 'toggle']], [3, ['toggle']]]) { // ムスタングのスイッチなしと現行型、ジャガー、ジャズマスターのプリセットありとなし
+    const wires = wiresOf('gt', i, ['pot', 'pot', ...more].map((kind) => ({ kind })), 2, true).filter((v) => v.kind === 'hot');
+    for (const n of [0, 1]) {
+      const seen = new Set([`pickup${n}`]);
+      for (let k = 0; k < 12; k++) for (const { from, to } of wires) if (seen.has(from[0])) seen.add(to[0]);
+      assert.ok(seen.has('jack'), `pickup${n} ${more}`);
+    }
+  }
+});
+
 test('線の両端は、ある部品につながる', () => {
   for (const [pre, i] of shapes) {
     const { controls, count, wires } = wiresFor(pre, i);
@@ -175,6 +187,12 @@ test('裸のネックに上の面があり、ナットを付けるまで指板�
   }
   const base = { gtShape: 0, gtColor: 3 };
   for (const more of [{ gtWood: 2 }, { gtWood: 10 }, { gtNeck: 8 }, { gtHead: 4 }]) assert.deepEqual(woodCuts({ ...base, ...more }, 'gt'), woodCuts(base, 'gt'));
+});
+
+test('ブリッジの柱が通る所は、ピックガードにも穴がある', async () => {
+  const { buildInstrument } = await import('../assets/instrument_build.js');
+  const holes = (i, guard) => buildInstrument('gt', { ...FaceParts.normalize({ gtShape: i, gtGuard: guard }), real: true, screws: true, making: true }, 3).children[0].userData.postHoles.length;
+  assert.deepEqual([holes(3, 1), holes(3, 2), holes(14, 1)], [2, 2, 0]); // ムスタングの板は、柱の手前で終わる
 });
 
 test('ピックガードのネジは縁からはみ出さず、頭がちぎれない', async () => {

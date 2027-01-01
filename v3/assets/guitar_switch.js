@@ -78,10 +78,8 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
   // lean = 倒れる向きで、フロント（説明書の「上」）の側。多くは弦と直角で、低い弦の側がフロント（実物の写真、PRS の仕様表、リッケンバッカーとグレッチの説明書）
   const axis = V(lean[0] * 0.2, lean[1] * 0.2, 1).normalize();
   const moving = { from: b.size?.(), axis };
-  if (head?.none) { // 先を付けない。ねじの切ってある棒だけが立つ
-    t.turned([[[1.5, 2.6], [1.7, 5.6], [1.7, 12.6], [1.3, 13.2]], [[1.3, 13.2], [0, 13.2]]], { axis });
-    return moving;
-  }
+  if (head?.none || head?.rod) t.turned([[[1.5, 2.6], [1.7, 5.6], [1.7, 12.6], [1.3, 13.2]], [[1.3, 13.2], [0, 13.2]]], { axis }); // ねじの切ってある棒
+  if (head?.none) return moving;
   const part = b.part?.('tip');
   if (tip === 'metal') { // グレッチ。細い首の先に、上だけ刻みのある筒
     t.turned([[[1.9, 1.5], [1.9, 6.4]], [[1.9, 6.4], [2.6, 6.7], [3.2, 7.4]], [[3.2, 7.4], [3.2, 11.8]], [[3.2, 11.8], [3.4, 11.8]], [[3.4, 15.4], [3, 15.9]], [[3, 15.9], [0, 15.9]]], { axis, ...head });
@@ -92,7 +90,7 @@ export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal,
   t.bat(axis, 5.4, nut === 'round' ? [3, 3.9, 15.5] : [3.1, 4.1, 14], head?.hex || color, head?.finish);
   b.part?.(part);
   // 根元の玉から先っぽへ、上に向かって少し太くなる棒
-  t.turned([[[1.5, 2.6], [2.1, 5.6]]], { axis });
+  if (!head?.rod) t.turned([[[1.5, 2.6], [2.1, 5.6]]], { axis });
   return moving;
 }
 /** 先に何も付かない小さい切り替え（PRS・TRBX）。金属の棒の先を丸める。返すのは toggleSwitch と同じ */
@@ -109,10 +107,11 @@ export function miniSwitch(b, at, { size = 1, lean = [-0.7, 0.7], detail }) {
 export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail, head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
   const color = head?.hex || own;
   const finish = head?.finish || 'plastic';
+  const bare = head?.none || head?.rod;
   const t = switchTools(b, at, metal, detail, detail > 2 ? 18 : 8); // ストラトは面の数に余裕がない
   const axis = V(dir[0] * tilt, dir[1] * tilt, 1).normalize();
   if (kind === 'hat') { // 丸い軸に、段の付いた平らな頭の筒
-    t.turned([[[1.6, -1], [1.6, head?.none ? 12 : 6.5]], ...(head?.none ? [[[1.6, 12], [0, 12]]] : [])], { axis });
+    t.turned([[[1.6, -1], [1.6, bare ? 12 : 6.5]], ...(bare ? [[[1.6, 12], [0, 12]]] : [])], { axis });
     if (head?.none) return;
     const part = b.part?.('tip');
     t.turned([[[0, 6], [4, 6]], [[4, 6], [4, 8.3]], [[4, 8.3], [4.9, 8.3]], [[4.9, 8.3], [4.9, 15.6]], [[4.9, 15.6], [4.5, 16]], [[4.5, 16], [3.2, 16]], [[3.2, 16], [3.2, 16.7]], [[3.2, 16.7], [0, 16.7]]], { axis, hex: color, finish });
@@ -121,7 +120,7 @@ export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail,
   }
   // 薄い板の軸。広い面は溝の向き
   const across = V(-dir[1], dir[0], 0);
-  const blade = new THREE.BoxGeometry(1.3 * MM, 4 * MM, (head?.none ? 14 : 8.5) * MM).translate(0, 0, (head?.none ? 6 : 3.25) * MM);
+  const blade = new THREE.BoxGeometry(1.3 * MM, 4 * MM, (bare ? 14 : 8.5) * MM).translate(0, 0, (bare ? 6 : 3.25) * MM);
   blade.applyMatrix4(new THREE.Matrix4().makeBasis(across, V().crossVectors(axis, across), axis));
   b.add(blade.translate(...at), metal, { finish: 'metal' });
   if (head?.none) return;
@@ -135,13 +134,4 @@ export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail,
   const dome = Array.from({ length: 5 }, (_, i) => { const a = i / 4 * PI / 2; return [Math.cos(a) * 2.7, 17.3 + Math.sin(a) * 2.7]; });
   t.turned([[[0, 6.3], [2, 6.6], [3.2, 7.5], [3.9, 8.9], [3.9, 9.6], ...dome]], { axis, hex: color, finish });
   b.part?.(part);
-}
-/** ピックガードの上で弦と同じ向きに滑らせる、黒い切り替え */
-export function mustangSlide(b, [x, y, z]) {
-  b.add(roundPlate(7 * MM, 21 * MM, 0.5 * MM, 0.0006, x, y, z), '#9a9da2', { finish: 'metal' }); // 角ばった穴。底は金属
-  b.add(box(2.4 * MM, 19 * MM, 0.0002, V(x, y, z + 0.00065)), '#0e0e10');
-  const moving = { from: b.size?.() };
-  b.add(box(5.6 * MM, 8 * MM, 5.4 * MM, V(x, y - 3 * MM, z + 3.3 * MM)), '#1d1d21', { finish: 'matte' }); // 四角いつまみ
-  for (let i = 0; i < 4; i++) b.add(box(5.6 * MM, 1.1 * MM, 0.9 * MM, V(x, y + (-6 + i * 2) * MM, z + 6.4 * MM)), '#2b2b30', { finish: 'matte' }); // 上の溝
-  return moving;
 }

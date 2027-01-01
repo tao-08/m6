@@ -21,9 +21,13 @@ const track = root.querySelector('.igal__track');
 const items = JSON.parse(root.dataset.items);
 const originals = [...track.children];
 // 「サウンドシミュレーター」の代表的な機種は番号だけで届く。中身は、その形の標準
-for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]));
-/** 機種名 */
-const shapeName = (item) => SHAPE_NAMES[item.kind]?.[window.FaceParts.normalize(item.parts)[`${item.kind}Shape`]] ?? '';
+for (const item of items) if (item.preset !== undefined) item.parts = Object.fromEntries([['Shape', item.preset], ...Object.entries(window.FaceParts.SHAPE_DEFAULTS[item.kind]?.[item.preset] || {})].map(([key, v]) => [item.kind + key, v]).concat(Object.entries(item.parts || {})));
+/** 機種名。ジャズマスターとジャガーは形が同じで、ピックガードの番号で分かれる（1 はジャガー）。ピックガードが無ければ分けられない */
+const shapeName = (item) => {
+  const p = window.FaceParts.normalize(item.parts);
+  if (item.kind === 'gt' && p.gtShape === 3 && p.gtGuard) return p.gtGuard === 1 ? 'Jaguar' : 'Jazzmaster';
+  return SHAPE_NAMES[item.kind]?.[p[`${item.kind}Shape`]] ?? '';
+};
 document.querySelectorAll('[data-shape]').forEach((el) => { el.textContent = shapeName(items[el.dataset.shape]); });
 
 /* ----- 3D（canvas は1つ。画像づくりとプレビューで使い回す） ----- */
@@ -224,10 +228,11 @@ const memoForm = document.getElementById('isim-memo');
 if (memoForm) {
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.value }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
+      item.holder = sent.holder;
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
         item.exhibit = sent.exhibit;
@@ -245,6 +250,7 @@ async function fillMemo(item) {
   memoForm.elements.kind.value = item.kind;
   memoForm.elements.parts.value = JSON.stringify(item.parts);
   memoForm.elements.memo.value = item.memo;
+  if (memoForm.elements.owner) memoForm.elements.owner.value = item.holder ?? ''; // 一覧に無い人なら未選択になり、送らないのでそのまま残る
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);
@@ -329,6 +335,11 @@ async function openItem(item) {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
+  dialog.querySelector('[data-view-maker]').textContent = item.maker ? `作った人: ${item.maker}` : '';
+  const disown = dialog.querySelector('[data-view-disown]');
+  disown.hidden = !item.held;
+  disown.elements.kind.value = item.kind;
+  disown.elements.parts.value = JSON.stringify(item.parts);
   const parts = window.FaceParts.normalize(item.parts);
   const stringed = item.kind !== 'kb' && !isStringless(parts, item.kind);
   playBtn.hidden = !room || !stringed;
@@ -358,7 +369,7 @@ resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 const copy = async (e) => {
   const link = e.currentTarget;
   const { kind, parts, stickers } = viewing;
-  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') })); } catch { /* 使えない環境では何も読み込まれない */ }
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') && !viewing.maker })); } catch { /* 使えない環境では何も読み込まれない */ }
   if (!memoForm) return;
   e.preventDefault(); // 書きかけのメモを保存してから移る
   await window.autoform?.flush(memoForm, { force: true });

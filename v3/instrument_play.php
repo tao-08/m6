@@ -14,13 +14,15 @@ require_once __DIR__ . '/lib/instrument_modules.php';
 require_once __DIR__ . '/lib/instrument_shot.php';
 $user = instrument_sound_open() ? require_login() : require_admin();
 
-const PLAY_PRESETS = ['gt' => [0, 1, 2, 6, 5, 12, 3, 9, 10], 'ba' => [0, 1, 2, 12]]; // 形の番号（face_instrument_meta.js の SHAPE_NAMES）
+const PLAY_PRESETS = ['gt' => [0, 1, 2, 6, 5, 12, 3, [3, ['gtGuard' => 1, 'gtColor' => 2]], 9, 10], 'ba' => [0, 1, 2, 12]]; // 形の番号（face_instrument_meta.js の SHAPE_NAMES）。配列は [形, 標準と違う項目]。gtGuard 1 はジャガー、gtColor 2 はクリーム
 const PLAY_STRINGLESS = 7; // Off の桁のうち、弦が張れなくなるもの（ペグ・ブリッジ・弦。instrument_stage.js の OFF）
 
 $presets = [];
 foreach (PLAY_PRESETS as $kind => $shapes) {
     foreach ($shapes as $shape) {
-        $presets[] = ['kind' => $kind, 'preset' => $shape, 'name' => '', 'memo' => '', 'stickers' => []];
+        [$shape, $parts] = (array)$shape + [1 => []];
+        // parts は絵の保存名にも入るので、ジャズマスターとジャガーの絵は別に残る
+        $presets[] = ['kind' => $kind, 'preset' => $shape, 'name' => '', 'memo' => '', 'stickers' => []] + ($parts ? ['parts' => $parts] : []);
     }
 }
 $mine = ($_GET['tab'] ?? '') === 'mine';

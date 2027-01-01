@@ -65,6 +65,19 @@ console.log('  ok   部品: ノブが胴にめり込まない');
   assert.deepEqual(['Peg', 'Bridge', 'String'].map((name) => missing({ gtOff: withOff(0, name, true) }, 'gt').hide), [['peg', 'gscrew', 'string'], ['bridge', 'bscrew', 'string'], ['string']]);
   assert.deepEqual(missing({}, 'gt'), { hide: [], cavity: [] });
 }
+// 楽器工房では、スイッチの先がかぶさるまで棒が見える。先を選んでも、棒の形は「なし」のときと変わらない
+{
+  const rod = (shape, gtTip) => {
+    const { geometry } = createGuitar({ ...FaceParts.normalize({ gtShape: shape, gtTip }), real: true, making: true }, 3), { names, owner } = geometry.userData.parts, at = geometry.attributes.position;
+    return Array.from(geometry.index.array).filter((v) => names[owner[v]] === 'switch').map((v) => [at.getX(v), at.getY(v), at.getZ(v)].map((n) => n.toFixed(5)).join()).sort();
+  };
+  for (const shape of [0, 1, 2, 3, 9, 11, 12]) {
+    const bare = rod(shape, FaceParts.TIP_NONE);
+    assert.ok(bare.length > 30, `gt${shape}: スイッチが無い`);
+    assert.deepEqual(rod(shape, 2), bare, `gt${shape}: 先を選ぶと棒の形が変わる`);
+  }
+  console.log('  ok   部品: スイッチの先を選んでも、棒の長さは変わらない');
+}
 // 縦の溝のあるノブ。溝の谷まで、下の土台と上の頭が届いている（すき間から下が見えない）
 {
   const { PRINTED } = await import('../assets/guitar_knob.js');

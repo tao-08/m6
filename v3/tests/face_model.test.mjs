@@ -337,9 +337,9 @@ for (const [pre, create, shape, guards] of [['gt', createGuitar, 1, [2, 4]], ['g
 }
 count++;
 console.log('  ok   形ごとの追加のピックガードを描ける');
-// ジャズマスターのプリセットなしは、部品が減るだけで胴とピックガードは同じ
-for (const real of [false, true]) {
-  const [on, off] = [2, 4].map((gtGuard) => { const g = createGuitar({ ...FaceParts.normalize({ gtShape: 3, gtGuard }), real }, 3).geometry; g.computeBoundingBox(); return g; });
+// ジャズマスターのプリセットなしとムスタングのスイッチなしは、部品が減るだけで胴とピックガードは同じ
+for (const [gtShape, none] of [[3, 4], [14, 5]]) for (const real of [false, true]) {
+  const [on, off] = [2, none].map((gtGuard) => { const g = createGuitar({ ...FaceParts.normalize({ gtShape, gtGuard }), real }, 3).geometry; g.computeBoundingBox(); return g; });
   assert.ok(off.attributes.position.array.every(Number.isFinite), 'プリセットなし: 位置が数でない');
   assert.ok(off.attributes.position.count < on.attributes.position.count, 'プリセットが残る');
   assert.deepEqual(off.boundingBox, on.boundingBox, 'プリセットなしで胴の大きさが変わる');
