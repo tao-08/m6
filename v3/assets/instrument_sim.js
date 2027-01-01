@@ -555,7 +555,8 @@ async function closeup(kind, p, [spot, width, at = 0, turn = 0], metals = null) 
   const center = obj.position.clone().add(mesh.position).add(new THREE.Vector3(point.x || 0, point.y, 0));
   const half = width / 2;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.05, 5);
-  const deep = turn ? 0.025 : 0; // 回して写すときは、ネックの奥行きを中心にする
+  const cap = spot === 'knob' && mesh.userData.knobs.find((k) => Math.hypot(k.x - (point.x || 0), k.y - point.y) < 0.001);
+  const deep = cap ? center.z + cap.z - 0.007 : turn ? 0.025 : 0; // 回して写すときは、ネックかノブの奥行きを中心にする
   camera.position.set(center.x + Math.sin(turn), center.y, deep + Math.cos(turn));
   camera.lookAt(center.x, center.y, deep);
   const scene = new THREE.Scene().add(obj);

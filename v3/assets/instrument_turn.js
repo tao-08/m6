@@ -27,11 +27,12 @@ export function createTurner({ stage, canvas, camera, object, lefty, player, dra
   const meshNow = () => object()?.children[0];
   /** 頂点を軸のまわりに回す */
   function rotate(mesh, n, by) {
-    const { x, y, from, to } = mesh.userData.knobs[n], [c, s] = [Math.cos(by), Math.sin(by)];
+    const { x, y, from, to, tilt: [sx, sy] } = mesh.userData.knobs[n], [c, s] = [Math.cos(by), Math.sin(by)];
     const { position, normal } = mesh.geometry.attributes;
     for (let i = from; i < to; i++) {
       const [px, py, nx, ny] = [position.getX(i) - x, position.getY(i) - y, normal.getX(i), normal.getY(i)];
-      position.setXY(i, x + px * c - py * s, y + px * s + py * c);
+      const [qx, qy] = [px * c - py * s, px * s + py * c];
+      position.setXYZ(i, x + qx, y + qy, position.getZ(i) + sx * (qx - px) + sy * (qy - py)); // 傾いた面に沿って回す
       normal.setXY(i, nx * c - ny * s, nx * s + ny * c);
     }
     // 透明のノブは、色に中での位置が入っていて、光はそこからたどる。位置も一緒に回し、数字だけが回って見えるようにする

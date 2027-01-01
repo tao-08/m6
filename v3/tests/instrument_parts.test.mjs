@@ -38,6 +38,24 @@ for (const [shape, guard, same] of [[1, 1, 10], [1, 2, undefined], [1, 4, 3], [3
   assert.equal(now, same, `gtShape ${shape} gtGuard ${guard}: 標準のノブ`);
 }
 
+// ノブの裾は、ふくらんだ胴や柄のあるピックガードにめり込まない
+for (const [pre, shape] of [['gt', 2], ['gt', 5], ['gt', 9], ['gt', 12], ['gt', 23], ['gt', 24], ['ba', 0]]) for (const kind of [7, 25, 26]) {
+  const own = Object.fromEntries(Object.entries(FaceParts.SHAPE_DEFAULTS[pre][shape] || {}).map(([name, v]) => [pre + name, v])); // 標準の姿
+  const m = make(pre, shape, { ...own, [`${pre}Knob`]: kind }), at = m.geometry.attributes.position, { knobs } = m.userData;
+  knobs.forEach(({ x, y, from, to, tilt: [sx, sy] }, n) => {
+    const above = (i) => at.getZ(i) - sx * (at.getX(i) - x) - sy * (at.getY(i) - y); // 傾いた面を水平に戻した高さ
+    let foot = Infinity;
+    for (let i = from; i < to; i++) foot = Math.min(foot, above(i));
+    for (let i = 0; i < at.count; i++) {
+      const far = Math.hypot(at.getX(i) - x, at.getY(i) - y);
+      if (far < 0.01 || far > 0.0125 || knobs.some((k) => i >= k.from && i < k.to)) continue; // 裾のまわりだけ。内側は空洞
+      const over = (above(i) - foot) * 1000;
+      assert.ok(over < 0.5 || over > 10, `${pre} ${shape} のノブ ${kind} の ${n + 1} 個目が ${over.toFixed(1)}mm めり込む`);
+    }
+  });
+}
+console.log('  ok   部品: ノブが胴にめり込まない');
+
 // Off は2進数の桁ごとに別々に変わる。弦は、ペグかブリッジが無ければ張れない
 {
   const { OFF, isOff, withOff, missing } = await import('../assets/instrument_stage.js');
