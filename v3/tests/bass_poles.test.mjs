@@ -71,10 +71,10 @@ for (const shape of SHAPES) {
 
 for (const shape of [2, 3, 5, 6, 7, 8, 11, 15]) {
   test(`磁石は弦の真下: ギター ${shape}`, () => {
-    for (const more of [{}, ...(F.PICKUP_SHAPES.includes(shape) ? [{ gtPuF: 3, gtPuR: 3 }] : [])]) {
+    for (const more of [{}, ...(shape === 3 ? [{ gtGuard: 1 }] : []), ...(F.PICKUP_SHAPES.includes(shape) ? [3, 7, 8, 9, 10].map((n) => ({ gtPuF: n, gtPuR: n })) : [])]) {
       const made = build('gt', shape, more);
       if (shape === 15) made.poles = made.poles.filter((q) => q.y === Math.min(...made.poles.map((v) => v.y))); // パシフィカのシングルは、弦より少し広い
-      assert.ok(made.poles.length >= 6, `磁石が ${made.poles.length} 個: ${JSON.stringify(more)}`);
+      assert.ok(made.poles.length >= (shape === 15 && more.gtPuR === 7 ? 3 : 6), `磁石が ${made.poles.length} 個: ${JSON.stringify(more)}`); // ワイドレンジは3つずつ2列
       assert.ok(worst(made) < 0.0004, `${JSON.stringify(more)}: ${worst(made).toFixed(4)} ずれている`);
     }
   });
