@@ -72,6 +72,10 @@ main.container:has(.pinball-app) { padding-top: 6px; }
 .pinball-rules dl div { padding: 6px 10px; background: var(--surface-2); border-radius: var(--r-sm); }
 .pinball-rules dt { font-size: var(--fs-sm); font-weight: 700; }
 .pinball-rules dd { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.pinball-rules__map { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: var(--r-sm); }
+.pinball-rules .tutorial__text { max-height: calc(100dvh - 200px); overflow-y: auto; overscroll-behavior: contain; } /* 長いページは本文だけ送る（下のボタンは固定） */
+.pinball-rules ol.pinball-rules__names { display: block; columns: 2; margin: 8px 0 0; padding-left: 1.8em; font-size: var(--fs-xs); }
+.pinball-rules__names li { margin: 0; }
 @media (pointer: coarse) { .pinball-rules .pinball-rules__keys { display: none; } }
 
 /* スマホでは左下の「戻る」ボタンが左のフリッパーに重なるので隠す */
