@@ -192,6 +192,14 @@
 .isim-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .isim-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 
+/* 「さらに表示」のモーダル: 題と3Dプレビューは残し、選ぶ欄だけを縦に送る */
+#isim-more-sheet[open] .modal__body { display: flex; flex-direction: column; max-height: calc(88dvh - 2px); box-sizing: border-box; }
+#isim-more-sheet .sheet__head { flex: none; }
+#isim-more-sheet .isim-stage { flex: none; height: 40dvh; min-height: 0; max-height: 360px; margin-bottom: 12px; }
+#isim-more-sheet .isim-stage > :not(canvas, .isim-stage__err) { display: none; }
+#isim-more-sheet .isim-stage canvas { visibility: visible; } /* 小窓をたたんでいても出す */
+#isim-more-sheet [data-more] { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+
 /* シェイプの標準の値。選択中の枠と重なっても見分けられるように、背景だけ変える */
 :is(.isim, [data-more]) .is-standard { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface)); }
 .isim-swatch.is-standard, .isim-toggle.is-standard { border-radius: var(--r-sm); }

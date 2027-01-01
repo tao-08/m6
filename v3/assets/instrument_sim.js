@@ -326,8 +326,12 @@ const isStandard = () => Object.entries(standardNow()).every(([key, value]) => p
 const standardOf = (key) => (key.endsWith('Shape') ? null : standardNow()[key]);
 const standardClass = (name, on) => (on ? `${name} is-standard` : name);
 
-/** 今のシェイプのノーマル仕様に戻す。貼ったステッカーは残す */
+/** 今の楽器にステッカーが貼ってあるか */
+const hasStickers = () => instrument !== 'kb' && Boolean(stickers?.list(instrument).length);
+
+/** 今のシェイプのノーマル仕様に戻し、貼ったステッカーもはがす */
 function resetParts() {
+  if (hasStickers()) stickers.load(instrument, []); // 登録済みのお気に入りの貼り方は変えない
   const standard = standardNow();
   for (const key of Object.keys(standard)) touched.delete(key);
   setParts(standard, false);
@@ -1395,14 +1399,33 @@ function brief(build, name) {
 }
 function openMore(group, build) {
   moreSheet.querySelector('.modal__title').textContent = group.querySelector('.isim-group__title').textContent;
-  const full = build()[0];
-  (full.querySelector('.isim-group__head') || full.querySelector('.isim-group__title')).remove(); // 見出しはモーダルの題と同じ
-  moreSheet.querySelector('[data-more]').replaceChildren(full);
+  // 選ぶと作り直す。開いた欄と、中のボタンでの絞り込みを今の値で出すため
+  const fill = () => {
+    const full = build()[0];
+    if (!full) return moreSheet.close();
+    (full.querySelector('.isim-group__head') || full.querySelector('.isim-group__title')).remove(); // 見出しはモーダルの題と同じ
+    moreSheet.querySelector('[data-more]').replaceChildren(full);
+  };
+  fill();
+  moreSheet.fill = fill;
+  // 3Dプレビューは1つだけなので、開いている間はモーダルへ移す。元の場所は高さを残す
+  slotEl.style.minHeight = `${slotEl.offsetHeight}px`;
+  moreSheet.querySelector('[data-more]').before(stageEl);
   openSheet(moreSheet);
 }
-// 選んだら閉じる（選ぶ処理は見本のボタンが先に済ませる）
-moreSheet.addEventListener('click', (e) => { if (e.target.closest('.isim-thumb, .isim-variant, .isim-swatch')) moreSheet.close(); });
-moreSheet.addEventListener('close', () => moreSheet.querySelector('[data-more]').replaceChildren());
+// 選んでも閉じない。選ぶ処理は見本のボタンが先に済ませる
+moreSheet.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-more] button');
+  if (!button) return;
+  const index = [...moreSheet.querySelectorAll('[data-more] button')].indexOf(button);
+  moreSheet.fill();
+  moreSheet.querySelectorAll('[data-more] button')[index]?.focus({ preventScroll: true });
+});
+moreSheet.addEventListener('close', () => {
+  moreSheet.querySelector('[data-more]').replaceChildren();
+  slotEl.prepend(stageEl);
+  slotEl.style.minHeight = '';
+});
 
 /* ----- ピックアップ ----- */
 const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック'];
@@ -1541,7 +1564,7 @@ function leftyToggle() {
 /** シェイプの欄。見出しの横に左利きの切り替えと、ノーマル仕様へ戻すボタンを置く */
 function shapeSection(key) {
   const group = shapeGroup('シェイプ', key);
-  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard(), on: { click: resetParts } },
+  const reset = el('button', { type: 'button', class: 'btn btn--sm', disabled: isStandard() && !hasStickers(), on: { click: resetParts } },
     el('span', { class: 'icon icon--sm', 'aria-hidden': 'true', text: 'restart_alt' }), 'リセット');
   const actions = instrument === 'kb' ? reset : el('div', { class: 'isim-group__actions' }, leftyToggle(), reset);
   group.firstChild.replaceWith(el('div', { class: 'isim-group__head' }, group.firstChild.cloneNode(true), actions));
