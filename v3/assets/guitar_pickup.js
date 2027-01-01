@@ -16,7 +16,7 @@ export function poleHole(b, x, y, z, r, seg = 12) {
  * 寄って見るときの、すり割りのポールピースのネジ。短い筒の上が丸い山で、溝も山に沿う（部品単体と、ハムを斜めから写した写真）
  * foot = 筒の下の端、z = 山のすその高さ、r = 半径（頭の直径は 0.203 インチ = 5.2mm）
  */
-export function poleScrew(b, x, y, foot, z, r, hex, turn, look) {
+export function poleScrew(b, x, y, foot, z, r, hex, turn, look, slot = darker(hex, 0.45)) { // slot = 溝の色
   const rise = r * 0.42; // 山の高さは写真から見た推測
   const ball = (r * r + rise * rise) / (2 * rise);
   const dome = (d) => z + rise - ball + Math.sqrt(ball * ball - d * d);
@@ -26,8 +26,9 @@ export function poleScrew(b, x, y, foot, z, r, hex, turn, look) {
   const { position } = cut.attributes;
   for (let k = 0; k < position.count; k++) position.setZ(k, dome(Math.min(r, Math.hypot(position.getX(k), position.getY(k)))) + 0.00012);
   cut.computeVertexNormals();
-  b.add(cut.rotateZ(turn).translate(x, y, 0), darker(hex, 0.45), { finish: 'metal' });
+  b.add(cut.rotateZ(turn).translate(x, y, 0), slot, { finish: 'metal' });
 }
+const SLOT = '#1d1a18'; // 寄って見るときの、ポールピースの溝の色
 /** 6つの磁石を同じ間隔に並べた横の位置。デフォルメなど、弦の位置を使わないとき */
 const evenPoles = (x, step) => Array.from({ length: 6 }, (_, i) => x + (i - 2.5) * step);
 /** 寄って見るときの、溝の無い丸い棒の頭。天面は平ら（ハムのもう片方の列と、シングルの磁石の写真）。角の丸みは細すぎて、描くと光る点になる */
@@ -39,8 +40,10 @@ export function poleSlug(b, x, y, z, up, r, hex) {
  * ----- 選んだピックアップ -----
  * gtPuF・gtPuC・gtPuR が 0 の位置は形のまま。2つの形の「センター」は、0 が「なし」
  */
-const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail', 'offset']; // gtPuF などの番号 → 種類（offset = ジャズマスター）
-export const PICKUP_SIZES = { single: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02], offset: [0.098, 0.045] }; // [幅, 高さ]
+const PICKUP_TYPES = [null, null, 'single', 'hum', 'p90', 'tron', 'rail', 'range', 'jaguar', 'dogear', 'offset', 'capped']; // gtPuF などの番号 → 種類（capped = カバー付きシングル、range = ワイドレンジ、dogear = P-90 ドッグイヤー、offset = ジャズマスター）
+/** カバー付きシングルだけで選べる色（gtPuColor の 8 から）: ベージュ・赤・青・金・銀。金と銀はパーツと同じ色 */
+export const CAP_COLORS = ['#d8c19c', '#b3262b', '#2f5fae', '#d2ab4c', METAL];
+export const PICKUP_SIZES = { single: [0.078, 0.019], capped: [0.078, 0.019], hum: [0.07, 0.038], p90: [0.085, 0.035], tron: [0.07, 0.037], rail: [0.082, 0.02], range: [78 * MM, 37 * MM], offset: [0.0892, 0.04], jaguar: [84.5 * MM, 20.3 * MM], dogear: [86 * MM, 41 * MM] }; // [幅, 高さ]
 /**
  * 位置（0 フロント, 1 センター, 2 リア。ベースは 0 と 2）の色の番号。フロントは PuColor。
  * ほかの位置の PuColorC・PuColorR は 0 ならフロントと同じ（前に保存した分）、7 は種類ごとの標準
@@ -49,16 +52,19 @@ export function puColorOf(p, slot, pre = 'gt') {
   const own = slot ? p[`${pre}PuColor${slot === 1 ? 'C' : 'R'}`] || 0 : 0;
   return own === 7 ? 0 : own || p[`${pre}PuColor`] || 0;
 }
-/** ジャズマスターの金属のカバー。磁石は、低い弦の3つが上、高い弦の3つが下。hex = 金属でない色を選んだとき */
-export function offsetCover(b, x, y, wide, tall, { front, metal, detail, moats, hex = null }) {
-  const look = hex ? { finish: 'plastic' } : undefined;
-  b.add(roundPlate(wide, tall, 0.004, 0.01, x, y, front + 0.008), darker(hex || metal, 0.2), look);
-  b.add(roundPlate(wide - 0.004, tall - 0.004, 0.003, 0.0014, x, y, front + 0.018), hex || metal, look);
-  for (const [i, dx] of [-0.36, -0.22, -0.08, 0.08, 0.22, 0.36].entries()) {
-    const [px, py] = [x + dx * wide, y + (i < 3 ? 0.23 : -0.23) * tall];
-    if (moats) poleHole(b, px, py, front + 0.0197, 0.0027);
-    else b.add(circle(0.003, px, py, front + 0.0197, detail > 1 ? 12 : 6), darker(metal, 0.25)); // ネジの周りの穴
-    slotScrew(b, px, py, front + 0.02, 0.0022, metal, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+/**
+ * ワイドレンジ（テレキャスター・カスタムとデラックスの、金属のカバーの大きなハム）。磁石そのものがすり割りのネジで、低い弦の3つが上、高い弦の3つが下に頭を出す。
+ * 頭は丸い山で、カバーの面から少し出る。まわりの穴は 5.5mm ほどで細く暗い（Mojotone と、フェンダーの復刻・Thomann の接写）
+ */
+export function rangeCover(b, x, y, wide, tall, { front, metal, detail, high = 0.0194, xs = evenPoles(x, wide * 0.14) }) {
+  const top = front + high, soft = 1.5 * MM;
+  b.add(coverPlate(wide, tall, 0.004, top - front - 0.008 - soft, soft, 0, x, y, front + 0.008, 0, detail > 2 ? 10 : 4), metal);
+  const pole = mixColor(darker(METAL, 0.16), '#c9a878', 0.14); // 銅の入った磁石（キュニフェ）は、カバーより少し暗く黄みがある
+  for (const [i, px] of xs.entries()) {
+    const py = y + (i < 3 ? 0.23 : -0.23) * tall;
+    poleHole(b, px, py, top + 0.0002, 2.75 * MM, 24);
+    if (b.near) poleScrew(b, px, py, top, top + 0.0005, 2.4 * MM, pole, 0.9 + i * 0.25, undefined, SLOT);
+    else slotScrew(b, px, py, top + 0.0004, 0.0024, pole, 0.9 + i * 0.25, detail > 1 ? 10 : 6);
   }
 }
 export const PICKUP_RINGS = { 2: '#f3e9cc', 6: DARK, 8: DARK, 9: '#f3e9cc', 11: '#f3e9cc', 21: DARK, 22: DARK }; // ハムの周りに枠を付ける形
@@ -99,8 +105,11 @@ export const pickupSpot = (r, u) => r && [(r[0] + r[2] / 2) * u, -(r[1] + r[3] /
 const P90_STEP = 0.116; // P90 の磁石の間隔（幅に対する割合）。実物は幅86mmに10mm
 /** 選んだ枠なしのピックアップ1つ分の、脇のネジの位置 [x, y] */
 export function pickupScrewSpots(kind, x, y, [w] = PICKUP_SIZES[kind]) {
-  if (kind === 'tron' || kind === 'offset') return [];
+  if (kind === 'tron' || kind === 'jaguar' || kind === 'dogear') return []; // ジャガーとドッグイヤーは本体と一緒に描く
+  if (kind === 'offset') return [-1, 1].flatMap((sx) => [-1, 1].map((sy) => [x + sx * 0.0196, y + sy * 0.022])); // 上下の耳
   if (kind === 'p90') return [[x - w * P90_STEP, y], [x + w * P90_STEP, y]]; // 2・3弦と4・5弦の間
+  if (kind === 'range') return [[x - w / 2 - 0.0045, y - 0.0075], [x - w / 2 - 0.0045, y + 0.0075], [x + w / 2 + 0.0045, y]]; // 片側に2つ、反対側に1つ
+  if (kind === 'capped') return [[x - w / 2 - 0.0035, y], [x + w / 2 + 0.0035, y]]; // ふたの外
   const at = kind === 'single' || kind === 'rail' ? w / 2 - 0.005 : w / 2 + 0.0045;
   return [[x - at, y], [x + at, y]];
 }
@@ -265,16 +274,69 @@ export function coveredPickup(b, hum, x, y, w, h, { front, metal }) {
   b.add(roundPlate(w - 0.0145, h - 0.0025, h / 2 - 0.0015, 0.01, x, y, front + 0.0012), cover);
   for (const s of [-1, 1]) screw(s * (w / 2 - 0.004));
 }
-/** ジャズマスターのピックアップ。角の丸いプラスチックのふたに丸い穴が6つ、上下の縁の下からネジ留めの丸い耳が出る。ear = 耳の上の面 */
-export function earedCover(b, x, y, w, h, front, ear, detail, xs = evenPoles(x, 10 * MM)) { // xs = 磁石の横の位置
+/**
+ * ジャガーのピックアップ。平たい台の上に角の丸いふたが立ち、長い辺の外を、ギザ歯の付いた金属の板（クロー）がはさむ。
+ * 寸法は Bare Knuckle の図面: 台 84.5 × 20.3、ふた 67、クロー 62、磁石の端から端 52.2、ネジ 77.25mm、歯は高い弦の2つだけ低い。
+ * tab = 台の上の面、top = ふたの上の面（後で GUARD_DROP だけ下がる）。ふたの高さと歯の深さは、ユーザーの写真と offset-guitars.com の The Claws の写真から見た推測
+ */
+function jaguarPickup(b, { x, y, turn = 0, tab, top, xs }, { front, metal, detail, screws, hex }) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const at = (dx, dy) => [x + dx * cos - dy * sin, y + dx * sin + dy * cos];
+  const plastic = { finish: 'plastic' };
+  const [long, wide] = PICKUP_SIZES.jaguar;
+  b.add(coverPlate(long, wide - 0.5 * MM, wide / 2, tab - front - 0.0005, 0.0005, 0, x, y, front, turn, detail > 2 ? 10 : 4), hex, plastic);
+  b.add(coverPlate(67 * MM, 18.1 * MM, 4.5 * MM, top - front - 0.008 - 1.1 * MM, 1.1 * MM, 0, x, y, front + 0.008, turn, detail > 2 ? 8 : 3), hex, plastic);
+  const poles = turn || !xs ? evenPoles(0, 52.2 / 5 * MM).map((d) => at(d, 0)) : xs.map((px) => [px, y]);
+  for (const [px, py] of poles) {
+    poleHole(b, px, py, top + 0.0001, 2.9 * MM);
+    b.add(circle(2.4 * MM, px, py, top + 0.0003, detail > 2 ? 20 : 8), '#8d9096', { finish: 'metal' });
+  }
+  if (detail > 1) for (const side of [-1, 1]) {
+    const [foot, notch] = [front - 11.8 * MM, top - 6.6 * MM];
+    const teeth = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].flatMap((i) => {
+      const [mid, high] = [i * 52.2 / 5 * MM, top - (i > 1 ? 2.9 : 0.9) * MM];
+      return [[mid - 2.2 * MM, high], [mid + 2.2 * MM, high], ...(i < 2 ? [[mid + 5.22 * MM, notch]] : [])];
+    });
+    const claw = new THREE.Shape([[-31 * MM, foot], [-31 * MM, notch], ...teeth, [31 * MM, notch], [31 * MM, foot]].reverse().map((q) => new THREE.Vector2(...q)));
+    b.add(new THREE.ExtrudeGeometry(claw, { depth: 0.8 * MM, bevelEnabled: false }).rotateX(PI / 2).translate(0, side * 9.75 * MM + 0.4 * MM, 0).rotateZ(turn).translate(x, y, 0), METAL, { finish: 'metal' });
+  }
+  if (detail > 1) b.add(box(62 * MM, 20.3 * MM, 0.8 * MM).rotateZ(turn).translate(x, y, front - 12 * MM), METAL, { finish: 'metal' }); // 胴の中で、左右の歯の板をつなぐ底
+  for (const s of screws ? [-1, 1] : []) {
+    const [px, py] = at(s * 77.25 / 2 * MM, 0);
+    poleHole(b, px, py, tab + 0.0001, 2.1 * MM);
+    mountScrew(b, () => domeScrew(b, px, py, tab + 0.0004, 1.6 * MM, darker(metal, 0.08), 0.4 + s, detail));
+  }
+}
+/**
+ * P-90 ドッグイヤー。穴に沈めず胴の上に載せ、左右の三角の耳をネジで留める。
+ * 寸法は Hosco の図面: 全長 119、ふた 86 × 41、高さ 11、耳の厚み 2、ネジ 97mm（Bare Knuckle の図面も 41・97・11.1mm）。ear = 耳の上の面、top = ふたの上の面（後で GUARD_DROP だけ下がる）
+ */
+function dogEar(b, { x, y, ear, top, xs = evenPoles(x, 10 * MM) }, { front, metal, detail, screws, hex }) {
   const fine = detail > 2;
-  const hex = '#ebe3c5';
+  const plastic = hex === metal ? undefined : { finish: 'plastic' };
+  const root = front - 0.005; // 表の丸い胴でも浮かないように、胴の中まで伸ばす
+  const tip = new THREE.Shape().absarc(47.9 * MM, 0, 11.6 * MM, -PI / 4, PI / 4).absarc(40.5 * MM, 12.5 * MM, 8 * MM, PI / 4, PI / 2).lineTo(38 * MM, 20.5 * MM).lineTo(38 * MM, -20.5 * MM).absarc(40.5 * MM, -12.5 * MM, 8 * MM, -PI / 2, -PI / 4);
+  for (const s of [0, PI]) b.add(smoothExtrude(tip, { depth: ear - root, bevelEnabled: false, curveSegments: fine ? 10 : 4 }).rotateZ(s).translate(x, y, root), hex, plastic);
+  const soft = 1.8 * MM;
+  b.add(coverPlate(86 * MM, 41 * MM, 3.4 * MM, top - root - soft, soft, 0, x, y, root, 0, fine ? 8 : 3), hex, plastic);
+  for (const [i, px] of xs.entries()) {
+    poleHole(b, px, y, top + 0.0002, 2.75 * MM);
+    if (b.near) poleScrew(b, px, y, top - 0.0001, top + 0.0004, 0.0026, METAL, 0.3 + i * 0.6);
+    else slotScrew(b, px, y, top + 0.0003, 0.0022, METAL, 0.3 + i * 0.6, detail > 1 ? 10 : 6);
+  }
+  if (screws) for (const s of [-1, 1]) mountScrew(b, () => domeScrew(b, x + s * 48.5 * MM, y, ear + 0.0003, 2.4 * MM, darker(metal, 0.08), 0.5 + s, detail));
+}
+const EARED = '#ebe3c5'; // ジャズマスターのふたの標準の色
+/** ジャズマスターのピックアップ。角の丸いプラスチックのふたに丸い穴が6つ、上下の縁の下からネジ留めの丸い耳が出る。ear = 耳の上の面 */
+export function earedCover(b, x, y, w, h, front, ear, detail, xs = evenPoles(x, 10 * MM), hex = EARED) { // xs = 磁石の横の位置
+  const fine = detail > 2;
   const high = front + 0.016; // 上の面。後で GUARD_DROP だけ下がる
-  b.add(fine ? roundPlate(w, h, 4 * MM, 0.008 - 2.4 * MM, x, y, high - 0.008, 0, 1.2 * MM) : roundPlate(w, h, 4 * MM, 0.008, x, y, high - 0.008), hex, { finish: 'plastic' });
+  const root = front - 0.005; // 耳とふたは胴の中まで伸ばす。表の丸い胴でも浮かない
+  b.add(fine ? roundPlate(w, h, 4 * MM, high - root - 2.4 * MM, x, y, root, 0, 1.2 * MM) : roundPlate(w, h, 4 * MM, high - root, x, y, root), hex, { finish: 'plastic' });
   for (const s of [-1, 1]) for (const side of [-1, 1]) { // 耳
     const r = 6 * MM;
     const tab = new THREE.Shape().moveTo(r, -3 * MM).absarc(0, 0, r, 0, PI).lineTo(-r, -3 * MM);
-    b.add(new THREE.ExtrudeGeometry(tab, { depth: 1.2 * MM, bevelEnabled: false, curveSegments: fine ? 12 : 5 }).rotateZ(s > 0 ? 0 : PI).translate(x + side * 0.22 * w, y + s * (h / 2 + 0.3 * MM), ear - 1.2 * MM), '#e3dabb', { finish: 'plastic' });
+    b.add(new THREE.ExtrudeGeometry(tab, { depth: ear - root, bevelEnabled: false, curveSegments: fine ? 12 : 5 }).rotateZ(s > 0 ? 0 : PI).translate(x + side * 0.22 * w, y + s * (h / 2 + 0.3 * MM), root), hex === EARED ? '#e3dabb' : hex, { finish: 'plastic' });
   }
   for (let i = 0; i < 6; i++) {
     const at = xs[i];
@@ -376,8 +438,8 @@ export function magnet(b, x, y, z, hex, detail) {
   if (detail > 1) b.add(circle(0.0028, x, y, z, 10), '#3f4046');
   b.add(circle(0.0022, x, y, z + 0.0006, detail > 1 ? 10 : 6), hex);
 }
-/** 金属のカバーのハム。縁は一段落として丸く見せ、ネジ式のポールピースを片側に1列並べる（side = 1 でネック側、-1 でブリッジ側） */
-export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = evenPoles(x, w * 0.135)) { // foot = 枠の穴の底まで届かせる、側面の足し。xs = ポールピースの横の位置
+/** 金属のカバーのハム。縁は一段落として丸く見せ、ネジ式のポールピースを2列並べる（ユーザー指示。実物は片側だけが多い）。rows = 1 なら片側だけで、side = 1 でネック側、-1 でブリッジ側 */
+export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = evenPoles(x, w * 0.135), rows = 2) { // foot = 枠の穴の底まで届かせる、側面の足し。xs = ポールピースの横の位置
   const [tw, th, top] = [w - 0.0036, h - 0.0036, z + 0.0085];
   if (b.near) { // 打ち出しの板なので、側面から天面まで1つの丸みでつながる
     const [a, c, r, soft] = [w / 2 - 0.0045, h / 2 - 0.0045, 0.0045, 0.002];
@@ -389,15 +451,15 @@ export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = e
     b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), darker(hex, 0.18));
     b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
   }
-  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.3);
-  for (let i = 0; i < 6; i++) {
-    const [px, py] = [xs[i], y + side * h * 0.23];
+  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.16);
+  for (const s of rows > 1 ? [side, -side] : [side]) for (let i = 0; i < 6; i++) {
+    const [px, py] = [xs[i], y + s * h * 0.23];
     poleHole(b, px, py, top + 0.0016, 0.0031);
-    if (b.near) { poleScrew(b, px, py, top + 0.0012, top + 0.0017, 0.0026, pole, 0.4 + i * 0.5); continue; }
+    if (b.near) { poleScrew(b, px, py, top + 0.0012, top + 0.0017, 0.0026, pole, 0.4 + i * 0.5 + s, undefined, SLOT); continue; }
     slotScrew(b, px, py, top + 0.0019, 0.0023, pole, 0.4 + i * 0.5, detail > 1 ? 10 : 6);
   }
 }
-/** むき出しの2列のコイル。片方はすり割りのネジ、もう片方は丸い頭で、どちらも金具の色によらず銀（side はネジの側） */
+/** むき出しの2列のコイル。どちらの列もすり割りのネジ（ユーザー指示。実物は片方が丸い頭のものが多い）で、金具の色によらず銀。side = 先に描く側 */
 export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = evenPoles(x, w * 0.142)) {
   if (foot) { // 寄って見るとき。巻き線は黒いテープで巻かれ、つばより 1mm ほど細い。2つのつばの間は谷になる。foot = つばの上の面から底まで
     const top = z + 0.004;
@@ -408,9 +470,8 @@ export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = 
       lid(b, w, tall, tall / 2 - 0.0001, x, cy, top - 0.0022, top, coils[i]);
       for (let k = 0; k < 6; k++) {
         const px = xs[k];
-        poleHole(b, px, cy, top + 0.0002, i ? 0.0028 : 0.0031, 10); // すき間は写真で 0.3mm 前後
-        if (i === 0) poleScrew(b, px, cy, top - 0.0002, top + 0.0003, 0.0026, METAL, 0.4 + k * 0.5);
-        else poleSlug(b, px, cy, top, 0.0005, 0.0025, METAL);
+        poleHole(b, px, cy, top + 0.0002, 0.003, 10); // すき間は写真で 0.3mm 前後
+        poleScrew(b, px, cy, top - 0.0002, top + 0.0003, 0.0026, darker(METAL, 0.08), 0.4 + k * 0.5 + s, undefined, SLOT);
       }
       // 巻き始めの銅線がのぞく、片側の端の穴
       for (const [r, up, hex] of [[0.0013, 0.0002, DEEP], [0.0009, 0.0004, '#a5613a']]) b.add(circle(r, Math.min(x - w * 0.437, xs[0] - 0.0046), cy, top + up, 8), hex, { finish: 'matte' });
@@ -422,7 +483,7 @@ export function openCoils(b, x, y, w, h, z, coils, side, detail, foot = 0, xs = 
     b.add(roundPlate(w, h * 0.42, h * 0.2, 0.004, x, y + s * h * 0.235, z), coils[i]);
     for (let k = 0; k < 6; k++) {
       const [px, py] = [xs[k], y + s * h * 0.235];
-      if (i === 0 && detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, METAL, 0.4 + k * 0.5);
+      if (detail > 1) slotScrew(b, px, py, z + 0.0044, 0.0022, METAL, 0.4 + k * 0.5 + s);
       else b.add(circle(0.0022, px, py, z + 0.0044, detail > 1 ? 8 : 6), METAL);
     }
   });
@@ -531,30 +592,38 @@ export function filterTron(b, x, y, w, h, front, hex, screws, metal, detail, fin
   if (screws && base !== false) for (const sx of [-1, 1]) for (const sy of [-1, 1]) mountScrew(b, () => clear ? domeScrew(b, x + sx * (bw / 2 - 0.0042), y + sy * (bh / 2 - 0.0042), seat + 0.0003, 0.0021, darker(metal, 0.08), sx * sy * 0.8, detail) : slotScrew(b, x + sx * (bw / 2 - 0.0035), y + sy * (bh / 2 - 0.0035), seat + 0.0003, 0.0017, fastener(b, darker(metal, 0.18)), sx * sy * 0.8, fine ? 20 : 8));
 }
 /** 選んだ種類のピックアップ */
-export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_SIZES[kind] }, { front, metal, detail, overGuard, moats, xs }) { // xs = 弦の横の位置（ハムだけが使う）、size = もとから P90 の付く形の大きさ
+export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_SIZES[kind] }, { front, metal, detail, overGuard, moats, xs, floating }) { // xs = 弦の横の位置、size = もとから P90 の付く形の大きさ
   const [w, h] = size;
   const near = Boolean(moats); // 溝まで描く
-  const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1, offset: 1 }[kind];
-  const oil = p.gtPuColor === 6; // ハムとフィルタートロンは金属のカバー、ほかはカバーの色
-  const tone = (oil ? (kind === 'hum' || kind === 'tron' ? 1 : 4) : p.gtPuColor) || auto;
-  const hex = oil ? OIL : [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
+  const auto = { single: 4, rail: 2, hum: PICKUP_BLACK_HUM.includes(p.gtShape) ? 2 : 1, p90: 5, tron: 1, range: 1, offset: 5, jaguar: 4, dogear: 2, capped: 2 }[kind];
+  const oil = p.gtPuColor === 6, extra = kind === 'capped' && CAP_COLORS[p.gtPuColor - 8]; // ハムとフィルタートロンは金属のカバー、ほかはカバーの色
+  const tone = (oil ? (kind === 'hum' || kind === 'tron' ? 1 : 4) : p.gtPuColor < 7 && p.gtPuColor) || auto;
+  const hex = oil ? OIL : extra || [null, metal, DARK, DARK, '#f4f2ee', '#efe4c2'][tone];
   const cream = '#efe4c2';
   const covered = tone === 1;
   const mark = covered || tone >= 4 ? DARK : METAL; // 磁石の色
   const screws = p.screws && detail > 1;
   const dot = (dx, dy, z, r = 0.003) => b.add(circle(r, x + dx * Math.cos(turn) - dy * Math.sin(turn), y + dx * Math.sin(turn) + dy * Math.cos(turn), front + z, 8), mark);
   const row = (dy, z) => { for (let i = 0; i < 6; i++) dot((i - 2.5) * w * 0.128, dy, z); };
-  const small = kind === 'single' || kind === 'rail';
-  const up = near && ring && kind === 'single' ? 0.004 : 0; // 枠に沈まないように上げる
-  const [bw, corner, gap] = kind === 'p90' && covered ? [0.072, 0.0055, 0.0009] : [w, small ? h / 2 - 0.0005 : kind === 'p90' ? 0.0085 : covered ? 0.0055 : 0.004, small ? 0.0007 : kind === 'p90' ? 0.0006 : covered ? 0.0009 : 0.0013];
+  const small = ['single', 'rail', 'jaguar', 'capped'].includes(kind);
+  const up = near && ring && (kind === 'single' || kind === 'capped') ? 0.004 : 0; // 枠に沈まないように上げる
+  const [bw, corner, gap] = kind === 'p90' && covered ? [0.072, 0.0055, 0.0009] : [w, small ? h / 2 - 0.0005 : kind === 'p90' ? 0.0085 : covered ? 0.0055 : 0.004, small ? 0.0007 : kind === 'p90' || kind === 'offset' ? 0.0006 : covered ? 0.0009 : 0.0013];
   const hole = near && ring && !turn && ring.h > h + gap * 2 + 0.001 ? [bw + gap * 2, h + gap * 2, corner + gap] : null;
   if (hole) moats.push({ x, y, w: hole[0], h: hole[1], r: hole[2], gap: 0.003, fill: true, open: kind === 'hum' && !covered }); // 底は枠の下まで広げる
-  if (ring) pickupRing(b, x, y, kind === 'p90' ? 0.098 : 0.09, ring.h, front + (near ? 0.0065 : 0.004), ring.color, screws, metal, hole);
-  else if (near && kind !== 'tron') moats.push({ x, y, w: bw, h, r: corner, gap, turn });
-  if (kind === 'offset') offsetCover(b, x, y, w, h, { front, metal, detail, moats, hex: covered ? null : hex });
-  if (kind === 'single' && covered) { // 金属のカバーは、磁石の見えない筒形（リップスティック）
-    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0075, 0.0025, 0.002, x, y, front + up + 0.008, turn), darker(metal, 0.18)); // 縁を丸め、上を少し膨らませる
-    b.add(coverPlate(w - 0.004, h - 0.005, h / 2 - 0.003, 0.0014, 0, 0.002, x, y, front + up + 0.018, turn), metal);
+  if (ring) pickupRing(b, x, y, { p90: 0.098, jaguar: 0.106 }[kind] || 0.09, ring.h, front + (near ? 0.0065 : 0.004), ring.color, screws, metal, hole);
+  else if (near && kind !== 'tron' && kind !== 'dogear') moats.push({ x, y, w: bw, h, r: corner, gap, turn });
+  const low = PICKUP_HUM_SHAPES.includes(p.gtShape); // 弦の低い形。大きなピックアップは低くして、弦に当てない
+  if (kind === 'range') rangeCover(b, x, y, w, h, { front, metal: hex, detail, high: low ? 0.0168 : undefined, xs });
+  if (kind === 'offset') earedCover(b, x, y, w, h, front, front + (overGuard(x, y) ? 0.0131 : 0.0044), detail, xs, p.gtPuColor ? hex : undefined);
+  if (kind === 'jaguar') jaguarPickup(b, { x, y, turn, tab: front + (ring ? 0.0156 : overGuard(x, y) ? 0.0122 : 0.0024), top: front + (ring ? 0.018 : 0.0197), xs }, { front, metal, detail, screws, hex });
+  if (kind === 'dogear') {
+    const on = !floating && [-1, 1].some((s) => [0, 48.5].some((d) => overGuard(x + s * d * MM, y))); // 耳はふたと一体なので、片方でも板に載れば両方を板の高さに。浮かせた板は、耳の上をまたぐ
+    dogEar(b, { x, y, ear: front + (on ? 0.0131 : 0.0025), top: front + (low ? 0.0165 : 0.0201), xs }, { front, metal, detail, screws, hex });
+  }
+  if (kind === 'capped') { // 磁石の見えない、両端の丸いふた
+    const resin = [DARK, '#f4f2ee', cream, ...CAP_COLORS.slice(0, 3)].includes(hex);
+    const soft = resin ? 0.0007 : 0.0045; // 縁の丸み。上は平ら
+    b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0114 - soft, soft, 0, x, y, front + up + 0.008, turn, detail > 2 ? 12 : 6), hex, resin ? { finish: hex === DARK ? 'matte' : 'plastic' } : undefined); // 黒はつや消し（ユーザーの写真）
   } else if (kind === 'single') {
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0068, 0.0012, 0, x, y, front + up + 0.008, turn, 10), hex); // 縁を丸める
     for (let i = 0; i < 6; i++) {
@@ -568,7 +637,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     if (near) for (const s of [-1, 1]) b.add(new THREE.PlaneGeometry(w * 0.78 + 0.0012, h * 0.13 + 0.0012).rotateZ(turn).translate(x - s * h * 0.22 * Math.sin(turn), y + s * h * 0.22 * Math.cos(turn), front + 0.0192), DEEP, { finish: 'matte' }); // 棒の通る穴とのすき間
     for (const s of [-1, 1]) b.add(box(w * 0.78, h * 0.13, 0.0024).rotateZ(turn).translate(x - s * h * 0.22 * Math.sin(turn), y + s * h * 0.22 * Math.cos(turn), front + 0.0198), bar);
   }
-  if (kind === 'p90' && covered) coveredHum(b, x, y, 0.072, h, front + 0.01, metal, side * 0.2, detail); // 金属のカバーはハムと同じ形
+  if (kind === 'p90' && covered) coveredHum(b, x, y, 0.072, h, front + 0.01, metal, side * 0.2, detail, 0, undefined, 1); // 金属のカバーはハムと同じ形
   else if (kind === 'p90') { // 石けん形のカバーに、すり割りのネジが1列
     b.add(roundPlate(w, h, 0.0085, 0.0105, x, y, front + 0.007), darker(hex, 0.12));
     b.add(roundPlate(w - 0.0035, h - 0.0035, 0.007, 0.0015, x, y, front + 0.0175), hex);
@@ -589,9 +658,12 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
     }
   }
   if (kind === 'tron') filterTron(b, x, y, w, h, front, hex, screws, metal, detail, undefined, tronBase(p, metal));
-  if (screws && (!ring || kind === 'p90')) for (const [sx, sy] of pickupScrewSpots(kind, x, y, size)) { // P90 のネジは上の面なので、枠があっても描く
-    const z = front + up + (kind === 'p90' ? 0.0196 : kind === 'rail' || (kind === 'single' && covered) ? 0.0195 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
+  const plated = kind === 'capped' && turn && p.gtShape === 1; // テレキャスターのリアは、駒の板のネジが留める
+  if (screws && !plated && (!ring || kind === 'p90')) for (const [ax, ay] of pickupScrewSpots(kind, x, y, size)) { // P90 のネジは上の面なので、枠があっても描く
+    const [sx, sy] = [x + (ax - x) * Math.cos(turn) - (ay - y) * Math.sin(turn), y + (ax - x) * Math.sin(turn) + (ay - y) * Math.cos(turn)];
+    const z = front + up + (kind === 'p90' ? 0.0196 : kind === 'rail' ? 0.0195 : kind === 'single' ? 0.0167 : overGuard(sx, sy) ? 0.0127 : 0.0045); // 脇のネジは、板の上か胴の上
     if (kind === 'p90') poleHole(b, sx, sy, z - 0.0003, 0.0022); // 取り付けのネジは、奥まった穴の底に見える
+    if (kind === 'offset') { mountScrew(b, () => domeScrew(b, sx, sy, z + 0.0005, 2.2 * MM, darker(metal, 0.08), sx * 1700 + sy * 900, detail)); continue; }
     mountScrew(b, () => slotScrew(b, sx, sy, z, kind === 'p90' && b.near ? 0.0016 : 0.0018, fastener(b, darker(metal, 0.22)), 0));
   }
 }

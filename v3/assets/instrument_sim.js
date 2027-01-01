@@ -15,9 +15,9 @@ import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, standardKnob, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith, knobColorAt, knobColorsWith, tipAt, tipsWith } from './guitar_choice.js';
 import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
-import { puColorOf, PICKUP_BLACK_HUM } from './guitar_pickup.js';
+import { puColorOf, CAP_COLORS, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
-import { GUITARS, BASSES, curvesOf } from './guitar_shapes.js';
+import { GUITARS, BASSES, curvesOf, bodyOf } from './guitar_shapes.js';
 import { pinKind } from './guitar_strap.js';
 import { buildInstrument } from './instrument_build.js';
 import { createStickers, unfold, SIZE } from './instrument_stickers.js';
@@ -514,6 +514,10 @@ const THUMB_KEYS = {
 
 function optionThumb(key, val, focus, looks = null) {
   const pre = instrument;
+  if (['gtPuF', 'gtPuR'].includes(key) && !val) { // ピックガードを外して写すと、ジャガーはジャズマスターに、テレキャスターのカスタムとデラックスは普通の型になるので、標準を番号で指定する
+    if (parts.gtShape === 3 && parts.gtGuard === 1) val = 8;
+    if (parts.gtShape === 1 && (parts.gtGuard === 2 || (parts.gtGuard === 4 && key === 'gtPuF'))) val = 7;
+  }
   const name = key.slice(2);
   const knobKindAt = (guard) => curvesOf({ ...parts, real: true, [`${pre}Guard`]: guard }, pre === 'ba')?.knobKind;
   const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
@@ -1336,9 +1340,11 @@ const sameAsStandard = (pre, title) => {
   if (title === 'ストラップピン') return { dish: 1, small: 2, lock: 4 }[pinKind({ ...parts, [`${pre}Fit`]: 0 }, pre)];
   const slot = ['フロント', 'センター', 'リア'].findIndex((name) => title === `${name}ピックアップ`);
   if (slot < 0 || !c.pickups?.length) return undefined;
-  const route = c.pickups[slot === 2 ? c.pickups.length - 1 : slot];
+  const now = pre === 'gt' ? bodyOf({ ...parts, real: true }, false).curves : c; // ジャガーやテレキャスターのデラックスは、同じ形でもピックアップが違う
+  const own = (parts.gtGuard === 2 && now.largeGuard?.pickups) || now.pickups;
+  const route = own[slot === 2 ? own.length - 1 : slot];
   const kind = route?.[5] || 'single';
-  return (pre === 'gt' ? { single: 2, pill: 2, ring: 3, ringd: 3, bare: 3, open: 3, slab: 3, p90: 4, tron: 5 } : { split: 2, box: 5 })[kind];
+  return (pre === 'gt' ? { single: 2, pill: 2, ring: 3, ringd: 3, bare: 3, open: 3, slab: 3, p90: 4, tron: 5, range: 7, jaguar: 8, eared: 10 } : { split: 2, box: 5 })[kind];
 };
 /** 標準にしかない部品の名前。形の名前を使う */
 const standardName = (pre, title) => {
@@ -1430,15 +1436,17 @@ moreSheet.addEventListener('close', () => {
 });
 
 /* ----- ピックアップ ----- */
-const PICKUP_TONE_NAMES = ['標準', '金属カバー', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック'];
+const PICKUP_TONE_NAMES = ['標準', '金属', '黒', 'ゼブラ', '白', 'クリーム', 'オイルスリック', '', 'ベージュ', '赤', '青', '金', '銀'];
+const CAPPED = 11; // gtPuF などの番号。カバー付きシングル
 const PICKUP_TONE_ORDER = [0, 1, 2, 6, 3, 4, 5];
+const CAP_TONE_ORDER = [0, 1, 12, 11, 2, 4, 5, 8, 9, 10, 6];
 const PICKUP_BASE_NAMES = ['標準', '黒', 'クリーム', '白', 'パーツの色', '金', '銀', 'なし', 'オイルスリック'];
 const PICKUP_BASE_ORDER = [0, 7, 1, 2, 8, 3, 5, 6, 4];
 const BASS_TONE_NAMES = ['標準', '金属カバー', '黒', '', '白', 'クリーム', 'オイルスリック'];
 /* 色の欄の見本（番号は PICKUP_TONE_NAMES）。0 は出さず、種類ごとの標準の色を選んだ形にする */
-const PICKUP_TONE_SWATCHES = [null, null, '#17171a', 'linear-gradient(90deg, #17171a 50%, #efe4c2 50%)', '#f4f2ee', '#efe4c2', OIL_SWATCH];
+const PICKUP_TONE_SWATCHES = [null, null, '#17171a', 'linear-gradient(90deg, #17171a 50%, #efe4c2 50%)', '#f4f2ee', '#efe4c2', OIL_SWATCH, null, ...CAP_COLORS];
 /** 種類ごとの標準の色（guitar_pickup.js の drawPickup と同じ） */
-const autoTone = (type) => [0, 0, 4, PICKUP_BLACK_HUM.includes(parts.gtShape) ? 2 : 1, 5, 1, 2, 1][type];
+const autoTone = (type) => [0, 0, 4, PICKUP_BLACK_HUM.includes(parts.gtShape) ? 2 : 1, 5, 1, 2, 1, 4, 2, 5, 2][type];
 /** 位置の欄に色を足す。slot = 0 フロント, 1 センター, 2 リア */
 function pickupLook(group, label, pre, slot, type, names, order) {
   if (type > 1) {
@@ -1450,7 +1458,7 @@ function pickupLook(group, label, pre, slot, type, names, order) {
         .map(([name, n]) => [pre + name, !n ? next[0] : next[n] === next[0] ? 0 : next[n] || 7])));
     };
     const list = [null, METALS[parts[`${pre}Metal`]][0], ...PICKUP_TONE_SWATCHES.slice(2)];
-    const row = swatchGroup('色', `${pre}PuColor`, list, names, order.filter((i) => i), () => colors(slot) || auto, undefined, pick, auto); // 標準は種類ごとの色。選んでいる色ではない
+    const row = swatchGroup('色', `${pre}PuColor`, list, names, order.filter((i) => i), () => (order.includes(colors(slot)) ? colors(slot) : 0) || auto, undefined, pick, auto); // 標準は種類ごとの色。選んでいる色ではない
     for (const button of row.querySelectorAll('.isim-swatch')) {
       button.setAttribute('aria-label', `${label}ピックアップの色: ${button.title}`);
     }
@@ -1467,7 +1475,7 @@ function pickupGroups() {
   const shown = [2, 0, 1].find((i) => [parts.gtPuF, parts.gtPuC, parts.gtPuR][i] > 1) ?? 2;
   const base = FaceParts.hasPickupRing(parts) ? [optionGroup('エスカッション', 'gtPuRing', PICKUP_BASE_NAMES, ['pickups', 0.12, shown], FaceParts.FIXED_RING_SHAPES.includes(parts.gtShape) ? PICKUP_BASE_ORDER.filter((i) => i !== 7) : PICKUP_BASE_ORDER)] : [];
   const groups = pickupChoices(parts, 'gt', FaceParts).map(([key, label, names], at) => pickupLook(
-    optionGroup(`${label}ピックアップ`, key, names, ['pickups', 0.12, at]), label, 'gt', at, parts[key], PICKUP_TONE_NAMES, PICKUP_TONE_ORDER));
+    optionGroup(`${label}ピックアップ`, key, names, ['pickups', 0.12, at]), label, 'gt', at, parts[key], PICKUP_TONE_NAMES, parts[key] === CAPPED ? CAP_TONE_ORDER : PICKUP_TONE_ORDER));
   return [...groups, ...base];
 }
 
