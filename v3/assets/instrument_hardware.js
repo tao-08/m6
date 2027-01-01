@@ -574,6 +574,27 @@ export function slideSwitch(b, at, { size, side = 1, k, rim, detail }) {
   t.add(new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).rotateX(PI / 2).translate(side * (size[0] - long) / 2 - side * 0.3 - long / 2, wide / 2, 0.2), '#1d1d21', 'matte');
   return { from, side, travel: size[0] - long - 0.6 }; // travel = 端から端まで（mm）
 }
+/**
+ * 弦と同じ向きへ滑らせる切り替え（ムスタング）。ピックガードの穴（SLIDE_HOLE）の底に、つまみと一体の土台が見える。つまみは刻みのある上の面が丸く盛り上がる。
+ * deep = 板の面から穴の底まで（mm）。負は、穴をあけずに板の上へ描く。初めは両方とも駒の側（side = -1）。土台の両端は、滑らせると板の下へ隠れる
+ */
+export const SLIDE_HOLE = [7, 21, 0.5]; // 横・縦・角の丸み（mm）
+export function mustangSlide(b, [x, y, z], { k, deep, detail }) {
+  const t = tools(b, new THREE.Matrix4().makeBasis(V(0, k, 0), V(-k, 0, 0), V(0, 0, k)).setPosition(x, y, z), detail); // a = ネックの向き
+  const [wide, tall] = SLIDE_HOLE;
+  t.add(new THREE.PlaneGeometry(tall, wide).translate(0, 0, -deep), '#0b0b0d', 'matte');
+  const from = b.size?.();
+  const [long, high, ribs] = [7.2, 4.4, t.fine ? 7 : 0];
+  const travel = tall - long - 0.4, mid = -travel / 2;
+  if (deep > 1) t.add(new THREE.BoxGeometry(long + 9.2, wide - 0.3, deep - 0.9).translate(mid, 0, -(deep + 0.9) / 2 + 0.05), '#26262a', 'plastic'); // 土台
+  const rise = (a) => high + 0.9 * (1 - (2 * a / long) ** 2); // 横から見た、丸い背
+  const pitch = long / (ribs || 1);
+  const ridge = Array.from({ length: ribs }, (_, i) => [[0.1, -0.5], [0.3, 0], [0.7, 0], [0.9, -0.5]].map(([s, down]) => { const a = (i + s) * pitch - long / 2; return [a, rise(a) + down]; })).flat();
+  const line = [[-long / 2, -deep + 0.4], [-long / 2, high - 0.5], ...(ribs ? ridge : [[0, high + 0.9]]), [long / 2, high - 0.5], [long / 2, -deep + 0.4]];
+  const shape = new THREE.Shape(line.map(([a, h]) => new THREE.Vector2(a, h)).reverse());
+  t.add(new THREE.ExtrudeGeometry(shape, { depth: wide - 0.6, bevelEnabled: false }).rotateX(PI / 2).translate(mid, (wide - 0.6) / 2, 0), '#1d1d21', 'matte');
+  return { from, side: -1, travel: travel * k };
+}
 /** 溝から縁だけが出る、縦に回す円盤（直径 25.4mm、厚み 6.35mm）。縁はひし形の刻み */
 export function rollerWheel(b, at, { size, k, rim, color, finish = 'plastic', detail }) {
   const t = flatTools(b, at, k, detail);

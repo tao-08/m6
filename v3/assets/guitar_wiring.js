@@ -15,6 +15,8 @@
  *   B・M 電池で動く形の低音・中音。V0 と V1 だけの形は、それぞれの音量を通った後に合わさる
  * two = つまみが2つのモデル（角付きヘッドのエクスプローラー）の役目
  * type = gretsch（ピックアップを音量の真ん中の端子へつなぎ、切り替えの後に全体の音量）、mustang（ピックアップごとのスイッチを順につなぐ）、trbx（バランサーと音量も基板へつなぐ）、earth = ジャックのアースの行き先
+ * ジャズマスターとジャガーの上の角の回路（preset・roller）は、切り替えの片側がフロントの行き先、もう片側がジャックへ出る側を選ぶ。ジャガーはピックアップごとの切り替えの後に、低音を削るコンデンサ付きの切り替え。
+ *   920D Custom の配線済みキット（JGH-VINTAGE）の写真4枚、1966年の電装の写真、Premier Guitar「Rewiring a Fender Jaguar」の説明に合わせた。公式の図（010-0900）は開けず、端子ごとの行き先は未確認
  * plate = 金属の板に付く形（つまみどうしのアースは板がつなぐ）、mix = ピックアップを音量の真ん中の端子へつなぐ、blend = トーンが切り替えの端子ごとに付く（ストラト）、through = 切り替えからトーンのつまみを通って音量へ（レブスター）
  * bundled = 切り替えからの3本が、並んで1本の道で電装の穴まで来る（StewMac の Les Paul 用の配線済みキットの説明書）
  */
@@ -49,7 +51,7 @@ export const halfway = (pre, shape, n, count) => { const spec = WIRING[pre][shap
 /**
  * 線の一覧。controls = guitar_inside.js の電装の並び、count = ピックアップの数。
  * 返すもの: [{ from, to, kind, role, used }]。端子は [部品, 端子の名前]。部品 = controls の番号・'pickup0'…・'jack'・'bridge'・'board'（電池で動く形の基板）
- *   ポットの端子: in 入口・out 真ん中・earth 反対の端・can 背中。切り替え: a0〜a2 入口・out 出口・b0〜b2 ストラトのトーン側。ジャック: tip・sleeve
+ *   ポットの端子: in 入口・out 真ん中・earth 反対の端・can 背中。切り替え: a0〜a2 入口・out 出口・b0〜b2 ストラトのトーン側。preset は com がもう片側の出口。ジャック: tip・sleeve
  *   kind = hot 信号・earth アース・cap コンデンサ・split コイルの途中から出る線、role = 流れる電流（instrument_voice.js の FLOWS。null は流れない）、used = 鳴っているときだけ流れるピックアップの番号（null はいつも）
  */
 export function wiresOf(pre, shape, controls, count, jack) {
@@ -58,7 +60,7 @@ export function wiresOf(pre, shape, controls, count, jack) {
   const list = [], roles = potsOf(spec, controls.filter((v) => v.kind === 'pot').length);
   const pots = Object.fromEntries(controls.flatMap((v, i) => (v.kind === 'pot' ? [i] : [])).map((at, n) => [roles[n], at]));
   const of = (...kinds) => controls.flatMap((v, i) => (kinds.includes(v.kind) ? [i] : []));
-  const [selector, ...others] = of('blade', 'toggle'), minis = of('mini'), slides = of('slide');
+  const [selector, ...others] = of('blade', 'toggle'), minis = of('mini'), slides = of('slide'), [change, ...singles] = of('preset'), [RV, RT] = of('roller');
   // 端子の無い線は引かない（ムスタングはスイッチが2つなので、3つめのピックアップの行き先が無い）
   const line = (kind) => (from, to, role = null, used = null) => { if (from?.[0] !== undefined && to?.[0] !== undefined) list.push({ kind, from, to, role, used }); };
   const hot = line('hot'), earth = line('earth'), cap = line('cap'), split = line('split');
@@ -72,7 +74,14 @@ export function wiresOf(pre, shape, controls, count, jack) {
   const each = Array.from({ length: count }, (_, i) => i);
   for (const i of each) {
     const from = [`pickup${i}`, 'hot'];
-    if (spec.type === 'mustang') { hot(from, [slides[i], 'a0'], 'pickup', [i]); earth([`pickup${i}`, 'earth'], [slides[i], 'can'], 'pickup', [i]); continue; }
+    if (spec.type === 'mustang' && slides.length) { hot(from, [slides[i], 'a0'], 'pickup', [i]); earth([`pickup${i}`, 'earth'], [slides[i], 'can'], 'pickup', [i]); continue; }
+    if (change !== undefined) { // フロントは、上の角の切り替えを先に通る
+      const into = [singles[i] ?? selector, singles.length ? 'a0' : `a${i}`];
+      earth([`pickup${i}`, 'earth'], ground, 'pickup', [i]);
+      hot(from, i ? into : [change, 'out'], 'pickup', [i]);
+      if (!i) hot([change, 'a0'], into, 'pickup', [0]);
+      continue;
+    }
     earth([`pickup${i}`, 'earth'], own(i) !== undefined ? [own(i), 'can'] : ground, 'pickup', [i]);
     if (active) { hot(from, ['board', `in${i}`], 'pickup', [i]); if (spec.type === 'trbx') hot(['board', `in${i}mix`], [F, i ? 'earth' : 'in'], 'pickup', [i]); continue; }
     if (own(i) === undefined) {
@@ -86,7 +95,7 @@ export function wiresOf(pre, shape, controls, count, jack) {
     if (selector !== undefined) hot([own(i), late ? 'in' : 'out'], [selector, i ? 'a2' : 'a0'], 'toCable', [i]);
   }
 
-  if (spec.type === 'mustang') {
+  if (spec.type === 'mustang' && slides.length) {
     hot([slides[0], 'out'], [slides[1], 'out'], 'pickup', [0]);
     hot([slides[1], 'out'], [V, 'out'], 'pickup');
     earth([slides[0], 'can'], [slides[1], 'can'], 'pickup', [0]);
@@ -94,6 +103,19 @@ export function wiresOf(pre, shape, controls, count, jack) {
     hot([V, 'in'], [T, 'out'], 'tone');
     cap([T, 'in'], [T, 'can'], 'tone');
     hot([V, 'in'], tip, 'toCable');
+  } else if (change !== undefined) {
+    const [front, rear, cut] = singles;
+    if (cut !== undefined) {
+      hot([front, 'out'], [rear, 'out'], 'pickup', [0]);
+      hot([rear, 'out'], [cut, 'a0'], 'pickup');
+      cap([cut, 'a0'], [cut, 'out']); // 切り替えが短絡するか、コンデンサを通すか
+      hot([cut, 'out'], [V, 'in'], 'pickup');
+    } else hot([selector, 'out'], [V, 'in'], 'pickup');
+    tone(T, [V, 'in']);
+    hot([V, 'out'], [change, 'b0'], 'toCable');
+    hot([change, 'com'], tip, 'toCable');
+    hot([change, 'a1'], [RV, 'in']); hot([RV, 'in'], [RT, 'in']); cap([RT, 'out'], [RT, 'can']); hot([RV, 'out'], [change, 'b1']);
+    earth([RV, 'can'], ground);
   } else if (late) {
     const [filter, standby] = others, out = [selector, 'out'];
     if (filter !== undefined) { // トーンの切り替え。選んだ側のコンデンサからアースへ

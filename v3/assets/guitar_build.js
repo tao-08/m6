@@ -27,14 +27,14 @@ import { slotScrew, domeScrew, bridgeTools, fastener, paintScrews, mountScrew } 
 import { bodyOf, curveShape, fretAt, pastOf, BASS_SCALE, bodyShape, GUITARS, BASSES, FIVE_OF, SMOOTH, smoothOutline } from './guitar_shapes.js';
 import { clawGround, lidLook } from './guitar_springs.js';
 import { strapButton, pinKind, strapPin } from './guitar_strap.js';
-import { toggleSwitch, mustangSlide, miniSwitch, leverSwitch } from './guitar_switch.js';
+import { toggleSwitch, miniSwitch, leverSwitch } from './guitar_switch.js';
 import { rickBassPickup } from './guitar_rick_bass.js';
 import { rickTail, rickSwap, stopTail } from './guitar_tail.js';
 import { TAIL, tailParts, throughHoles, backFerrules, FLOOR } from './guitar_tail_parts.js';
 import { mustangVibrato, mustangWrap, offsetTail, tailSlot, bigsbyFrame, bigsbyRocker, bigsbyWrap, bigsbyTwist, softened, bigsbySidePlate, SIDE_PLATE, bigsby, BIGSBY_SHAFT_Z, maestro, drawBentArm, ARM_PATH_PLATE, ARM_PATH } from './guitar_vibrato.js';
 import { chosenKnob, knobAt, tipOf, pegOf, pegsFor, paintsKnob, metalKnob, bassBridgesFor, bassBridgeOf, nutOf, nutsFor, platesFor, plateOf, headShapeOf, headAngleOf } from './guitar_choice.js';
 import { NUT_LOCK, NUT_PAST, lockNut } from './guitar_nut.js';
-import { slideSwitch, rollerWheel } from './instrument_hardware.js';
+import { slideSwitch, mustangSlide, SLIDE_HOLE, rollerWheel } from './instrument_hardware.js';
 import { GUARD_RIM, GLUED_GUARDS, SPRINGS } from './guitar_rules.js';
 
 /*
@@ -481,6 +481,9 @@ function stringed(p, bass, detail = 1) {
     const cut = (d) => (round ? smoothOutline(curveShape(d, body.curves.scale)) : curveShape(d, body.curves.scale));
     const split = (n) => (round ? SMOOTH : n);
     const shape = curve ? cut(curve) : outline(guardPoints(body, guard), false);
+    const slideHoles = (p.real && guard === 2 && body.curves?.slideSwitches || []).map(([x, y]) => roundRect(x * body.curves.scale / 1000, -y * body.curves.scale / 1000, ...SLIDE_HOLE.map((v) => v * MM), 0, 2)); // スライドスイッチの穴
+    const holed = (face) => { face.holes.push(...slideHoles.map((hole) => new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))))); return face; };
+    holed(shape);
     const fine = body.curves?.guard && !body.curves.guardFine ? [2, 5] : guard === 1 && body.curves?.smallGuard ? [3, 8] : [5, 14]; // 曲線の点が多い形は、1本あたりを粗くする
     // 重ねた板の縁。リアルは斜めに削って下の層を見せる。絵の付く板と、ES-335 のべっ甲は平ら
     const glued = !bass && GLUED_GUARDS.includes(p.gtShape);
@@ -506,11 +509,15 @@ function stringed(p, bass, detail = 1) {
     const bevel = (high, face) => bevelPlies(b, line, front + GUARD_RIM, front + high, plies, face, front - 0.0015, butt);
     if (pattern) {
       const step = detail > 1 ? (pattern === tortoise ? 0.0028 : [16, 17, AURORA].includes(guardIdx) ? 0.0036 : 0.0055) : 0.014;
-      topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(split(detail > 1 ? 10 : 5)).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard');
+      topFace(b, beveled ? bevel(0.0114, { hex: '#ffffff', finish: 'guard', vertex: pattern }) : shape.getPoints(split(detail > 1 ? 10 : 5)).map((v) => [v.x, v.y]), step, () => front + 0.0114, pattern, 'guard', null, slideHoles);
     } else if (beveled) {
       const high = [PEARL, AURORA].includes(guardIdx) ? 0.0114 : 0.0105; // 板の上の部品が載る高さ
       const face = bevel(high, { hex: guardPaint, finish: guardSkin });
-      b.add(new THREE.ShapeGeometry(new THREE.Shape(face.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, front + high), guardPaint, { finish: guardSkin });
+      b.add(new THREE.ShapeGeometry(holed(new THREE.Shape(face.map(([x, y]) => new THREE.Vector2(x, y))))).translate(0, 0, front + high), guardPaint, { finish: guardSkin });
+    }
+    if (beveled) for (const hole of slideHoles) { // 穴の壁
+      const [low, high] = [front - 0.0015, front + (pattern || [PEARL, AURORA].includes(guardIdx) ? 0.0114 : 0.0105)];
+      b.add(flatMesh(hole.flatMap((v, i) => { const q = hole[(i + 1) % hole.length]; return [...q, low, ...v, low, ...v, high, ...q, low, ...v, high, ...q, high]; })), guardPaint, { finish: 'guard' });
     }
     // ボディとピックガードが同色のとき（白同士・模様付きは除く）、SG や ES-335 と同様に白い縁取りを付ける
     const sameGuard = !pattern && plainGuard(guardIdx) && guardPaint.toLowerCase() !== '#f4f2ee'
@@ -924,9 +931,10 @@ function stringed(p, bass, detail = 1) {
   b.part('guard');
   const screwsTo = b.size();
   const presets = []; // 横へ滑らせる切り替え（ジャズマスター・ジャガー）の、動く部分
-  const preset = (at, look3) => { const { from, side, travel } = slideSwitch(b, at, look3); presets.push({ kind: 'preset', x: at[0], y: at[1], from, to: b.size(), side, travel: travel * MM }); };
+  const fitted = (at, kind, dir) => { if (p.making) controls.push({ x: at[0], y: at[1], z: c.plates ? front + PLATE_TOP : at[2] - GUARD_DROP, kind, dir, lift: () => 0 }); }; // 板の裏に付く本体
+  const preset = (at, look3) => { fitted(at, 'preset', [1, 0]); const { from, side, travel } = slideSwitch(b, at, look3); presets.push({ kind: 'preset', x: at[0], y: at[1], from, to: b.size(), side, travel: travel * MM }); };
   const rollers = []; // 上の角の回路の、縦に回すつまみ
-  const roller = (at, look3) => { const { from } = rollerWheel(b, at, look3); rollers.push({ from, to: b.size(), r: look3.size[1] * MM / 2 }); }; // r = 溝の半分。指で触れる広さ
+  const roller = (at, look3) => { fitted(at, 'roller'); const { from } = rollerWheel(b, at, look3); rollers.push({ from, to: b.size(), r: look3.size[1] * MM / 2 }); }; // r = 溝の半分。指で触れる広さ
   if (c?.plates) { // ピックガードと並ぶ金属の板。上の面は、ピックガードの縁の線より少し高くする
     const high = front + 0.0135;
     for (const plate of metalPlates.slice(-c.plates.length)) addPlate(plate, 0.0015, high, detail > 1 ? 8 : 3);
@@ -1035,7 +1043,7 @@ function stringed(p, bass, detail = 1) {
     const [firstTip] = [...levers.map((toggle) => toggle.at), ...(c.slots || []).map(([sx, sy, sw, sh]) => [sx + sw / 2, sy + sh / 2])];
     if (firstTip) tipSpot = { x: firstTip[0] * u, y: -firstTip[1] * u };
     for (const toggle of levers) put(toggle.at, (to, at) => toggleSwitch(to, at, { ...toggle, plate: (toggle.plate || 0) * u / MM, plateColor: toggle.plateColor || guardPaint, metal, detail, head: tip }), (toggle.plate || 12) * u, 'toggle');
-    for (const spot of c.slideSwitches || []) put(spot, (to, at) => mustangSlide(to, at), undefined, 'slide');
+    for (const spot of c.slideSwitches || []) put(spot, (to, at) => mustangSlide(to, at, { k: MM, deep: p.real ? (at[2] - front) / MM - 0.3 : -0.3, detail }), undefined, 'slide', [0, 1]);
     for (const spot of c.miniSwitches || []) put(spot, (to, at) => miniSwitch(to, at, { size: spot[2], lean: c.miniLean, detail }));
     (c.slots || []).forEach(([sx, sy, sw, sh, turn = 0], i) => {
       const [tx, ty, color, kind] = c.tips[i];
@@ -2064,7 +2072,7 @@ function stringed(p, bass, detail = 1) {
       const round = (v, r) => roundRect(v.x, v.y, r * 2 * MM, r * 2 * MM, r * MM, 0, 6);
       const socket = !(side || plated || well) && jack && { x: jack[0], y: jack[1] };
       const bored = [...controls.filter((v) => BORES[v.kind]).map((v) => round(v, BORES[v.kind])), ...(socket && on(rings, socket) ? [round(socket, 4.7)] : []),
-        ...controls.filter((v) => v.kind === 'slide').map((v) => roundRect(v.x, v.y, 4.5 * MM, 15 * MM, 1 * MM, 0, 3)),
+        ...controls.filter((v) => v.kind === 'slide').map((v) => roundRect(v.x, v.y, ...SLIDE_HOLE.map((v) => v * MM), 0, 3)),
         ...[...(c.plates ? [...c.slides, ...c.rollers] : []), ...slots].map(([x, y, w, h]) => roundRect((x + w / 2) * u, -(y + h / 2) * u, w * u * 0.86, h * u * 0.86, 0.6 * MM, 0, 3))];
       const guarded = guardArea.length > 2 && controls.every((v) => on([guardArea], v));
       const sized = (list) => list.map((ring) => ring.map(([x, y]) => [x * size, y * size]));

@@ -136,12 +136,3 @@ export function leverSwitch(b, at, { dir, tilt, color: own, kind, metal, detail,
   t.turned([[[0, 6.3], [2, 6.6], [3.2, 7.5], [3.9, 8.9], [3.9, 9.6], ...dome]], { axis, hex: color, finish });
   b.part?.(part);
 }
-/** ピックガードの上で弦と同じ向きに滑らせる、黒い切り替え */
-export function mustangSlide(b, [x, y, z]) {
-  b.add(roundPlate(7 * MM, 21 * MM, 0.5 * MM, 0.0006, x, y, z), '#9a9da2', { finish: 'metal' }); // 角ばった穴。底は金属
-  b.add(box(2.4 * MM, 19 * MM, 0.0002, V(x, y, z + 0.00065)), '#0e0e10');
-  const moving = { from: b.size?.() };
-  b.add(box(5.6 * MM, 8 * MM, 5.4 * MM, V(x, y - 3 * MM, z + 3.3 * MM)), '#1d1d21', { finish: 'matte' }); // 四角いつまみ
-  for (let i = 0; i < 4; i++) b.add(box(5.6 * MM, 1.1 * MM, 0.9 * MM, V(x, y + (-6 + i * 2) * MM, z + 6.4 * MM)), '#2b2b30', { finish: 'matte' }); // 上の溝
-  return moving;
-}
