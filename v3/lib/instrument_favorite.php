@@ -343,7 +343,7 @@ function instrument_gallery_in_tab(string $tab, ?int $entry, int $thisYear, ?int
 
 /**
  * 展示中の楽器。名前は所有者が決まっていれば所有者（メンバー名かサークル外の名前）、なければ制作者の本名。
- * 所有者が決まっていれば owned を付ける。制作者は maker に入れる。制作者を公開しない楽器は「匿名ユーザー」になる。
+ * 所有者が決まっていれば owned を付ける。制作者は maker に入れる。制作者を公開しない楽器は maker を付けず、所有者がいなければ名前も空。
  * 列が無ければ空。$memberId = その人が所有者の分だけ。$viewer の所有の楽器には held を付ける。
  * $admin = 管理者が編集する一覧。制作者の user_id（by）と所有者（holder・ownerName）を付ける。
  * $keep = 所有者の入部年度を受け取って、出すかを返す（タブの絞り込み）
@@ -360,7 +360,7 @@ function instrument_gallery(PDO $pdo, ?int $memberId = null, ?int $viewer = null
     $show = $ready ? 'f.show_maker' : '1';
     $st = $pdo->prepare('SELECT f.user_id, f.kind, f.parts, f.memo, ' . $stickers . ' AS stickers, u.name AS maker, ' . $show . ' AS show_maker,
             o.member_id AS holder, o.name AS holder_name, ' . $outside . ' AS outside, o.entry_year AS holder_entry,
-            m.entry_year AS maker_entry
+            m.entry_year AS maker_entry, m.member_id AS maker_member
         FROM instrument_favorite f JOIN user_account u ON u.user_id = f.user_id
         LEFT JOIN member m ON m.member_id = u.member_id
         LEFT JOIN member o ON o.member_id = ' . $holder . '
@@ -386,11 +386,14 @@ function instrument_gallery(PDO $pdo, ?int $memberId = null, ?int $viewer = null
         if ($keep !== null && !$keep($entry === null ? null : (int)$entry)) {
             continue;
         }
-        $maker = $shown ? (string)$r['maker'] : INSTRUMENT_ANONYMOUS;
+        $maker = $shown ? (string)$r['maker'] : '';
+        // 表示する名前がメンバーならその人。サークル外の名前と非公開の制作者は null
+        $face = $member ? $r['holder'] : ($held || !$shown ? null : $r['maker_member']);
         $out[] = ['kind' => $r['kind'], 'parts' => $parts, 'memo' => (string)$r['memo'], 'name' => (string)($member ? $r['holder_name'] : ($held ? $r['outside'] : $maker)), 'owner' => (int)$r['user_id'],
             'stickers' => instrument_stickers_decode($r['stickers'])]
             + ($held ? ['owned' => true] : [])
-            + ['maker' => $maker]
+            + ($shown ? ['maker' => $maker] : [])
+            + ($face === null ? [] : ['member' => (int)$face])
             + ($member && (int)$r['holder'] === $viewer ? ['held' => true] : [])
             + ($admin ? ['by' => (int)$r['user_id'], 'holder' => $member ? (int)$r['holder'] : null, 'ownerName' => $r['outside'], 'showMaker' => $shown, 'exhibit' => true] : []);
         if (count($out) >= INSTRUMENT_GALLERY_MAX) {

@@ -105,12 +105,12 @@ render_header('ギャラリー', 'tools');
 <?php if (!$items): ?>
 <div class="empty card"><p class="empty__title"><?= $mine ? 'お気に入りの楽器はまだありません' : ($who === 'all' ? '公開された楽器はまだありません' : '該当する楽器はありません') ?></p></div>
 <?php else: ?>
-<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-me="<?= (int)$user['user_id'] ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
+<div class="igal" id="igal" tabindex="0" role="region" aria-label="<?= $mine ? 'お気に入りの楽器' : '公開中の楽器' ?>"<?= instrument_sound_attrs() ?> data-me="<?= (int)$user['user_id'] ?>" data-me-name="<?= h($user['name']) ?>" data-items="<?= h(json_encode($items, JSON_UNESCAPED_UNICODE)) ?>">
     <ul class="igal__track">
         <?php foreach ($items as $i => $it): ?>
         <li class="igal__item">
             <button type="button" class="igal__open" data-index="<?= $i ?>">
-                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : $it['name'] . 'の楽器') ?>" width="360" height="480">
+                <img class="igal__img" data-shot="<?= $i ?>"<?php if (isset($items[$i]['shot'])): ?> src="<?= h($items[$i]['shot']) ?>"<?php endif; ?> alt="<?= h($mine ? 'お気に入りの楽器' : ($it['name'] === '' ? '楽器' : $it['name'] . 'の楽器')) ?>" width="360" height="480">
                 <span class="igal__name"<?= $mine ? ' data-shape="' . $i . '"' : '' ?>><?= h($it['name']) ?></span>
                 <?= $state($it, $i) ?>
                 <?php if (isset($it['maker'])): ?><span class="igal__maker muted">制作者: <?= h($it['maker']) ?></span><?php endif; ?>

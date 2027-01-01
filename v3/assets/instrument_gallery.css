@@ -171,3 +171,6 @@
   .room[data-see="guitar"][data-part="board"] .room__dock { display: none; }
   .room[data-see="guitar"][data-part="board"] .room__panel { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
+
+/* 見出しの横のメンバーページ。閉じるボタンは右端のまま */
+.igal-view__member { flex: none; margin-right: auto; }

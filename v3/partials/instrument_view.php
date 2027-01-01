@@ -2,6 +2,7 @@
 /** 楽器のプレビュー（ギャラリーと「サウンドシミュレーター」）と、その JS。使う側が $mine（本人の楽器か）と $editable（メモと公開を変えられるか）を用意する。$lazy = JS はまだ読まない */
 ?>
 <?= sheet_open('igal-view', 'プレビュー', true) ?>
+    <a class="icon-btn icon-btn--sm igal-view__member" data-view-member aria-label="メンバーページ" title="メンバーページ" hidden><?= icon('person') ?></a>
     <div class="igal-view__stage" data-view-stage>
         <button type="button" class="icon-btn igal-view__full" data-view-full aria-pressed="false" aria-label="全画面" title="全画面"><?= icon('fullscreen') ?></button>
         <button type="button" class="icon-btn igal-view__mode" data-view-mode aria-label="モード: ビュー" title="モード: ビュー" hidden><?= icon('visibility') ?></button>

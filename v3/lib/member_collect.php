@@ -24,7 +24,7 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
     $named = $ownerId && ($isMe || $owner['game_name'] === null || sees_real_names($viewer));
     $gallery = instrument_gallery($pdo, $memberId, (int)($viewer['member_id'] ?? 0)); // ギャラリーは本名なので誰にでも出す
     // 名前を空にして、モーダルの見出しを機種名にする
-    $instruments = array_map(static fn(array $it): array => ['name' => ''] + $it, instrument_shot_attach($gallery));
+    $instruments = array_map(static fn(array $it): array => ['name' => '', 'member' => null] + $it, instrument_shot_attach($gallery));
     $items = [];
     if ($named) {
         $st = $pdo->prepare('SELECT item, worn FROM casino_item WHERE user_id = ?');
