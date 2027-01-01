@@ -51,8 +51,8 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
             <?php foreach ($instruments as $i => $it): ?>
             <li><button type="button" class="collect__open" data-index="<?= $i ?>"><img class="collect__inst" data-shot="<?= $i ?>" alt="<?= h($it['memo'] !== '' ? $it['memo'] : '楽器') ?>" width="360" height="480"<?= isset($it['shot']) ? ' src="' . h($it['shot']) . '"' : '' ?>></button></li>
             <?php endforeach; ?>
+            <?php if ($isMe): ?><li><a class="collect__add collect__inst" href="instrument_sim" aria-label="楽器を作る" title="楽器を作る"><?= icon('add') ?></a></li><?php endif; ?>
         </ul>
-        <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="instrument_sim"><?= icon('add') ?> 楽器を作る</a><?php endif; ?>
     <?php endif; ?>
     <?php if ($faces || $isMe): ?>
         <?= $head('アバター', 'アビーコレクションで公開した自分の顔が表示されます') ?>
@@ -60,8 +60,8 @@ function member_collect_html(PDO $pdo, int $memberId, array $viewer, bool $isMe,
             <?php foreach ($faces as $f): ?>
             <li><button type="button" class="collect__open" data-view="<?= h($f['nickname'] ?? $f['name']) ?>"><img class="collect__face" alt="<?= h($f['nickname'] ?? $f['name']) ?>" width="144" height="144" data-face="<?= $json($f['parts']) ?>"></button></li>
             <?php endforeach; ?>
+            <?php if ($isMe): ?><li><a class="collect__add collect__face" href="face" aria-label="アバターを作る" title="アバターを作る"><?= icon('add') ?></a></li><?php endif; ?>
         </ul>
-        <?php if ($isMe): ?><a class="btn btn--ghost btn--sm" href="face"><?= icon('add') ?> アバターを作る</a><?php endif; ?>
     <?php endif; ?>
     <?php if ($items || $isMe): ?>
         <?= $head('カジノ', 'アビーカジノのショップで買った物が表示されます') ?>

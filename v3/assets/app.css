@@ -2596,7 +2596,7 @@ button.setlist__listen { padding: 0; border: 0; cursor: pointer; color: #fff; }
 .collect > summary::-webkit-details-marker { display: none; }
 .collect__title { margin: 14px 0 8px; font-size: var(--fs-md); font-weight: 700; }
 .collect__info { cursor: help; color: var(--muted); }
-.collect__list + .btn { margin-top: 8px; }
+a.collect__add { display: grid; place-items: center; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); }
 .collect__list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .collect__inst { display: block; width: 96px; height: 128px; }
 .collect__face { display: block; width: 96px; height: 96px; }
