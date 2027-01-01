@@ -169,9 +169,9 @@ export const BIND_NAMES = ['なし', '白', 'クリーム', '黒', '飴色', '�
 export const BIND_TYPE_NAMES = ['一重', '二重線', '多層', '点線', 'ヘリンボーン', 'サイド'];
 /** 形の名前（楽器シミュレーター）。番号は gtShape・baShape。空は選べない形 */
 export const SHAPE_NAMES = {
-  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'Yamaha Revstar', 'Gretsch Nashville', 'Jackson Dinky',
-    'Mustang', 'Yamaha Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500', 'Les Paul Special', 'Les Paul Double Cut', 'Gretsch White Falcon', 'Gretsch Tennessee Rose'],
-  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'Yamaha TRBX', 'Yamaha BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
+  gt: ['Stratocaster', 'Telecaster', 'Les Paul', 'Jazzmaster / Jaguar', '', 'ES-335', 'SG', 'Flying V', 'Explorer', 'PRS Custom 24', 'Dreadnought', 'YAMAHA Revstar', 'Gretsch Nashville', 'Jackson Dinky',
+    'Mustang', 'YAMAHA Pacifica', 'Rickenbacker 330', 'Rickenbacker 360', 'Rickenbacker 620', 'Rickenbacker 660', 'Donner HLX-500', 'Les Paul Special', 'Les Paul Double Cut', 'Gretsch White Falcon', 'Gretsch Tennessee Rose'],
+  ba: ['Precision Bass', 'Jazz Bass', 'StingRay', '', '', '', 'YAMAHA TRBX', 'YAMAHA BB', '', '', '', '', 'Rickenbacker 4003 / 4001', ''],
   kb: ['シンセサイザー', 'ステージピアノ', 'ショルキー'],
 };
 
