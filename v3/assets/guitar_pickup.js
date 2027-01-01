@@ -622,7 +622,7 @@ export function drawPickup(b, p, { kind, x, y, turn, ring, side, size = PICKUP_S
   }
   if (kind === 'capped') { // 磁石の見えない、両端の丸いふた
     const resin = [DARK, '#f4f2ee', cream, ...CAP_COLORS.slice(0, 3)].includes(hex);
-    const soft = resin ? 0.0007 : 0.0022; // 縁の丸み。上は平ら
+    const soft = resin ? 0.0007 : 0.0045; // 縁の丸み。上は平ら
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0114 - soft, soft, 0, x, y, front + up + 0.008, turn, detail > 2 ? 12 : 6), hex, resin ? { finish: hex === DARK ? 'matte' : 'plastic' } : undefined); // 黒はつや消し（ユーザーの写真）
   } else if (kind === 'single') {
     b.add(coverPlate(w, h, h / 2 - 0.0005, 0.0068, 0.0012, 0, x, y, front + up + 0.008, turn, 10), hex); // 縁を丸める
