@@ -1288,7 +1288,7 @@ function partToggle(key, label, after = () => {}) {
 function metallicToggles(pre, painted = true) {
   if (painted && parts[`${pre}Color`] === GOLD_TOP) return [];
   const key = `${pre}Metallic`;
-  return [[METALLIC_LIGHT, 'メタリック薄'], [METALLIC_DEEP, 'メタリック濃']].map(([value, label]) => {
+  return [[METALLIC_LIGHT, 'メタリック'], [METALLIC_DEEP, 'スパークル']].map(([value, label]) => {
     const input = el('input', { type: 'checkbox' });
     input.checked = parts[key] === value;
     input.addEventListener('change', () => setParts({ [key]: input.checked ? value : 0 }));
