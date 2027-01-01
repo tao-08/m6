@@ -30,7 +30,7 @@ import { createStrings } from './instrument_strings.js';
 import { createArm } from './instrument_arm.js';
 import {
   INSTRUMENTS, INSTRUMENT_BURST_SWATCHES, INSTRUMENT_COLOR_NAMES, PICKGUARD_NAMES, PICKGUARD_ORDER, guardSwatches,
-  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
+  METALS, OIL_SWATCH, NECK_SWATCHES, NECK_NAMES, NECK_ORDER, NECK_WOOD_NAMES, NECK_WOOD_ORDER, BOARD_WOOD_NAMES, BOARD_WOOD_ORDER, INLAY_NAMES, INLAY_SWATCHES, INLAY_COLOR_NAMES, neckChoices, headChoices, GRAIN_NAMES, GRAIN_ORDER, HOTEI_KIND, GRAIN_DEPTH_NAMES, NECK_FINISH_NAMES, BODY_FINISH_NAMES, guardChoices, AGE_NAMES, AGE_ORDER,
   BIND_SWATCHES, BIND_NAMES, BIND_TYPE_NAMES, KB_STAND_NAMES, SHAPE_NAMES, SHAPE_FAMILIES, SHAPE_ORDER, familyOf, stringPairOf, versionsOf,
   instrumentColorSwatches, instrumentColorOrder, STANDARD_BRIDGES, SAME_AS_STANDARD, featured,
   PEG_NAMES, PEG_BUTTON_NAMES, PEG_COLOR_NAMES, PEG_COLOR_SWATCHES, KNOB_NAMES, KNOB_ORDER, DIE_KNOBS, KNOB_COLOR_NAMES, KNOB_COLOR_SWATCHES, TIP_NAMES, TIP_SWATCHES, BASS_BRIDGE_NAMES, PIN_NAMES, NUT_NAMES, NECK_PLATE_NAMES, HEAD_SHAPE_NAMES, SCREW_COLOR_NAMES, SCREW_SWATCHES, pickupChoices } from './face_instrument_meta.js';
@@ -496,14 +496,16 @@ function drawFinish(finish, color) {
  */
 const THUMB_KEYS = {
   Shape: ['Color', 'Head', 'Metal'],
-  Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal'],
+  Age: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Guard', 'GuardColor', 'Metal', 'Hotei'],
   Inlay: ['Neck', 'InlayColor'],
-  BodyFinish: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Age'],
+  BodyFinish: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Age', 'Hotei'],
   NeckFinish: ['Neck', 'Wood', 'Color', 'NeckGrain'],
   Fret: ['Neck'],
   Guard: ['Color', 'GuardColor', 'Metal'],
+  Hotei: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Metal'],
+  Line: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Metallic', 'Metal'],
   Arm: ['Color', 'Guard', 'GuardColor', 'Metal', 'Tail'],
-  Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody'],
+  Bind: ['Color', 'Grain', 'GrainDepth', 'GrainBody', 'Hotei'],
   Peg: ['Metal', 'PegButton', 'PegColor'],
   PegButton: ['Metal', 'Peg', 'PegColor'],
   Knob: ['Color', 'Metal', 'KnobColor'],
@@ -726,6 +728,7 @@ function randomize() {
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
     [`${pre}GrainBody`]: 1,
+    [`${pre}Hotei`]: 0, // 木目が 12 を引くと布袋柄になる（normalize）
     [`${pre}GrainHead`]: pick(`${pre}GrainHead`),
     [`${pre}Metallic`]: Math.random() < 0.25 ? (Math.random() < 0.5 ? METALLIC_LIGHT : METALLIC_DEEP) : 0,
     [`${pre}Age`]: Math.random() < 0.25 ? pick(`${pre}Age`) : 0,
@@ -760,7 +763,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['Hotei', 'NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'Tip', 'ScrewColor', 'Fit', 'Off', 'Tone']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -1706,7 +1709,7 @@ function bindTypeGroup(pre, color) {
 }
 
 function depthGroup(pre) {
-  const group = thumbGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES, (i) => grainThumb(`${pre}Grain`, parts[`${pre}Grain`], i));
+  const group = thumbGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES, (i) => grainThumb(`${pre}Grain`, parts[`${pre}Grain`] + (parts[`${pre}Hotei`] ? HOTEI_KIND : 0), i));
   group.classList.add('isim-small');
   return inOrder(group);
 }
@@ -2012,7 +2015,7 @@ function toggleGroup(pre, wanted) {
   return toggles.length ? [el('section', { class: 'isim-group' }, el('h2', { class: 'isim-group__title', text: '仕上げ・装備' }), el('div', { class: 'isim-toggles' }, ...toggles))] : [];
 }
 
-/** 「柄」の欄。布袋柄とライン。none = 布袋柄を「なし」にしたときの木目 */
+/** 「柄」の欄。線の下の布袋柄とラインは、上の杢と重ねて付けられる。none = 杢を「なし」にしたときの木目 */
 function patternGroups(pre, none = woodGrainOf(pre)) {
   const key = `${pre}Grain`;
   const grain = parts[key];
@@ -2021,9 +2024,15 @@ function patternGroups(pre, none = woodGrainOf(pre)) {
   const group = thumbGroup('柄', key, GRAIN_NAMES, (i) => grainThumb(key, i), [0, ...GRAIN_ORDER.filter((i) => i && !FaceParts.WOOD_GRAINS.includes(i))], figure, (i) => setParts({ [key]: i || none }), standard);
   group.classList.add('isim-grains');
   addPlaces(pre, group, key);
-  const [line] = toggleGroup(pre, ['Line']);
-  if (line) group.append(line.querySelector('.isim-toggles'));
-  return [group, ...(grain ? [depthGroup(pre)] : [])];
+  const overlays = [['Hotei', '布袋柄'], ['Line', 'ライン']].filter(([name]) => allowed(pre + name)).map(([name, label]) => {
+    const on = Boolean(parts[pre + name]);
+    return el('button', {
+      type: 'button', class: 'isim-thumb', 'data-pick': name, 'aria-pressed': String(on),
+      on: { click: () => setParts({ [pre + name]: on ? 0 : 1 }) },
+    }, renderer ? optionThumb(pre + name, 1, ['body', 0.48]) : null, el('span', { text: label }));
+  });
+  group.append(el('hr', { class: 'isim-divider' }), el('div', { class: 'isim-thumbs' }, ...overlays));
+  return [group, ...(grain || parts[`${pre}Hotei`] ? [depthGroup(pre)] : [])];
 }
 /** 「柄」を「なし」にしたときの木目。木の色の胴は木目を戻し、ほかは形の標準の木目（杢なら何も付けない） */
 function woodGrainOf(pre) {
