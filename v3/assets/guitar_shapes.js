@@ -188,6 +188,11 @@ export function bodyOf(p, bass) {
   }
   return variantBodies.get(key);
 }
+/** 選んだ形の curves。ピックガードで替わる部品も入れる */
+export function curvesOf(p, bass) {
+  const { curves } = bodyOf(p, bass), guard = p[bass ? 'baGuard' : 'gtGuard'];
+  return curves && { ...curves, ...((guard === 2 && curves.largeGuard) || (guard === 1 && curves.smallGuard)) };
+}
 /** 糸巻きの手前から n 番目のフレットまでの長さ（弦の長さを1とする） */
 export const fretAt = (n) => 1 - 2 ** (-n / 12);
 export const pastOf = (real) => real.past ?? 0.012;
