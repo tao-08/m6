@@ -1947,6 +1947,8 @@ check('空白と異体字をそろえて当てる', [shirohon_match($ms, '齋藤
 check('同じ名前が2人・いない人・空は決めない', [shirohon_match($ms, '同姓同名'), shirohon_match($ms, '山田'), shirohon_match($ms, '')], [null, null, null]);
 $c = shirohon_clean(['kind' => 'ranking', 'name' => 'x', 'ranks' => [['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => 'まじめ', 'rank' => 1, 'name' => 'A'], ['category' => '', 'rank' => 1, 'name' => 'B'], ['category' => '癒し', 'rank' => 0, 'name' => 'C']]]);
 check('読み取り結果の重複・欠けた行は捨てる', [$c['name'], count($c['ranks'])], ['', 1]);
+$c = shirohon_clean(['kind' => 'ranking', 'ranks' => [['category' => 'ニコイチ', 'rank' => 1, 'name' => '山田太郎 & 佐藤花子']]]);
+check('「A&B」は2人に分ける', array_column($c['ranks'], 'name'), ['山田太郎', '佐藤花子']);
 
 echo $failed ?"\n{$failed} 件失敗\n" : "\nすべて成功\n";
 exit($failed ? 1 : 0);

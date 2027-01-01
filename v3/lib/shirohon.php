@@ -50,10 +50,13 @@ function shirohon_clean(array $ai): array
     $ranks = [];
     foreach (is_array($ai['ranks'] ?? null) ? $ai['ranks'] : [] as $r) {
         $category = $text($r['category'] ?? '', 40);
-        $name = $text($r['name'] ?? '', 50);
         $rank = (int)($r['rank'] ?? 0);
-        if ($category !== '' && $name !== '' && $rank >= 1 && $rank <= 255) {
-            $ranks[$category . "\n" . shirohon_norm($name)] = ['category' => $category, 'rank' => $rank, 'name' => $name];
+        // 2人組の部門は「A&B」と書かれるので、1人ずつに分ける
+        foreach (preg_split('/[&＆]/u', $text($r['name'] ?? '', 200)) as $name) {
+            $name = $text($name, 50);
+            if ($category !== '' && $name !== '' && $rank >= 1 && $rank <= 255) {
+                $ranks[$category . "\n" . shirohon_norm($name)] = ['category' => $category, 'rank' => $rank, 'name' => $name];
+            }
         }
     }
     return ['kind' => $kind, 'name' => $kind === 'profile' ? $text($ai['name'] ?? '', 50) : '', 'ranks' => array_values($ranks)];

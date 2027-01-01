@@ -5,7 +5,7 @@
  * =====================================================================
  *  ・取り込み、直し、公開は幹部と管理者だけ
  *  ・公開した白本は、そのスペシャルコンテンツを見られる人が全ページ見られる
- *  ・PDF はブラウザでページに分け（assets/shirohon.js）、1ページずつ送って読み取る
+ *  ・PDF か、1ページ1枚の画像（ファイル名の順）。PDF はブラウザでページに分け（assets/shirohon.js）、1ページずつ送って読み取る
  *  ・?id=N&p=ページ&f=jpg|pdf でページのファイルを出す
  * =====================================================================
  */
@@ -188,7 +188,7 @@ render_header($book ? (string)$book['title'] : '白本', 'tools');
 <?php else: ?>
     <?php if ($editor): ?>
         <div class="toolbar">
-            <label class="btn"><?= icon('upload_file') ?> PDF<input type="file" accept=".pdf,application/pdf" hidden data-shirohon-file></label>
+            <label class="btn"><?= icon('upload_file') ?> PDF・画像<input type="file" accept=".pdf,application/pdf,image/jpeg,image/png" multiple hidden data-shirohon-file></label>
             <?php if ($pages): ?>
                 <form method="post">
                     <?= csrf_field() ?>
