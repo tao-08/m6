@@ -156,7 +156,9 @@ function through(k, xs) {
   return xs.map(() => [[THROUGH_AT - 0.6, 1.2], [THROUGH_AT, 0.3]]);
 }
 
-/** 裏通しの弦を留める金具。胴の裏の面 z に並べる。穴のある輪の中に、弦の端の玉が沈んで見える */
+// ボールエンドの色。ダダリオの色分けで、6弦から1弦へ: 真鍮、赤、黒、緑、紫、銀
+const BALL_COLORS = ['#c9a04a', '#c4342c', '#2b292e', '#2e9b55', '#7a4bb3', '#d4d7dd'];
+/** 裏通しの弦を留める金具。胴の裏の面 z に並べる。穴のある輪の中に、弦を掛けたボールエンドが縦向きに沈んで見える */
 export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
   const round = detail > 2 ? 18 : 8;
   // 外の側面 → 上の面 → 穴の内側の順に並べると、どの面も表が見える向きになる
@@ -166,8 +168,15 @@ export function backFerrules(b, { bridge, z, m, xs, holes, metal, detail }) {
     const put = (g, hex, finish) => b.add(g.rotateX(PI).translate(x, y, z), hex, finish && { finish });
     put(lathe([[4.4, -0.4], [4.4, 0.9], [3.9, 1.5], [3.1, 1.5], [2.9, 1.3]]), metal, 'metal');
     put(lathe([[2.9, 1.3], [2.8, 0]]), '#2a2724');
-    put(new THREE.CircleGeometry(2.8 * m, round).translate(0, 0, 0.1 * m), DARK);
-    put(new THREE.TorusGeometry(1.25 * m, 0.6 * m, 6, detail > 2 ? 14 : 8).translate(0, 0, 0.7 * m), BRASS, 'metal');
+    put(new THREE.CircleGeometry(2.8 * m, round).translate(0, 0, 0.1 * m), DARK); // 穴の奥
+    // ボールエンドは、穴の軸が弦と直角（左右）の短い筒。外周の溝に弦を一周掛けて留まる
+    const ball = (g) => g.rotateZ(-PI / 2).translate(0, 0, -0.5 * m);
+    const spool = [[0.8, -1.4], [1.9, -1.4], [1.9, -0.45], [1.45, -0.2], [1.45, 0.2], [1.9, 0.45], [1.9, 1.4], [0.8, 1.4]];
+    const color = BALL_COLORS[i % BALL_COLORS.length];
+    put(ball(new THREE.LatheGeometry(spool.map(([r, h]) => new THREE.Vector2(r * m, h * m)), round)), color, 'metal');
+    for (const side of [-1, 1]) put(ball(new THREE.CircleGeometry(0.8 * m, 8).rotateX(-side * PI / 2).translate(0, side * 1.39 * m, 0)), DARK);
+    put(new THREE.TorusGeometry(1.65 * m, 0.22 * m, 5, detail > 2 ? 20 : 10).rotateY(PI / 2).translate(0, 0, -0.5 * m), '#c9ccd2', 'metal');
+    for (const h of [-2.5, -2.9, -3.3]) put(new THREE.TorusGeometry(0.34 * m, 0.17 * m, 4, 8).translate(0, 0, h * m), '#c9ccd2', 'metal'); // 付け根のねじり。胴の中（透視で見える）
   });
 }
 

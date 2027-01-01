@@ -1868,7 +1868,7 @@ function stringed(p, bass, detail = 1) {
     strandTail(b, side * spacing, tail, front, wide, wide, true, skinOf(i));
     lines3d[i].to = b.size();
     if (plateThrough || throughHoles(tailKind)) { // 裏通し。穴に入った先は胴をまっすぐ抜けて、裏の金具の玉で留まる（透視で見える）
-      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) - 0.0009;
+      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) + 0.0017; // ボールエンドに掛かる手前まで
       b.add(new THREE.CylinderGeometry(wide / 2, wide / 2, from - to, 6, 1, true).rotateX(PI / 2).translate(side * spacing, y, (from + to) / 2), skinOf(i).hex, { finish: skinOf(i).finish });
     }
     if (twist) bigsbyTwist(b, side * spacing, tail.at(-8), tail.at(-2), front, wide, skinOf(i));
