@@ -1751,9 +1751,12 @@ function stringed(p, bass, detail = 1) {
   if (!bass && p.gtShape === PRS) lids.push(...prsBack(b, { body, rim, metal, detail, trem: [0, 2, 3].includes(p.gtArm), holes: { y: bridge - 0.0085, xs: Array.from({ length: 6 }, (_, i) => (i - 2.5) * spacing) } })); // 弦の穴は、表の駒の弦が入る穴の真裏
   b.sticky(false);
   b.part('bridge');
-  if (p.real && detail > 1 && c?.ferrules) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
+  // 裏の金具の高さ。テレキャスは表の穴の真裏に一列（アームの付く駒では裏に通さない）
+  const ferruleY = c?.through && (hw === 'tele' || hw === 'hard') && paths ? paths.reduce((sum, path) => sum + path.at(-1)[0], 0) / paths.length : c?.ferrules && -c.ferrules * u;
+  if (p.real && detail > 1 && ferruleY) for (const x of stringsAt(bridge) || Array.from({ length: strings }, (_, i) => (i - (strings - 1) / 2) * spacing)) { // 弦の端を受ける丸い金具（裏から通す形）
     const z = -rim - (shaped ? BACK_LAYER : 0);
-    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r, r, 0.001, 18).rotateX(PI / 2).translate(x, -c.ferrules * u, z - deep), hex);
+    const k = c.through ? 0.6 : 1; // テレキャスは直径約8mm（弦の間 10.8mm で重ならない）
+    const disc = (r, deep, hex) => b.add(new THREE.CylinderGeometry(r * k, r * k, 0.001, 18).rotateX(PI / 2).translate(x, ferruleY, z - deep), hex);
     disc(0.0068, 0.0004, metal);
     disc(0.0046, 0.0008, darker(metal, 0.2));
     disc(0.0024, 0.0012, '#141416');
