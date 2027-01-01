@@ -1868,8 +1868,10 @@ function stringed(p, bass, detail = 1) {
     strandTail(b, side * spacing, tail, front, wide, wide, true, skinOf(i));
     lines3d[i].to = b.size();
     if (plateThrough || throughHoles(tailKind)) { // 裏通し。穴に入った先は胴をまっすぐ抜けて、裏の金具の玉で留まる（透視で見える）
-      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) + 0.0017; // ボールエンドに掛かる手前まで
+      const [y, z] = tail.at(-1), from = front + z, to = -rim - (shaped ? BACK_LAYER : 0) + 0.0023; // ボールエンドに掛かる手前まで
       b.add(new THREE.CylinderGeometry(wide / 2, wide / 2, from - to, 6, 1, true).rotateX(PI / 2).translate(side * spacing, y, (from + to) / 2), skinOf(i).hex, { finish: skinOf(i).finish });
+      const bore = -rim - (shaped ? BACK_LAYER : 0), roof = front + z - 0.001; // 胴を抜ける穴。弦より少し大きい（透視で見える）
+      for (const h of [bore + 0.0045, roof - 0.0005]) b.add(new THREE.TorusGeometry(wide / 2 + 0.0005, 0.00012, 4, 10).translate(side * spacing, y, h), '#3a2a1c'); // 穴の両端の口。筒は描かず、中の弦を隠さない
     }
     if (twist) bigsbyTwist(b, side * spacing, tail.at(-8), tail.at(-2), front, wide, skinOf(i));
   });
