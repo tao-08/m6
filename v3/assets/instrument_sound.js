@@ -196,7 +196,7 @@ export function soundOf(parts, pre) {
   const denseOf = (name) => DENSE[toneOf(p[`${pre}Tone`], name)] || 1;
   const frame = { ...woods, dense: { body: denseOf('Dense'), neck: denseOf('NeckDense') }, bass, scale: scale / 1000, hollow, box: rows ? { rows, at: BOX_AT, from: BODY_WOODS[standardBodyWood(p, pre)] } : null, headless: Boolean(body.curves.headless), thick: acoustic ? 0.1 : (body.thickness || 0.049) * 920 / 1000, neckThick: NECK_THICK[pre][0] / 1000, neckWide: neck.neck.map((v) => v / u / 1000) };
   const step = bass ? (count === 5 ? 17.5 : 19) : 10.5;
-  const ownSlides = !bass && (shape === MUSTANG || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
+  const ownSlides = !bass && ((shape === MUSTANG && p.gtGuard !== 4) || (shape === JAZZMASTER && p.gtGuard === JAGUAR)); // ピックアップごとに入り切りする形（ムスタングとジャガー）
   const pickups = pickupsOf(p, pre, body, body.bridge, mm), { choices, thins } = !bass && shape === FIVE_WAY && pickups.length === 2 ? { choices: [[0], [0, 1], [0, 1], [0, 1], [1]], thins: [null, 1, null, 0, null] }
     : ownSlides && pickups.length === 2 ? { choices: [[0], [0, 1], ...(shape === MUSTANG ? [[0, 1]] : []), [1], []], thins: [] } : { choices: choicesOf(pickups), thins: [] };
   const { roles, mix } = knobsOf(pre, shape, body, acoustic ? 0 : pickups.length), always = pickups.length > 1 && bass && (mix || roles.includes('F')) && !body.curves.toggle;

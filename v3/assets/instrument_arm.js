@@ -81,7 +81,7 @@ export function createArm({ stage, canvas, camera, object, player, draw, active 
         if (role === 'arm') { v.sub(arm.pin).applyQuaternion(spin).add(arm.pin); n.applyQuaternion(spin); }
         const share = role === 'spring' ? (v.z - bottom) / (high - bottom || 1) : ['string', 'line'].includes(role) ? Math.min(1, Math.max(0, (nut[1] - v.y) / (nut[1] - low[1]))) : 1; // ばねの下の端とナットの所は動かない
         const [x, y, z] = [v.x, v.y, v.z];
-        if (role === 'string' && arm.kind === 'bigsby') { // 駒は動かない。駒より後ろだけ、棒に巻いた所と一緒に回る
+        if (role === 'string' && (arm.kind === 'bigsby' || arm.kind === 'bar')) { // ビグスビーとムスタングは駒が動かない。駒より後ろだけ、棒に巻いた所と一緒に回る
           const w = Math.min(1, Math.max(0, (low[1] - y) / (low[1] - arm.y - WRAP_REACH)));
           v.sub(arm.hinge).applyQuaternion(tilt).add(arm.hinge);
           position.setXYZ(i, x + (v.x - x) * w, y + (v.y - y) * w, z + (v.z - z) * w);

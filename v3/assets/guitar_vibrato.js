@@ -17,23 +17,32 @@ export function mustangVibrato(b, c, { u, front, metal, detail, step, count, hw 
   const end = -c.tailEnd * u;
   const bright = mixColor(metal, '#ffffff', 0.25);
   t.add(smoothExtrude(curveShape(c.vibrato, c.scale), { depth: 0.002, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelOffset: -0.0006, bevelSegments: 2, curveSegments: detail > 2 ? 10 : 4 }).translate(0, 0, front));
-  // 板の中のくぼみ。角の丸い縁で囲む
-  const half = 0.036;
-  b.add(roundPlate(half * 2, 0.021, 0.008, 0.0006, 0, end + 0.0185, front + 0.0032), bright, { finish: 'metal' });
-  b.add(roundPlate(half * 2 - 0.004, 0.017, 0.0065, 0.0002, 0, end + 0.0185, front + 0.0039), t.dim(0.4), { finish: 'metal' });
-  // 弦を巻く棒。両端は細くなって丸く終わる
+  // 弦を通して留める太い棒。板の上に2本のねじの柱で浮き、弦は下をくぐって裏の穴から入り、玉はネック側の面の穴に掛かる（実物の写真）
   const long = step * (count - 1) / 2 + 0.024;
-  const r = 0.0062;
-  const z = front + 0.0095;
+  const { y: mid, z, r } = mustangBar(end, front);
   const profile = [[0, -long], [r * 0.55, -long + 0.0006], [r * 0.8, -long + 0.003], [r, -long + 0.009], [r, long - 0.009], [r * 0.8, long - 0.003], [r * 0.55, long - 0.0006], [0, long]];
   b.hinge = { kind: 'bar', y: end - 0.004, z: front + 0.004 };
-  b.moving('rock', () => t.add(new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w, h)), detail > 2 ? 22 : 10).rotateZ(PI / 2).translate(0, end - 0.004, z)));
-  for (const side of [-1, 1]) t.stud(0.0042, side * (long - 0.0075), end - 0.004, front + 0.002, front + 0.006, t.dim(0.2)); // 棒を支える軸
-  if (hw) for (let i = 0; i < count; i++) b.moving('rock', () => { // 弦の端の玉
+  b.moving('rock', () => t.add(new THREE.LatheGeometry(profile.map(([w, h]) => new THREE.Vector2(w, h)), detail > 2 ? 22 : 10).rotateZ(PI / 2).translate(0, mid, z)));
+  for (const side of [-1, 1]) {
+    const x = side * (long - 0.0075);
+    t.stud(0.0026, x, mid, front - 0.001, z - r * 0.8, t.dim(0.2));
+    for (let h = front + 0.0028; h < z - r; h += 0.0009) t.add(new THREE.TorusGeometry(0.0028, 0.0003, 4, 12).translate(x, mid, h), t.dim(0.35)); // ねじ山
+    b.moving('rock', () => t.dot(0.0012, x, mid, z + r + 0.0001, DARK)); // 上の面の小さな穴
+  }
+  // アームは棒の端に差す
+  b.moving('rock', () => t.stud(0.0042, (c.whammyX || 43) * u, mid, z + r * 0.6, z + r + 0.0012, metal));
+  for (let i = 0; i < count; i++) b.moving('rock', () => {
     const x = (i - (count - 1) / 2) * step;
-    t.barY(0.0024, 0.001, x, end + 0.0026, front + 0.0112, DARK, 10);
-    t.barY(0.002, 0.0016, x, end + 0.003, front + 0.0112, ballColor(i, count), 10);
+    for (const way of [-1, 1]) b.add(new THREE.CircleGeometry(way > 0 ? 0.0011 : 0.0013, 12).rotateX(-way * PI / 2).translate(x, mid + way * (r + 0.00005), z), DARK);
+    if (hw) for (const [g, hex, finish] of ballEnd(0.001, ballColor(i, count))) b.add(g.translate(x, mid + r + 0.00167, z), hex, { finish }); // 弦の端の玉
   });
+}
+/** ムスタングの棒の中心 [y, z] と半径 */
+const mustangBar = (end, front) => ({ y: end - 0.004, z: front + 0.013, r: 0.0062 });
+/** 駒から来て棒の下をくぐり、裏の穴へ入る弦の道 [y, front からの高さ, true] */
+export function mustangWrap(end) {
+  const { y, z, r } = mustangBar(end, 0);
+  return [300, 270, 240, 210, 180].map((deg) => [y + (r + 0.0004) * Math.cos(deg * PI / 180), z + (r + 0.0004) * Math.sin(deg * PI / 180), true]);
 }
 /** ジャズマスター・ジャガーの弦留めの板にあける、弦を掛ける金具の穴 [左, 下, 右, 上]。half = 金具の幅の半分 */
 export const tailSlot = (end, half, u) => [-half - 1.6 * u, end - 4 * u, half + 1.6 * u, end + 5 * u];
