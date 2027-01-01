@@ -2539,9 +2539,13 @@ CREATE TABLE instrument_favorite (
     memo       VARCHAR(100) NOT NULL DEFAULT '',
     exhibited_at DATETIME   NULL DEFAULT NULL,      -- 「ギャラリー」に公開した日時（migrations/202_instrument_exhibit.sql）
     stickers   TEXT         CHARACTER SET ascii NULL DEFAULT NULL, -- 貼ったステッカーの JSON（migrations/204_instrument_favorite_stickers.sql）
+    owner_user_id INT UNSIGNED NULL DEFAULT NULL,   -- 持ち主。NULL = 作った人（migrations/209_instrument_favorite_owner.sql）
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, kind, parts),
     KEY idx_instrument_favorite_exhibited (exhibited_at),
+    KEY idx_instrument_favorite_owner (owner_user_id),
+    CONSTRAINT fk_instrument_favorite_owner FOREIGN KEY (owner_user_id) REFERENCES user_account (user_id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
     CONSTRAINT fk_instrument_favorite_user FOREIGN KEY (user_id) REFERENCES user_account (user_id)
         ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

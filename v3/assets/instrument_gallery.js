@@ -224,10 +224,11 @@ const memoForm = document.getElementById('isim-memo');
 if (memoForm) {
   let sent = null;
   memoForm.autoformHooks = {
-    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked) }; },
+    begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), holder: memoForm.elements.owner?.value }; },
     after: () => {
       const item = items[sent.i];
       item.memo = sent.memo;
+      item.holder = sent.holder;
       document.querySelectorAll(`[data-memo="${sent.i}"]`).forEach((el) => { el.textContent = sent.memo; });
       if (item.exhibit !== undefined) {
         item.exhibit = sent.exhibit;
@@ -245,6 +246,7 @@ async function fillMemo(item) {
   memoForm.elements.kind.value = item.kind;
   memoForm.elements.parts.value = JSON.stringify(item.parts);
   memoForm.elements.memo.value = item.memo;
+  if (memoForm.elements.owner) memoForm.elements.owner.value = item.holder ?? ''; // 一覧に無い人なら未選択になり、送らないのでそのまま残る
   const exhibit = memoForm.querySelector('[type="checkbox"][name="exhibit"]');
   if (exhibit) exhibit.checked = Boolean(item.exhibit);
   window.autoform?.resync(memoForm);
@@ -329,6 +331,11 @@ async function openItem(item) {
   dialog.querySelector('.modal__title').textContent = item.name || shapeName(item);
   const memo = dialog.querySelector('[data-view-memo]');
   if (memo) memo.textContent = item.memo;
+  dialog.querySelector('[data-view-maker]').textContent = item.maker ? `作った人: ${item.maker}` : '';
+  const disown = dialog.querySelector('[data-view-disown]');
+  disown.hidden = !item.held;
+  disown.elements.kind.value = item.kind;
+  disown.elements.parts.value = JSON.stringify(item.parts);
   const parts = window.FaceParts.normalize(item.parts);
   const stringed = item.kind !== 'kb' && !isStringless(parts, item.kind);
   playBtn.hidden = !room || !stringed;
@@ -358,7 +365,7 @@ resetBtn.addEventListener('click', () => { resetView(); redraw(); });
 const copy = async (e) => {
   const link = e.currentTarget;
   const { kind, parts, stickers } = viewing;
-  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') })); } catch { /* 使えない環境では何も読み込まれない */ }
+  try { sessionStorage.setItem('isim-copy', JSON.stringify({ kind, parts, stickers, mine: link.hasAttribute('data-mine') && !viewing.maker })); } catch { /* 使えない環境では何も読み込まれない */ }
   if (!memoForm) return;
   e.preventDefault(); // 書きかけのメモを保存してから移る
   await window.autoform?.flush(memoForm, { force: true });

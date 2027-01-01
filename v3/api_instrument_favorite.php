@@ -7,7 +7,7 @@
  *                             登録に "stickers": [...] を付けると、貼ったステッカーも保存する
  *  ステッカーの保存       :  {"kind": "gt", "parts": {…}, "stickers": [...]}（"on" なし）
  *  レスポンス（JSON）      :  {"favorites": [{"kind": "gt", "parts": {…}}, …]}（本人の分。新しい順）
- *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1） → 204
+ *  メモと展示の保存（data-autoform のフォーム）: POST kind, parts（JSON の文字列）, memo, exhibit（0/1）, owner（持ち主の user_id。空 = 自分） → 204
  *  上書き                 :  {"kind": "gt", "parts": 元の項目, "to": 今の項目, "stickers": [...]}（"on" なし）→ レスポンスは一覧
  *  エラー                 :  {"error": "..."}（400 / 401 / 404 / 405 / 409 = 上限・同じ楽器が登録済み）
  * =====================================================================
@@ -37,8 +37,17 @@ if (autosave_requested($_SERVER)) {
         if (!instrument_favorite_memo(db(), $userId, $kind, $parts, $memo)) {
             autosave_fail('お気に入りが見つかりません');
         }
+        $before = instrument_shown_owner(db(), $userId, $kind, $parts);
+        if (isset($_POST['owner']) && instrument_owner_ready(db())
+            && !instrument_favorite_owner(db(), $userId, $kind, $parts, $_POST['owner'] === '' ? null : (int)$_POST['owner'])) {
+            autosave_fail('その人は持ち主に選べません', true);
+        }
         if (isset($_POST['exhibit']) && instrument_exhibit_ready(db())) {
             instrument_favorite_exhibit(db(), $userId, $kind, $parts, $_POST['exhibit'] === '1');
+        }
+        $after = instrument_shown_owner(db(), $userId, $kind, $parts);
+        if ($after !== null && $after !== $before) {
+            instrument_owner_notify(db(), $userId, $after);
         }
     } catch (PDOException $e) {
         autosave_fail(config('debug') ? $e->getMessage() : 'メモを保存できませんでした');
