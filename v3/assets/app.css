@@ -4372,7 +4372,8 @@ p.shirohon__done { cursor: auto; }
 .shirohon__list { list-style: none; display: grid; gap: 6px; margin: 0 0 12px; }
 .shirohon__book { display: grid; gap: 12px; max-width: 720px; margin-inline: auto; }
 .shirohon__ranks { display: grid; gap: 4px; margin: 12px 0; padding: 0; list-style: none; }
-.shirohon__ranks .medal-btn { display: inline-grid; vertical-align: middle; margin: -6px 0; }
+.shirohon__ranks li { display: flex; align-items: center; gap: 14px; }
+.shirohon__ranks .medal-btn { display: inline-grid; vertical-align: middle; margin: -6px 0 -6px -14px; }
 .shirohon__pages { display: grid; grid-template-columns: repeat(3, minmax(0, 160px)); gap: 8px; }
 .shirohon__pages figure { margin: 0; text-align: center; }
 .shirohon__pages img { display: block; width: 100%; height: auto; border-radius: var(--r-sm); }
