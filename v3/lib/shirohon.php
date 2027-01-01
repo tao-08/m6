@@ -195,7 +195,8 @@ function shirohon_member_html(PDO $pdo, int $memberId): string
     }
     $years = [];
     foreach ($ranks as $r) {
-        $years[(int)$r['fiscal_year']]['ranks'][] = h($r['category']) . ' <b>' . (int)$r['rank_no'] . '位</b>';
+        $years[(int)$r['fiscal_year']]['ranks'][] = h($r['category']) . ' <b>' . (int)$r['rank_no'] . '位</b>'
+            . ((int)$r['rank_no'] <= 3 ? partner_medal((int)$r['rank_no'], (string)$r['category'], '') : '');
     }
     foreach ($pages as $p) {
         $url = 'shirohon?id=' . (int)$p['special_id'] . '&p=' . (int)$p['page_no'] . '&f=';
