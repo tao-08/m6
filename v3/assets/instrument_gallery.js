@@ -228,6 +228,10 @@ const memoForm = document.getElementById('isim-memo');
 let stale = false; // 管理者が所有者か公開を変えた（一覧の名前・並びは読み直して直す）
 if (memoForm) {
   let sent = null;
+  memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.addEventListener('change', (e) => {
+    // 他人の楽器は非公開にすると管理者が戻せないので確かめる
+    if (viewing?.by && viewing.by !== Number(root.dataset.me) && !e.target.checked && !window.confirm('非公開にしますか？')) e.target.checked = true;
+  });
   memoForm.autoformHooks = {
     begin: () => { sent = { i: items.indexOf(viewing), memo: memoForm.elements.memo.value.trim(), exhibit: Boolean(memoForm.querySelector('[type="checkbox"][name="exhibit"]')?.checked), showMaker: memoForm.querySelector('[type="checkbox"][name="show_maker"]')?.checked, ...window.suggestOwner(memoForm) }; },
     after: () => {
