@@ -33,7 +33,7 @@
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
   const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#c99038', '#5a6a70', '#1f6288', '#cb6468', '#5a68b0',
-    '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#dfbd62', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
+    '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#e6cd7a', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
     '#2c4a63', // 31 は藍と木の色が混ざる染め
     '#1a8f7b', // 32 ターコイズ
     '#50c878', // 33 エメラルドグリーン
@@ -89,7 +89,7 @@
   const BOARD_COLORS = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b'];
   // ヘッドの色（gtHead・baHead）の 4 から後ろは木の色。NECK_COLORS の番号
   const HEAD_WOODS = [1, 2, 9, 10, 3, 4, 5];
-  const NECK_COLORS = [null, ...NECK_WOODS, '#dfbd62', '#a00212', '#1f1c22', ...NECK_NATURALS, null, '#f4f2ee', '#c8322f', '#2a579f', '#7ac0e0', '#4a925d', '#de661e', '#e88aae', '#855dbb', '#e1c49e']; // TVイエロー、チェリー、黒。11 はボディの色。12 からは白・赤・青・水色・緑・オレンジ・ピンク・紫。20 は木（INSTRUMENT_COLORS の 47 と同じ色）
+  const NECK_COLORS = [null, ...NECK_WOODS, '#e6cd7a', '#a00212', '#1f1c22', ...NECK_NATURALS, null, '#f4f2ee', '#c8322f', '#2a579f', '#7ac0e0', '#4a925d', '#de661e', '#e88aae', '#855dbb', '#e1c49e']; // TVイエロー、チェリー、黒。11 はボディの色。12 からは白・赤・青・水色・緑・オレンジ・ピンク・紫。20 は木（INSTRUMENT_COLORS の 47 と同じ色）
   // ネックとヘッドには、胴の色もそのまま塗れる。gtWood は NECK_PICK + 胴の色の番号、gtHead は HEAD_PICK + 胴の色の番号（保存する文字列を長くしないように2桁まで）
   const NECK_PICK = NECK_COLORS.length;
   const HEAD_PICK = 4 + HEAD_WOODS.length;

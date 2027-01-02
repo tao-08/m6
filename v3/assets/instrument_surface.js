@@ -501,7 +501,8 @@ export function surface(material, { kind = 0, hotei = 0, depth = 1, age = 0, mar
   const own = material.onBeforeCompile, ownKey = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : ''; // 先に書き換えてある材質（オイルスリック）には重ねる
   const key = `${ownKey}${material.type}-${kind}-${depth}-${age ? 'aged' : 0}-${marble}-${stain}-${glitter}-${metallic}-${under}-${porous}-${glass}-${hotei}`;
   material.customProgramCacheKey = () => key;
-  Object.assign(material.defines ??= {}, { GRAIN_MEAN: (GRAIN_MEAN[kind] ?? 1).toFixed(3), GRAIN_KIND: kind, GRAIN_DEPTH: (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth].toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
+  // 柾目の薄めは、遠目で縞が目立たないよう、ほかの木目の薄めの半分にする
+  Object.assign(material.defines ??= {}, { GRAIN_MEAN: (GRAIN_MEAN[kind] ?? 1).toFixed(3), GRAIN_KIND: kind, GRAIN_DEPTH: (kind === 14 && depth === 0 ? 0.28 : (kind >= NECK_KIND ? WOOD_DEPTHS : window.FaceParts.GRAIN_DEPTHS)[depth]).toFixed(2), AGED: age ? 1 : 0, MARBLE_KIND: marble, STAIN_KIND: stain, STICKER_ROUGHNESS, GLITTER: glitter, METALLIC: metallic,
     NECK_UNDER: (under ? WOOD_DEPTHS[under - 1] : 0).toFixed(2), PLAIN_WOOD: kind >= NECK_KIND ? 1 : 0, NECK_KIND, HOTEI: hotei, POROUS: porous, GLASS: glass, STICKER_SIDES });
   const { x, y, size } = STICKER_AREA;
   material.onBeforeCompile = (shader, renderer) => {
