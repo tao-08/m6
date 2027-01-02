@@ -103,6 +103,7 @@ export const tipOf = (p, pre, n) => { const tip = tipAt(p, pre, n); return tip =
 
 /* ----- ノブ ----- */
 const SILVER_DISC = '#d6d6d4';
+const GOLD_DISC = '#d3bd72'; // 金を選んだときの金属トップ。数字も金色
 const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true },
   { die: 1, hex: '#f4f1e6' }, { skull: true }, { letter: true, hex: RED },
@@ -173,7 +174,7 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   if (kind === 'fluted') flutedKnob(b, { ...at, turn: c?.knobKind?.aim ?? LINED, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
   else {
     const ink = forColor(hex, (h) => (bright(h) ? '#33312f' : '#eeeade'));
-    printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), text: words || (n ? 'TONE' : 'VOLUME') });
+    printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), ...(own.disc && colour === KNOB_COLORS[4] && { disc: GOLD_DISC, ink: '#f4e08a' }), text: words || (n ? 'TONE' : 'VOLUME') });
   }
   return true;
 }
