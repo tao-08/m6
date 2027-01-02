@@ -1742,17 +1742,17 @@ function bindTypeGroup(pre, color) {
 function depthGroup(pre) {
   const group = thumbGroup('木目の濃さ', `${pre}GrainDepth`, GRAIN_DEPTH_NAMES, (i) => grainThumb(`${pre}Grain`, parts[`${pre}Grain`] + (parts[`${pre}Hotei`] ? HOTEI_KIND : 0), i));
   group.classList.add('isim-small');
-  return inOrder(group);
+  return inOrder(group, (i) => FaceParts.GRAIN_DEPTHS[i]);
 }
 /** 濃さは、標準を先頭に寄せず、薄い順に並べる */
-function inOrder(group) {
-  group.querySelector('.isim-thumbs').append(...[...group.querySelectorAll('.isim-thumb')].sort((a, b) => a.dataset.pick - b.dataset.pick));
+function inOrder(group, depth = Number) {
+  group.querySelector('.isim-thumbs').append(...[...group.querySelectorAll('.isim-thumb')].sort((a, b) => depth(a.dataset.pick) - depth(b.dataset.pick)));
   return group;
 }
 
 /** ネックと指板の木目の濃さ。なし と3段階 */
 function woodDepthGroup(title, key, kind, color, cut) {
-  const group = thumbGroup(title, key, ['なし', ...GRAIN_DEPTH_NAMES], (i) => {
+  const group = thumbGroup(title, key, ['なし', ...GRAIN_DEPTH_NAMES.slice(0, 3)], (i) => {
     const finish = i ? `wood:${kind}-${i - 1}-0-0-0-0-${cut}` : 'wood';
     return thumbImg(`wood:${finish}:${color.getHexString()}`, () => drawFinish(finish, color));
   });

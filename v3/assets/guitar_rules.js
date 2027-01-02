@@ -89,12 +89,12 @@ export const MAHOGANY = '#85381a';
 export const BOARD_BINDS = { 2: '#f1e3bd', 5: '#f1e3bd', 6: '#f1e3bd', 11: '#f1e3bd', 12: '#ffffff', 13: '#ffffff', 17: '#ffffff', 18: '#ffffff', 19: '#ffffff', 21: '#f1e3bd', 22: '#f1e3bd', 23: '#f4ecd6', 24: '#efe3bf' };
 export const BOARD_BIND = 0.0018; // その幅（約2mm）
 /* 材質が描くネックと指板の木目の番号。実物の写真に合わせて樹種ごとに描き分ける */
-export const NECK_KIND = 24; // メイプル。胴の木目（gtGrain）の番号より後ろ
-const ROSE_KIND = 25, PAU_KIND = 26, EBONY_KIND = 27, ROAST_KIND = 28, WALNUT_KIND = 29;
-const ALDER_KIND = 31, ASH_KIND = 32;
-export const MAHOGANY_KIND = 30;
+export const NECK_KIND = 34; // メイプル。胴の木目（gtGrain）の番号より後ろ
+const ROSE_KIND = 35, PAU_KIND = 36, EBONY_KIND = 37, ROAST_KIND = 38, WALNUT_KIND = 39;
+const ALDER_KIND = 41, ASH_KIND = 42;
+export const MAHOGANY_KIND = 40;
 /** 指板の色（gtNeck・baNeck の番号）ごとの樹種 */
-export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND, ALDER_KIND, ALDER_KIND, ALDER_KIND, ASH_KIND, ASH_KIND, ASH_KIND, 30, WALNUT_KIND]; // 30 はマホガニー
+export const BOARD_KINDS = [NECK_KIND, ROSE_KIND, NECK_KIND, ROSE_KIND, ROAST_KIND, NECK_KIND, ROAST_KIND, PAU_KIND, EBONY_KIND, ALDER_KIND, ALDER_KIND, ALDER_KIND, ASH_KIND, ASH_KIND, ASH_KIND, MAHOGANY_KIND, WALNUT_KIND];
 /** ネックとヘッドの木の色ごとの樹種。無い色はメイプル */
 export const NECK_KINDS = { '#85381a': MAHOGANY_KIND, '#6b4a30': WALNUT_KIND, '#4a2a22': ROSE_KIND, '#965a2e': ROAST_KIND };
 /** ネックの木目の種類。アッシュはメイプルと同じ色なので、胴にだけあった木は番号で決める。value = gtWood・baWood の番号 */
