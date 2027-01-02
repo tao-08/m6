@@ -2511,7 +2511,7 @@ CREATE TABLE face (
     member_id  INT UNSIGNED  NULL,                      -- 描かれたメンバー。メンバー以外は NULL
     name       VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL, -- メンバー以外の名前
     nickname   VARCHAR(20) NULL,
-    parts      VARCHAR(2100) CHARACTER SET ascii NOT NULL, -- 整数だけの JSON（lib/face.php の FACE_FIELDS）
+    parts      VARCHAR(2500) CHARACTER SET ascii NOT NULL, -- 整数だけの JSON（lib/face.php の FACE_FIELDS）
     is_private BOOLEAN       NOT NULL DEFAULT FALSE,    -- 1 = 作った人にだけ返す
     created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

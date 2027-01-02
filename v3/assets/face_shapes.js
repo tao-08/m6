@@ -35,17 +35,26 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
   const names = ['body'];
   let current = 0;
   let under = false; // ステッカーを上に貼る面を足している
+  const metals = new Set(); // 金具の色に従う面がある部品（「パーツの色」のタブ）
+  tag = null;
   /** この後に足す面の部品。返り値 = 前の部品の名前 */
   const part = (name) => {
     const before = names[current];
     if (!names.includes(name)) names.push(name);
     current = names.indexOf(name);
+    tag = TAGS[name] || null;
     return before;
   };
   const c = new THREE.Color();
   const made = { colors: 0 }; // colors = 色の枠の数。0 は枠を使わない
   /** geo を color で足す。o.bone = 骨の名前、o.paint(面の中心) = 面ごとの色、o.tint(頂点の位置) = 頂点ごとの色、o.shade(x,y,z) = 影の濃さ 0〜1、o.scale と o.up = 大きさと上への移動、o.matrix = 置き場所、o.finish = 質感の名前（無ければ finishOf が色から決める） */
   function add(geo, hex, o = {}) {
+    const mine = follows.get(hex);
+    if (mine) {
+      const used = mine.tag || TAGS[names[current]];
+      if (used) metals.add(used);
+      hex = resolve(hex);
+    }
     let g = geo;
     if (o.matrix) geo.applyMatrix4(o.matrix);
     if (o.paint) { g = geo.index ? geo.toNonIndexed() : geo; }
@@ -267,7 +276,7 @@ export function builder(bones = null, deep = 0, finishOf = null, parts = false) 
     }
   }
   return {
-    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, stays, lean, add, drill, part, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
+    slots: (n) => { made.colors = n; }, sticky: (on) => { under = on; }, moves, moving, still, stays, lean, add, drill, part, metals, partNow: () => names[current], weld, crown, build, size, shift, refine, spotsOf };
 }
 
 /* ----- 形の道具 ----- */
@@ -312,8 +321,33 @@ export function perColor(hexes) {
   }
   return marks.get(key);
 }
-export const real = (hex, i = slot) => slots.get(hex)?.[i] ?? hex;
+export const real = (hex, i = slot) => { const h = resolve(hex); return slots.get(h)?.[i] ?? h; };
+/*
+ * ----- 部品ごとの金具の色 -----
+ * perPart で作る目印の色は、足すときの部品で色が決まる。over = { 部品: 色 }（無い部品は base）。tag = 部品を固定する（テールピース）
+ */
+export const HARDWARE = ['bridge', 'peg', 'pickup', 'switch', 'jack', 'guard', 'plate', 'nut', 'pin']; // 増やすときは末尾へ（保存した番号の桁の順）
+const TAGS = { ...Object.fromEntries(HARDWARE.map((n) => [n, n])), bscrew: 'bridge', gscrew: 'peg', pscrew: 'pickup', ascrew: 'pin', bolt: 'plate', nscrew: 'plate' }; // ネジの部品は、留める部品の色
+const follows = new Map(); // 目印の色 → { base, over, tag }
+const partMarks = new Map();
+let tag = null; // 今の部品
+const resolve = (hex) => { const f = follows.get(hex); return f ? f.over[tag] ?? f.base : hex; };
+export function perPart(base, over = {}, fixed = null) {
+  const key = JSON.stringify([base, over, fixed]);
+  if (!partMarks.has(key)) {
+    const mark = `#${(0x02fd00 + partMarks.size).toString(16).padStart(6, '0')}`;
+    partMarks.set(key, mark);
+    follows.set(mark, { base, over, tag: fixed });
+  }
+  return partMarks.get(key);
+}
 export function forColor(hex, make) {
+  const f = follows.get(hex);
+  if (f) {
+    const base = forColor(f.base, make);
+    if (typeof base !== 'string' || base[0] !== '#') return forColor(resolve(hex), make);
+    return perPart(base, Object.fromEntries(Object.entries(f.over).map(([k, v]) => [k, forColor(v, make)])), f.tag);
+  }
   if (!slots.has(hex)) return make(hex);
   const out = slots.get(hex).map(make);
   if (out.every((v) => v === out[0])) return out[0];
@@ -323,6 +357,8 @@ export function forColor(hex, make) {
 }
 /** 2つの色が同じか。色によって答えが違うときは、作れないことにする */
 export function sameColor(a, b) {
+  if (a === b) return true;
+  [a, b] = [resolve(a), resolve(b)];
   const list = slots.get(a) || slots.get(b);
   if (!list) return a === b;
   const out = list.map((_, i) => real(a, i) === real(b, i));

@@ -252,3 +252,23 @@ assert.deepEqual(pegsFor('ba', { pegs: [[-11, -59], [-11, -113], [13, -98], [13,
   assert.equal(plain({ gtPeg: 5, gtKnob: 14, gtTip: 6, gtKnobColor: 3, gtFit: 5630 }), plain({}), 'コレクションの楽器が変わる');
 }
 console.log('  ok   部品: 入らないペグとコレクションは標準のまま');
+
+// 部品ごとの金具の色: 選んだ部品の色だけが変わり、形は同じ。テールピースは駒と別に持てる
+{
+  const { HARDWARE } = await import('../assets/face_shapes.js');
+  const { hardwareOf, withHardware } = await import('../assets/guitar_screws.js');
+  const all = HARDWARE.reduce((v, part) => withHardware(v, part, 5), 0);
+  assert.equal(all, range('gtMetals'));
+  assert.equal(hardwareOf(withHardware(all, 'peg', 2), 'peg'), 2);
+  const lp = (more = {}) => make('gt', 2, more);
+  const plain = lp(), parts = plain.userData.choices.metals;
+  assert.ok(['bridge', 'tail', 'peg', 'pickup'].every((part) => parts.includes(part)), `レスポールの金具の部品: ${parts}`);
+  assert.ok(!make('gt', 0).userData.choices.metals.includes('tail'), 'シンクロは、テールピースを分けない');
+  assert.ok(!make('ba', 0).userData.choices.metals.includes('tail'), 'ベースは、テールピースを分けない');
+  for (const more of [{ gtMetals: withHardware(0, 'bridge', 2) }, { gtMetals: withHardware(0, 'peg', 2) }, { gtTail: 2 }]) {
+    const m = lp(more);
+    assert.equal(faces(m), faces(plain));
+    assert.notEqual(hash(m), hash(plain), `${JSON.stringify(more)} で色が変わらない`);
+  }
+  console.log('  ok   部品: 金具の色は部品ごとに選べる');
+}

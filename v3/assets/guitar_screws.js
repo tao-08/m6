@@ -1,7 +1,7 @@
 /* 楽器の3D: ネジと、金具を描く道具。組み立ては guitar_build.js */
 import * as THREE from './toon/vendor/three.module.js';
 import { METALS, OIL } from './guitar_paint.js';
-import { darker, box, V, cylinder, PI } from './face_shapes.js';
+import { HARDWARE, darker, box, V, cylinder, PI } from './face_shapes.js';
 import { roundPlate, circle, flatMesh } from './guitar_geometry.js';
 
 /*
@@ -76,6 +76,13 @@ export function heldScrew(b, draw) {
   draw();
   b.part(before);
 }
+/*
+ * ----- 部品ごとの金具の色 -----
+ * Metals は部品（HARDWARE）ごとの色を6進数の1桁ずつにまとめた番号。0 = 「パーツの色」のまま、1〜5 = METALS
+ */
+export const hardwareOf = (value, part) => Math.floor(value / 6 ** HARDWARE.indexOf(part)) % 6;
+export const withHardware = (value, part, color) => value + (color - hardwareOf(value, part)) * 6 ** HARDWARE.indexOf(part);
+export const hardwareColors = (value) => Object.fromEntries(HARDWARE.filter((part) => hardwareOf(value, part)).map((part) => [part, METALS[hardwareOf(value, part) - 1]]));
 export const SCREW_PARTS = ['neck', 'peg', 'pickup', 'guard', 'bridge', 'pin'];
 const HELD = { pscrew: 'pickup', nscrew: 'neck', gscrew: 'peg', bscrew: 'bridge', ascrew: 'pin', bolt: 'neck', screw: 'guard', lid: 'guard', jack: 'guard', switch: 'guard' }; // ピックガードと同じ工程で留める部品
 const OIL_BITS = SCREW_PARTS.length * 2;
