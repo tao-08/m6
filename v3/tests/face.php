@@ -111,7 +111,7 @@ check('顔: 短すぎる髪の染め方は「なし」', [face_parts_clean(['hai
 $gl = face_parts_clean(['glasses' => FACE_RIMLESS, 'glassesColor' => FACE_CLEAR]);
 check('顔: リムレスのクリアはシルバー、眼鏡なしのレンズは透明', [$gl['glassesColor'], face_parts_clean(['lens' => 2])['lens']], [FACE_SILVER, 0]);
 $longest = array_map(static fn(array $f): int => strlen((string)$f[0]) > strlen((string)$f[1]) ? $f[0] : $f[1], FACE_FIELDS);
-check('顔: いちばん長い形でも列（VARCHAR(2100)）に収まる', strlen((string)json_encode($longest)) <= 2100, true);
+check('顔: いちばん長い形でも列（VARCHAR(2500)）に収まる', strlen((string)json_encode($longest)) <= 2500, true);
 
 check('顔: 名前は前後の空白を除いて20文字まで', [face_name_clean(' 　たろう　 '), face_name_clean(str_repeat('あ', 20)) !== null, face_name_clean(str_repeat('あ', 21)), face_name_clean(''), face_name_clean("a\nb"), face_name_clean(['a'])], ['たろう', true, null, null, null, null]);
 check('顔: ニックネームは空なら「なし」', [face_nickname_clean(null), face_nickname_clean(' 　'), face_nickname_clean(' れん '), face_nickname_clean(str_repeat('あ', 21)), face_nickname_clean("a\tb"), face_nickname_clean(3)], [null, null, 'れん', false, false, false]);
@@ -121,8 +121,9 @@ check('顔: 上限は全部で100体、同じ相手には10体', [FACE_MAX, FACE
 
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../schema.sql'), $a);
 preg_match('/CREATE TABLE face \(.*?;/s', (string)file_get_contents(__DIR__ . '/../migrations/197_face.sql'), $b);
-check('顔: schema.sql の表は 197_face.sql に 207_face_parts.sql の列幅を当てたものと同じ', [isset($a[0]), $a[0] ?? ''], [true, str_replace('parts      VARCHAR(2000)', 'parts      VARCHAR(2100)', $b[0] ?? '')]);
+check('顔: schema.sql の表は 197_face.sql に 211_face_parts.sql の列幅を当てたものと同じ', [isset($a[0]), $a[0] ?? ''], [true, str_replace('parts      VARCHAR(2000)', 'parts      VARCHAR(2500)', $b[0] ?? '')]);
 check('顔: 207_face_parts.sql が列を広げる', str_contains((string)file_get_contents(__DIR__ . '/../migrations/207_face_parts.sql'), 'MODIFY parts VARCHAR(2100)'), true);
+check('顔: 211_face_parts.sql が列を広げる', str_contains((string)file_get_contents(__DIR__ . '/../migrations/211_face_parts.sql'), 'MODIFY parts VARCHAR(2500)'), true);
 
 // 楽器の3D の importmap。読み込み漏れがあると、更新したのに古いファイルが使われる
 require_once __DIR__ . '/../lib/instrument_modules.php';

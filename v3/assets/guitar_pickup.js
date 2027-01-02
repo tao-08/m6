@@ -451,7 +451,7 @@ export function coveredHum(b, x, y, w, h, z, hex, side, detail, foot = 0, xs = e
     b.add(roundPlate(w, h, 0.0055, 0.0085 + foot, x, y, z - foot), darker(hex, 0.18));
     b.add(roundPlate(tw, th, 0.004, 0.0014, x, y, top), hex);
   }
-  const pole = hex === OIL ? '#d2ab4c' : darker(hex, 0.16);
+  const pole = real(hex) === OIL ? '#d2ab4c' : darker(hex, 0.16);
   for (const s of rows > 1 ? [side, -side] : [side]) for (let i = 0; i < 6; i++) {
     const [px, py] = [xs[i], y + s * h * 0.23];
     poleHole(b, px, py, top + 0.0016, 0.0031);

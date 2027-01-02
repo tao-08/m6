@@ -14,7 +14,7 @@ import { createPlayer, el } from './instrument_play.js';
 import { windingOf, knobNamesOf } from './instrument_sound.js';
 import { NECK_KIND, neckKindOf, BOARD_KINDS, GLITTER, GOLD_TOP, METALLIC_LIGHT, METALLIC_DEEP, woodCuts, neckFinishOf, bodyFinishStandard } from './guitar_rules.js';
 import { FITS, fitOf, withFit, standardKnob, headShapeOf, headShapesFor, headStandard, hasPegButton, knobAt, KNOB_SPOTS, knobsWith, knobColorAt, knobColorsWith, tipAt, tipsWith } from './guitar_choice.js';
-import { SCREW_PARTS, screwColorOf, withScrewColor } from './guitar_screws.js';
+import { SCREW_PARTS, screwColorOf, withScrewColor, hardwareOf, withHardware } from './guitar_screws.js';
 import { puColorOf, CAP_COLORS, PICKUP_BLACK_HUM } from './guitar_pickup.js';
 import { isOil } from './guitar_paint.js';
 import { GUITARS, BASSES, curvesOf, bodyOf } from './guitar_shapes.js';
@@ -520,7 +520,8 @@ function optionThumb(key, val, focus, looks = null) {
   }
   const name = key.slice(2);
   const knobKindAt = (guard) => curvesOf({ ...parts, real: true, [`${pre}Guard`]: guard }, pre === 'ba')?.knobKind;
-  const own = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
+  const keys = looks || THUMB_KEYS[name.startsWith('Pu') ? 'Pu' : name];
+  const own = keys?.includes('Metal') ? [...keys, 'Metals'] : keys; // 部品ごとの色も見本に出す
   const changes = Object.fromEntries(own.map((n) => [pre + n, parts[pre + n]]).filter(([, v]) => v !== undefined));
   if (name === 'Knob') changes[`${pre}KnobColor`] = knobColorAt(parts, pre, Math.max(0, knobSeat)); // 選んでいる所の色で写す
   if (name === 'PuColor' || name === 'PuRing') for (const n of ['PuF', 'PuC', 'PuR']) if (parts[pre + n] !== undefined) changes[pre + n] = parts[pre + n];
@@ -732,6 +733,7 @@ function randomize() {
     [`${pre}Inlay`]: pick(`${pre}Inlay`),
     [`${pre}InlayColor`]: pick(`${pre}InlayColor`),
     [`${pre}Metal`]: pick(`${pre}Metal`),
+    [`${pre}Metals`]: 0,
     ...(pre === 'gt' ? { gtTail: Math.random() < 0.2 ? pick('gtTail') : 0 } : {}),
     [`${pre}Grain`]: Math.random() < 0.5 ? pick(`${pre}Grain`) : 0,
     [`${pre}GrainDepth`]: pick(`${pre}GrainDepth`),
@@ -771,7 +773,7 @@ let favorites = favBtn ? JSON.parse(root.dataset.favorites) : [];
 let favBusy = false;
 
 /** 標準のときは保存しない項目と、その値（lib/instrument_favorite.php と同じ） */
-const optionalDefaults = (kind) => Object.fromEntries(['Hotei', 'NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'KnobColors', 'Tip', 'Tips', 'ScrewColor', 'Fit', 'Off', 'Tone']
+const optionalDefaults = (kind) => Object.fromEntries(['Hotei', 'NeckGrain', 'BoardGrain', 'NeckFinish', 'BodyFinish', 'Fret', 'PuColorC', 'PuColorR', 'Lid', 'Peg', 'PegButton', 'PegColor', 'Knob', 'Knobs', 'KnobColor', 'KnobColors', 'Tip', 'Tips', 'ScrewColor', 'Fit', 'Off', 'Tone', 'Metals']
   .filter((name) => FaceParts.FIELDS[kind + name]).map((name) => [kind + name, FaceParts.FIELDS[kind + name][2]]));
 
 /** 今の楽器の組み合わせ（保存する形） */
@@ -2113,7 +2115,29 @@ function guardGroups(pre) {
     swatchGroup('ピックガードの色', `${pre}GuardColor`, guardSwatches(parts[`${pre}Metal`]), PICKGUARD_NAMES, PICKGUARD_ORDER),
   ];
 }
-const metalGroup = (pre) => swatchGroup('パーツの色', `${pre}Metal`, METALS.map((m) => m[0]), METALS.map((m) => m[1]));
+const HARDWARE_NAMES = { bridge: 'ブリッジ', tail: 'テールピース', pickup: 'ピックアップ', peg: 'ペグ', nut: 'ナット', switch: 'スイッチ', jack: 'ジャック', guard: 'プレート', plate: 'ジョイントプレート', pin: 'ストラップピン' };
+let metalPart = 'all';
+/** パーツの色の欄。まとめて替えるか、今の楽器にある部品を1つ選んで替える */
+function metalGroup(pre) {
+  const present = choicesNow().metals || [];
+  const list = Object.keys(HARDWARE_NAMES).filter((part) => present.includes(part));
+  if (!list.includes(metalPart)) metalPart = 'all';
+  const key = `${pre}Metal`;
+  const all = parts[key], many = `${pre}Metals`, tail = pre === 'gt' ? parts.gtTail : 0;
+  const colorOf = (part) => (part !== 'tail' && hardwareOf(parts[many], part) ? hardwareOf(parts[many], part) - 1 : ['tail', 'bridge'].includes(part) && tail ? tail - 1 : all);
+  const digit = (i) => (i === all ? 0 : i + 1);
+  const choose = (i) => {
+    if (metalPart === 'all') return setParts({ [key]: i, [many]: 0, ...(pre === 'gt' && { gtTail: 0 }) });
+    if (metalPart !== 'tail') return setParts({ [many]: withHardware(parts[many], metalPart, i + 1) });
+    // 駒の色はそのまま、テールピースだけを替える
+    const keep = list.includes('bridge') ? { [many]: withHardware(parts[many], 'bridge', colorOf('bridge') + 1) } : {};
+    return setParts({ ...keep, gtTail: digit(i) });
+  };
+  const of = () => (metalPart === 'all' ? (parts[many] || tail ? -1 : all) : colorOf(metalPart));
+  const group = swatchGroup('パーツの色', key, METALS.map((m) => m[0]), METALS.map((m) => m[1]), null, of, undefined, choose, metalPart === 'all' ? standardOf(key) : null);
+  if (list.length > 1) pickTabs(group, [['all', 'すべて'], ...list.map((part) => [part, HARDWARE_NAMES[part]])], metalPart, (part) => { metalPart = part; if (part === 'plate') lookBehind(); });
+  return group;
+}
 
 /* ----- 楽器工房の工程（instrument_steps.js）に渡す欄 ----- */
 const stepGroups = {
