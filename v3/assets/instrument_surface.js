@@ -13,12 +13,12 @@ const vec4 = (r) => `vec4(${r.map((v) => v.toFixed(5)).join(', ')})`;
 
 /*
  * 木目。頂点を増やさず、材質が楽器の中の位置から描く。質感の名前の「:種類-濃さ-加工」は gtGrain・gtGrainDepth・gtAge の番号
- * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12（空き。布袋柄は hotei で重ねる）, 13 淡虎杢, 14 柾目（アルダー）, 15 淡板目（アルダー）, 16 粗板目（アッシュ）, 17 粗柾目（アッシュ）, 18 細柾目（メイプル）, 19 大板目（メイプル）, 20〜22 マホガニー・ウォルナット・ローズウッドの板目, 23〜25 マホガニー・ウォルナット・ローズウッドの柾目, 26〜29 アッシュとメイプルの板目・柾目。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
+ * 1 虎杢, 2 柾目, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12（空き。布袋柄は hotei で重ねる）, 13 淡虎杢, 14 柾目（アルダー）, 15 淡板目（アルダー）, 16 粗板目（アッシュ）, 17 粗柾目（アッシュ）, 18 細柾目（メイプル）, 19 大板目（メイプル）, 20〜22 マホガニー・ウォルナット・ローズウッドの板目, 23 柾目（マホガニー）。s = 木の幅の向き（側面は厚みで続ける）、y = ネックの向き。単位は m
  */
 const WOOD_DEPTHS = [0.45, 1, 1.7]; // ネックと指板の木目の濃さ。元が淡いので、段階の差を広く取る
 
 /* 胴の木目（grain()）の平均の明るさ。これで割り戻し、木目があっても塗装色の平均の明るさを変えない。木目の式を直したら測り直す。染めた杢（6〜11）は平均が暗くならないので入れない */
-const GRAIN_MEAN = { 1: 0.907, 2: 0.801, 3: 0.866, 4: 0.824, 5: 0.855, 13: 0.986, 14: 0.991, 15: 0.969, 16: 0.955, 17: 0.955, 18: 0.989, 19: 0.986, 20: 0.967, 21: 0.963, 22: 1.047, 23: 0.984, 24: 1.042, 25: 1.033, 26: 0.958, 27: 0.959, 28: 0.998, 29: 0.991 };
+const GRAIN_MEAN = { 1: 0.907, 2: 0.801, 3: 0.866, 4: 0.824, 5: 0.855, 13: 0.986, 14: 0.991, 15: 0.969, 16: 0.955, 17: 0.955, 18: 0.989, 19: 0.986, 20: 0.967, 21: 0.963, 22: 1.047, 23: 0.984 };
 
 export const GRAIN = `
 float gHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -141,42 +141,28 @@ float rosewoodFlat(vec2 q) {
   float line = mix(smoothstep(0.5, 0.72, t) * (1.0 - smoothstep(0.8, 0.98, t)), 0.25, far) * power * smoothstep(0.1, 0.6, gNoise(q * vec2(24.0, 10.0) + 6.0));
   return 1.16 - 0.66 * line - 0.3 * (gCloud(w * vec2(90.0, 6.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0007, 0.007), 0.4);
 }
-// ウォルナットの柾目: まっすぐ寄りの濃淡の帯を、途切れさせる
-float walnutStraight(vec2 q) {
-  vec2 w = q + vec2(0.005 * (gCloud(q * vec2(25.0, 7.0)) - 0.5), 0.0);
-  float ring = bodyRings(w, 150.0, 0.0), t = fract(ring), power = 0.3 + 0.7 * gHash(vec2(floor(ring), 15.0));
-  float band = mix(smoothstep(0.2, 0.8, t) * (1.0 - smoothstep(0.85, 1.0, t)), 0.35, smoothstep(0.35, 1.0, fwidth(ring))) * power * (0.4 + 0.6 * smoothstep(0.15, 0.65, gNoise(q * vec2(26.0, 9.0) + 2.0)));
-  return 1.13 - 0.48 * band - 0.34 * (gCloud(w * vec2(60.0, 5.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0008, 0.008), 0.4);
-}
-// ローズウッドの柾目: 細く詰まった黒い筋が、短く途切れて並ぶ
-float rosewoodStraight(vec2 q) {
-  vec2 w = q + vec2(0.004 * (gCloud(q * vec2(21.0, 7.0)) - 0.5) + 0.001 * gNoise(q * vec2(140.0, 45.0)), 0.0);
-  float ring = bodyRings(w, 300.0, 0.0), t = fract(ring), power = 0.35 + 0.65 * gHash(vec2(floor(ring), 16.0));
-  float line = mix(smoothstep(0.45, 0.7, t) * (1.0 - smoothstep(0.8, 0.98, t)), 0.25, smoothstep(0.35, 1.0, fwidth(ring))) * power * smoothstep(0.1, 0.6, gNoise(q * vec2(40.0, 14.0) + 6.0));
-  return 1.14 - 0.56 * line - 0.3 * (gCloud(w * vec2(100.0, 6.0)) - 0.5) - 0.3 * gPores(q, vec2(0.0006, 0.006), 0.45);
-}
 // 1枚の板を抜いた胴。表・裏・掘った底は同じ木目（裏は左右反転で見える）にし、厚みで木目がずれるのは側面と壁だけ
 vec3 plank(vec3 p, vec3 n) { return vec3(p.xy, p.z * (1.0 - smoothstep(0.3, 0.9, abs(n.z)))); }
 float grain(vec3 p) {
   float s = p.x + p.z * 0.6 + 0.004 * gNoise(vec2(p.y * 7.0, 1.0)), y = p.y;
   float pores = 0.22 * gFine(vec2(s * 1100.0, y * 45.0)) + 0.14 * gFine(vec2(s * 420.0, y * 9.0));
-#if GRAIN_KIND == 34
+#if GRAIN_KIND == 24
   return mapleGrain(p, 1.0, 0.29);
-#elif GRAIN_KIND == 35
+#elif GRAIN_KIND == 25
   return roseGrain(p, 34.0, 0.66);
-#elif GRAIN_KIND == 36
+#elif GRAIN_KIND == 26
   return roseGrain(p + 0.21, 20.0, 0.62); // パーフェローは筋がやや長く、濃淡がはっきり
-#elif GRAIN_KIND == 37
+#elif GRAIN_KIND == 27
   return ebonyGrain(p);
-#elif GRAIN_KIND == 38
+#elif GRAIN_KIND == 28
   return mapleGrain(p, 1.0, 0.42) - 0.12 * (gNoise(vec2(p.y * 210.0 + 5.0 * gNoise(p.xy * 60.0), p.x * 40.0)) - 0.5); // 焼いたメイプルは年輪が濃く、横の杢も浮く
-#elif GRAIN_KIND == 39
+#elif GRAIN_KIND == 29
   return walnutGrain(p);
-#elif GRAIN_KIND == 41
+#elif GRAIN_KIND == 31
   return alderGrain(vec2(p.x + p.z * 0.6, p.y), 70.0, 0.0, 0.16);
-#elif GRAIN_KIND == 42
+#elif GRAIN_KIND == 32
   return ashGrain(vec2(p.x + p.z * 0.6, p.y), 190.0, 0.0);
-#elif GRAIN_KIND == 2 || GRAIN_KIND == 40 // マホガニーのような、短い導管と淡い帯
+#elif GRAIN_KIND == 2 || GRAIN_KIND == 30 // マホガニーのような、短い導管と淡い帯
   float w = s + 0.014 * gCloud(vec2(s * 6.0, y * 3.5)) + 0.05 * y;
   float cloud = gCloud(vec2(w * 26.0, y * 2.6));
   float many = 0.25 + 0.5 * cloud;
@@ -202,24 +188,12 @@ float grain(vec3 p) {
   return mapleBody(vec2(s, y), 210.0, 0.0);
 #elif GRAIN_KIND == 19
   return mapleBody(vec2(s, y), 95.0, 15.0);
-#elif GRAIN_KIND == 26
-  return ashGrain(vec2(s, y), 75.0, 16.0);
-#elif GRAIN_KIND == 27
-  return ashGrain(vec2(s, y), 320.0, 0.0);
-#elif GRAIN_KIND == 28
-  return mapleBody(vec2(s, y), 100.0, 0.0);
-#elif GRAIN_KIND == 29
-  return mapleBody(vec2(s, y), 180.0, 13.0);
 #elif GRAIN_KIND == 20
   return mahoganyFlat(vec2(s, y));
 #elif GRAIN_KIND == 21
   return walnutFlat(vec2(s, y));
 #elif GRAIN_KIND == 23
   return mahoganyStraight(vec2(s, y));
-#elif GRAIN_KIND == 24
-  return walnutStraight(vec2(s, y));
-#elif GRAIN_KIND == 25
-  return rosewoodStraight(vec2(s, y));
 #elif GRAIN_KIND == 22
   return rosewoodFlat(vec2(s, y));
 #elif GRAIN_KIND == 1
@@ -589,9 +563,9 @@ diffuseColor.rgb *= pow(vec3(1.0 - (1.0 - mapleGrain(vWood + woodShift, 1.0, 0.2
 #if GRAIN_KIND < NECK_KIND
   even = max(0.1, 1.0 - (1.0 - GRAIN_MEAN) * GRAIN_DEPTH * pale);
 #endif
-#if GRAIN_KIND >= 35 && GRAIN_KIND <= 37
+#if GRAIN_KIND >= 25 && GRAIN_KIND <= 27
   diffuseColor.rgb *= shade > 1.0 ? pow(vec3(shade), vec3(1.5, 0.9, 0.6)) : vec3(shade); // 明るい所は赤茶、暗い所は黒
-#elif GRAIN_KIND == 34 || GRAIN_KIND == 38 || GRAIN_KIND == 18 || GRAIN_KIND == 19
+#elif GRAIN_KIND == 24 || GRAIN_KIND == 28 || GRAIN_KIND == 18 || GRAIN_KIND == 19
   diffuseColor.rgb *= pow(vec3(shade / even), vec3(0.75, 1.25, 1.8)); // 年輪は黒でなく茶色
 #else
   diffuseColor.rgb *= pow(vec3(shade / even), vec3(1.0, 1.25, 1.5));

@@ -46,7 +46,7 @@ const STANDARD_BODY = {
 };
 const MAHOGANY_NECKS = [LES_PAUL, ES_335, 6, 7, 8, 9, FaceParts.ACOUSTIC, 11, ...SPECIALS]; // gtShape
 const NECK_WOODS = { 1: 'maple', 2: 'maple', 3: 'mahogany', 4: 'walnut', 5: 'rosewood', 6: 'mahogany', 7: 'mahogany', 9: 'maple', 10: 'roasted', 20: 'maple', 71: 'alder', 72: 'alder', 73: 'alder', 74: 'ash', 75: 'ash', 76: 'ash' }; // gtWood・baWood の番号。黒・ボディと同じは、形の標準
-const BOARD_WOODS = { [NECK_KIND]: 'maple', 35: 'rosewood', 36: 'pauferro', 37: 'ebony', 38: 'roasted', 39: 'walnut', 40: 'mahogany', 41: 'alder', 42: 'ash' }; // BOARD_KINDS の番号
+const BOARD_WOODS = { [NECK_KIND]: 'maple', 25: 'rosewood', 26: 'pauferro', 27: 'ebony', 28: 'roasted', 29: 'walnut', 30: 'mahogany', 31: 'alder', 32: 'ash' }; // BOARD_KINDS の番号
 const HOLLOW = { [ES_335]: 'semi', 16: 'semi', 17: 'semi', [FaceParts.ACOUSTIC]: 'box', ...Object.fromEntries(GRETSCHES.map((i) => [i, 'hollow'])) };
 // 弦長（mm）。書いていない形は、ギター 648・ベース 864
 const SCALES = { gt: { [LES_PAUL]: 628.6, 5: 628.6, 6: 628.6, 7: 628.6, 8: 628.6, 9: 635, 10: 645, 11: 628.6, 14: 609.6, 21: 628.6, 22: 628.6, 24: 625, ...Object.fromEntries(RICKS.map((i) => [i, 628.6])) }, ba: { 12: 845, 13: 845 } };
