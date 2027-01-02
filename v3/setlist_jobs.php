@@ -38,7 +38,7 @@ $unconfMark = static fn(bool $on, string $n = ''): string => $on ? ' <span class
 
 $tab = in_array($_GET['tab'] ?? '', ['chapter'], true) ? (string)$_GET['tab'] : 'detect';
 $tabNav = static function () use ($tab): void { // 見出しの直下: 説明とタブ ?>
-    <p class="muted small"><?= check_badge('セットリスト登録済', 'セットリスト', false, 'label-inline') ?> と <?= check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter label-inline') ?> の両方が付いたバンドは、プレイヤーで再生できます。</p>
+    <p class="muted small"><?= check_badge('セットリスト登録済み', 'セットリスト', false, 'label-inline') ?> と <?= check_badge('チャプター登録済み', 'チャプター', false, 'check-badge--chapter label-inline') ?> の両方が付いたバンドは、プレイヤーで再生できます。</p>
     <nav class="tabs">
         <a class="tab<?= $tab === 'detect' ? ' is-active' : '' ?>" href="setlist_jobs">曲の解析</a>
         <a class="tab<?= $tab === 'chapter' ? ' is-active' : '' ?>" href="setlist_jobs?tab=chapter">チャプター</a>
@@ -339,7 +339,7 @@ render_header('ライブ音源の編集状況', 'tools');
                             </span>
                             <span class="muted small"><?= (int)$b['setlist_count'] ?><?= (int)$b['song_count'] > 0 ? '/' . (int)$b['song_count'] : '' ?></span>
                             <?= setlist_badge((int)$b['setlist_count'], (int)$b['song_count'], (int)$b['linked_count']) ?>
-                            <?= isset($chapterDone[(int)$b['band_id']]) ? check_badge('チャプター登録済', 'チャプター', false, 'check-badge--chapter') : '' ?>
+                            <?= isset($chapterDone[(int)$b['band_id']]) ? check_badge('チャプター登録済み', 'チャプター', false, 'check-badge--chapter') : '' ?>
                         </li>
                     <?php endforeach; ?>
                     </ul>

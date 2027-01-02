@@ -75,7 +75,7 @@ render_header('日程名');
 
 // 行の中（PC）とスマホのシートで同じフォームを使う。既にある日程名にすると統合されるので、確認を出す
 $renameForm = function (array $d): void { ?>
-    <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。既にある日程名にすると統合されます。よろしいですか？"><?= csrf_field() ?>
+    <form method="post" class="row-form" data-confirm="日程名「<?= h($d['label']) ?>」を変更します。すでにある日程名にすると統合されます。よろしいですか？"><?= csrf_field() ?>
         <input type="hidden" name="action" value="rename">
         <input type="hidden" name="label" value="<?= h($d['label']) ?>">
         <input autocomplete="off" name="name" value="<?= h($d['label']) ?>" maxlength="50" required aria-label="日程名" list="dl-day-labels">
@@ -87,7 +87,7 @@ $renameForm = function (array $d): void { ?>
     <div>
         <?= admin_crumbs() ?>
         <h1 class="display display--sm">日程名</h1>
-        <p class="muted">標準の日程名は変更できません。既にある日程名に変えると統合されます。</p>
+        <p class="muted">標準の日程名は変更できません。すでにある日程名に変えると統合されます。</p>
     </div>
     <dl class="stats"><div><dt>日程名</dt><dd><?= count($days) ?></dd></div></dl>
 </section>
