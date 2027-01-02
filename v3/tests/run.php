@@ -1930,6 +1930,7 @@ require __DIR__ . '/solo_quiz.php';
 require __DIR__ . '/face.php';
 require __DIR__ . '/instrument_favorite.php';
 require __DIR__ . '/page_scripts.php';
+require __DIR__ . '/page_help.php';
 
 // 大富豪の途中終了（席は CPU が引き継ぐ）
 require_once __DIR__ . '/../lib/daifugo.php';

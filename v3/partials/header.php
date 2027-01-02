@@ -33,6 +33,10 @@ if ($user) {
     // 対戦ゲームで待機中・対戦中の人がいる印（lib/versus.php）
     require_once __DIR__ . '/../lib/versus.php';
     $versusMarks = versus_marks(versus_rooms(db()));
+    // 「このページの使い方」（説明があるページだけ。lib/page_help.php。モーダルは footer.php）
+    require_once __DIR__ . '/../lib/page_help.php';
+    $pageHelp = page_help(basename((string)($_SERVER['SCRIPT_NAME'] ?? ''), '.php'), is_executive(), is_admin());
+    $GLOBALS['page_help'] = $pageHelp;
 }
 $nav = [
     'lives'   => ['./', 'ライブ'],
@@ -312,6 +316,7 @@ $nav = [
                     <a href="account">マイページ <span class="muted small">（管理者の紐付け待ち）</span></a>
                 <?php endif; ?>
                 <a href="account">アカウント設定</a>
+                <?php if ($pageHelp): ?><button type="button" class="linkbtn" data-sheet-open="page-help"><?= h(PAGE_HELP_LABEL) ?></button><?php endif; ?>
                 <a href="contact">問い合わせ・要望</a>
                 <button type="button" class="linkbtn" data-tutorial-open>チュートリアル</button>
                 <!-- スマホ・タブレットだけ出す（.touch-only）。ホーム画面から開いているときは、もう追加済みなので出さない。説明は partials/add_to_home.php -->

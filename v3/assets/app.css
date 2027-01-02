@@ -1977,6 +1977,10 @@ button.history-row__main:hover { background: var(--surface-2); }
 .sheet__group { display: grid; gap: 6px; margin-bottom: 16px; }
 .sheet__label { font-size: var(--fs-sm); color: var(--muted); }
 .modal--sheet form.row-form input, .modal--sheet form.row-form select { min-width: 0; }
+/* このページの使い方（partials/page_help.php） */
+.page-help__heading { margin: 18px 0 6px; font-size: var(--fs-md); }
+.page-help__heading:first-child { margin-top: 0; }
+.page-help__list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: var(--fs-md); line-height: 1.7; }
 .sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
 /* 中央のモーダル（sheet_open の $center）: スマホでも下からでなく中央。差分の表が入る幅で、長ければ中でスクロール */
 .modal--center { width: min(640px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; }
