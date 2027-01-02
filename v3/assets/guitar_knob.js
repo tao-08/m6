@@ -3,7 +3,7 @@ import * as THREE from './toon/vendor/three.module.js';
 import { darker, PI, box, V, real, forColor } from './face_shapes.js';
 import { circle } from './guitar_geometry.js';
 import { METAL } from './guitar_paint.js';
-import { MM, LENS, CUT, LENS_BOX } from './guitar_rules.js';
+import { MM, LENS, CUT, LENS_BOX, SHELLS, NOTCH } from './guitar_rules.js';
 import { strokes, lettering } from './guitar_knob_print.js';
 
 /** リアルのつまみ。断面 [半径の倍率, 高さ] を回して作る。z = 底の高さ */
@@ -117,7 +117,7 @@ export const PRINTED = {
   },
   // 上半分の縁を縦にえぐったスピードノブ。notch = [本数, 下の端, 幅の半分, 深さ]、print の edge = 数字の下の目盛りの長さ
   notch: {
-    parts: [], wall: [[12.9, 0], [11.75, 11.9], [11.4, 12.3]], notch: [12, 6.3, 1.5, 1.35],
+    parts: [], wall: [[12.9, 0], [11.75, 11.9], [11.4, 12.3]], notch: NOTCH,
     print: { line: [[12.87, 0.3], [12.27, 6.5]], tall: 2.6, from: 0, edge: 1.5 },
     top: [12.3, 7.4], bowl: [5.9, 5, 2.8], finish: 'knob',
   },
@@ -192,6 +192,7 @@ function notched(put, wall, [count, low, half, deep], inner, sides, hex, finish)
 }
 /** kind = PRINTED の名前、text = 上の文字、disc = 上の金属の円板の色、ink = 数字の色、finish = 樹脂の質感 */
 export function printedKnob(b, kind, { hex, text, disc, ink = '#eeeade', textInk, finish = PRINTED[kind].finish, ...at }) {
+  if (kind === 'hat' && disc && finish !== 'ivory') { clearHat(b, { ...at, hex, ink, disc, text, textInk }); return; }
   const { parts, ribs: rib, print, top: [top, wide], label, wall, notch, bowl, sides = 32 } = PRINTED[kind];
   const put = placer(b, at);
   for (const line of parts) put(lathed(line, sides), hex, finish);
@@ -368,16 +369,29 @@ export function shapedKnob(b, kind, { x, y, z, r, metal, detail, hex, cap, line 
   if (line) b.add(box(r * 0.1, r * 0.42, 0.0006, V(0, r * 0.68, 0)).translate(x, y, z + 0.0158), line);
 }
 /**
- * 透明の樹脂のスピードノブ（PRS）。形は外側の円すい台だけで、中の塗装面・数字・屈折は材質 'lens:色'（instrument_knob.js）が描く。
+ * 透明の樹脂のノブ。形は外側だけで、中の塗装面・数字・屈折は材質 'lens:…'（instrument_knob.js）が描く。
  * 色にはノブの中での位置（0〜1）、法線には数字の向き（z は左利きの印）を入れて渡す
  */
-export function clearKnob(b, { x, y, z, paint, turn = 0, lefty }) {
-  const { base, top, tall, soft } = LENS;
+export function clearKnob(b, { shape = 'speed', paint, ...at }) {
+  const { base, top, tall, soft } = LENS, lens = { ...at, finish: `lens:${paint}` };
+  if (SHELLS[shape]) { addLens(b, lathed(SHELLS[shape], 64), lens); return; }
   const line = [[base, 0], [top, tall - soft], [top - soft * 0.3, tall - soft * 0.3], [top - soft, tall], [0, tall]];
-  const g = lathed(line, 64);
-  addLens(b, g, { x, y, z, turn, lefty, finish: `lens:${paint}` });
+  if (shape !== 'notch') { addLens(b, lathed(line, 64), lens); return; }
+  notched((g) => addLens(b, g.rotateZ(PI / 2 + (at.turn || 0)), lens), [line[0], line[1], line[3]], NOTCH, 10, 48);
+  addLens(b, lathed([[10, tall], [0, tall]], 48).rotateZ(PI / 2 + (at.turn || 0)), lens);
 }
-function addLens(b, g, { x, y, z, turn, lefty, finish }) {
+/** 金の粉の入った塗料（金・銀・ブラックニッケル・飴色金・琥珀）。ノブの色 → 裏に塗る色。金は透明スピードの金と同じ */
+const FLAKES = { '#dba94a': '#ad8042', '#c3c8d2': '#a9adb5', '#3a3b42': '#3a3b42', '#eaa800': '#cc8012', '#b8641c': '#ba7420' };
+/** 透明のノブに塗る色の、材質の名前。琥珀だけは樹脂にも色が付いている（写真5枚） */
+export const lensPaint = (shape, hex, ink) => `${shape}-${FLAKES[hex] ? 1 : 0}${FLAKES[hex] || hex}${hex === '#b8641c' ? '#f2cc66#d9975c' : ink}`;
+/** 透明な外側の中を塗り、上のくぼみに金属の板をはめたトップハット。disc = 板の色、text = 板の文字 */
+function clearHat(b, { hex, ink, disc, text, textInk, ...at }) {
+  clearKnob(b, { ...at, shape: 'hat', paint: lensPaint('hat', hex, ink) });
+  const put = placer(b, at), [r, z] = SHELLS.hat.at(-1), { tall, color } = PRINTED.hat.label;
+  spunDisc(put, r, z, disc);
+  if (text) put.ink(strokes(lettering(text, tall, text.length > 4 ? 0.55 : 0.62), tall * 0.15, (u, v) => [u * MM, (v - tall / 2) * MM, (z + 0.07) * MM]), textInk || color);
+}
+function addLens(b, g, { x, y, z, turn = 0, lefty, finish }) {
   const from = b.size();
   const { position, normal } = g.attributes;
   const spots = Array.from({ length: position.count }, (_, i) => new THREE.Color().setRGB(...[0, 1, 2].map((k) => position.getComponent(i, k) / MM / LENS_BOX + (k < 2 ? 0.5 : 0))));
