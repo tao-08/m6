@@ -102,8 +102,8 @@ export const KNOB_NAMES = ['標準', 'なし', 'ストラト', 'ウィッチハ�
 export const KNOB_ORDER = [0, 1, 2, 3, 8, 4, 5, 26, 6, 25, 7, 14, 10, 9, 11, 23, 24, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22]; // 樹脂、金属、変わった形の順
 /** サイコロのノブの番号。目 1〜6 の順 */
 export const DIE_KNOBS = [15, 18, 19, 20, 21, 22];
-export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント', 'オイルスリック', '緑', '黄', 'オレンジ', 'ピンク', '紫', 'ブラックニッケル'];
-export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd', OIL_SWATCH, '#2e7d43', '#e8c02a', '#e07a1f', '#e58aa9', '#5f3a92', '#55565f'];
+export const KNOB_COLOR_NAMES = ['標準', '黒', '白', 'アイボリー', '金', '銀', '琥珀', '赤', '茶', '青', 'ミント', 'オイルスリック', '緑', '黄', 'オレンジ', 'ピンク', '紫', 'ブラックニッケル', '飴色金'];
+export const KNOB_COLOR_SWATCHES = ['#141212', '#f2f0e8', '#eedfb6', '#d2ab4c', '#c3c8d2', '#b8641c', '#a8171d', '#4a2618', '#2f5fae', '#c9e0cd', OIL_SWATCH, '#2e7d43', '#e8c02a', '#e07a1f', '#e58aa9', '#5f3a92', '#55565f', '#eaa800'];
 export const TIP_NAMES = ['標準', 'なし', '黒', '白', 'アイボリー', '琥珀', '赤', '銀', '金', 'オイルスリック'];
 export const TIP_SWATCHES = ['linear-gradient(45deg, #fff 45%, #d13f3c 45% 55%, #fff 55%)', '#141216', '#f4f2ee', '#eedfb6', '#b8641c', '#a8171d', '#c3c8d2', '#d2ab4c', OIL_SWATCH];
 export const BASS_BRIDGE_NAMES = ['標準', 'ビンテージ', 'バダス', 'ハイマス', 'ブロック', 'バビッツ', '独立型'];

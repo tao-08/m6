@@ -86,7 +86,7 @@ export const headAngleOf = (p, pre) => (p.real && headShapeOf(p, pre)?.angle) ||
 /* ----- 色 ----- */
 // 樹脂のノブで見せる色が金具の色と違うものは resin に書く
 export const KNOB_COLORS = [null, { hex: '#141212' }, { hex: '#f2f0e8' }, { hex: '#eedfb6' }, { hex: METALS[1], resin: '#dba94a' }, { hex: METALS[0] }, { hex: '#b8641c' }, { hex: '#a8171d' }, { hex: '#4a2618' }, { hex: '#2f5fae' }, { hex: '#c9e0cd' }, { hex: OIL },
-  { hex: '#2e7d43' }, { hex: '#e8c02a' }, { hex: '#e07a1f' }, { hex: '#e58aa9' }, { hex: '#5f3a92' }, { hex: METALS[2], resin: '#3a3b42' }];
+  { hex: '#2e7d43' }, { hex: '#e8c02a' }, { hex: '#e07a1f' }, { hex: '#e58aa9' }, { hex: '#5f3a92' }, { hex: METALS[2], resin: '#3a3b42' }, { hex: '#d9a51c', resin: '#eaa800', ink: '#fbe884' }];
 const TIP_COLORS = { 2: { hex: '#141216' }, 3: { hex: '#f4f2ee' }, 4: { hex: '#eedfb6' }, 5: { hex: '#b8641c' }, 6: { hex: '#a8171d' }, 7: { hex: METALS[0], finish: 'metal' }, 8: { hex: METALS[1], finish: 'metal' }, 9: { hex: OIL } };
 /**
  * 場所ごとに替えた色（KnobColors・Tips）。32進数の1桁に1か所で、桁の順は胴の knobs・toggles の順。0 は KnobColor・Tip と同じ。count = 選べる番号の数
@@ -103,7 +103,7 @@ export const tipOf = (p, pre, n) => { const tip = tipAt(p, pre, n); return tip =
 
 /* ----- ノブ ----- */
 const SILVER_DISC = '#d6d6d4';
-const GOLD_DISC = '#d3bd72'; // 金を選んだときの金属トップ。数字も金色
+const GOLD_DISC = '#d3bd72'; // 金・飴色金を選んだときの金属トップ。数字も金色
 const KNOBS = [null, { none: true }, { kind: 'strat', hex: '#f2f0e8' }, { kind: 'witch', hex: '#141212', disc: SILVER_DISC }, { kind: 'hat', hex: '#dba94a' }, { kind: 'hat', hex: '#15110e', disc: SILVER_DISC }, { kind: 'speed', hex: '#dba94a' },
   { clear: true }, { kind: 'fluted', hex: '#0c0c0e' }, { knurl: 'dome' }, { knurl: 'barrel' }, { knurl: 'abalone' }, { wood: true, hex: '#2b1a14' }, { chicken: true, hex: '#141212' }, { cut: true },
   { die: 1, hex: '#f4f1e6' }, { skull: true }, { letter: true, hex: RED },
@@ -171,10 +171,11 @@ export function chosenKnob(b, p, pre, c, { n, x, y, z, metal, detail, under, ful
   // 印字のある樹脂。文字の色は、樹脂の明るさに合わせる
   const { kind, text, small, ...own } = pick;
   const words = Array.isArray(c?.knobKind?.text?.[n]) ? null : c?.knobKind?.text?.[n];
-  if (kind === 'fluted') flutedKnob(b, { ...at, turn: c?.knobKind?.aim ?? LINED, ...own, hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
+  const gold = own.disc && (colour === KNOB_COLORS[4] || colour === KNOB_COLORS.at(-1)); // 金・飴色金
+  if (kind === 'fluted') flutedKnob(b, { ...at, turn: c?.knobKind?.aim ?? LINED, ...own, ...(gold && { disc: GOLD_DISC }), hex: resin || own.hex, ...(small?.[n] ? { k: small[n], disc: null } : {}), text: text?.[n] });
   else {
     const ink = forColor(hex, (h) => (bright(h) ? '#33312f' : '#eeeade'));
-    printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), ...(own.disc && colour === KNOB_COLORS[4] && { disc: GOLD_DISC, ink: '#f4e08a' }), text: words || (n ? 'TONE' : 'VOLUME') });
+    printedKnob(b, kind, { ...dial, ...own, hex, ...((resin || shape) && { ink: hex === '#dba94a' ? '#eeeade' : ink, textInk: own.disc ? '#1c1b1f' : ink }), ...(gold && { disc: GOLD_DISC, ink: '#f4e08a' }), ...(colour?.ink && { ink: colour.ink }), text: words || (n ? 'TONE' : 'VOLUME') });
   }
   return true;
 }

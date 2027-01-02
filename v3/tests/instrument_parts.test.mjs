@@ -228,7 +228,7 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
   for (const kind of [2, 3, 4, 5, 6, 7, 9, 11]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
   // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
-  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [17, 17]);
+  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [18, 18]);
   for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true], [23, true], [24, true], [25, false], [26, false]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
   assert.ok(make('gt', 1, { gtGuard: 1 }).userData.choices.metalKnob && make('ba', 7).userData.choices.metalKnob && !make('gt', 2).userData.choices.metalKnob);
   assert.ok(oily('gt', { gtPuR: 3, gtPuRing: 8 }) > 20, 'エスカッション');
