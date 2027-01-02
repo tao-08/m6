@@ -56,6 +56,15 @@ for (const [pre, shape] of [['gt', 2], ['gt', 5], ['gt', 9], ['gt', 12], ['gt', 
 }
 console.log('  ok   部品: ノブが胴にめり込まない');
 
+// 透明な樹脂のノブ。色を選ばない透明スピードは前に保存した見た目（lens:black・lens:gold）のまま
+for (const [pre, shape, more, lens] of [
+  ['gt', 2, { gtKnob: 7 }, 'lens:black'], ['gt', 2, { gtKnob: 7, gtMetal: 1 }, 'lens:gold'], ['gt', 9, {}, 'lens:black'], ['gt', 9, { gtKnobColor: 7 }, 'lens:speed-0#a8171d'], ['gt', 2, { gtKnob: 5, gtKnobColor: 18 }, 'lens:hat-1'],
+  ['gt', 2, {}, 'lens:hat-1'], ['gt', 5, {}, 'lens:hat-0'], ['gt', 2, { gtKnob: 4 }, null], ['gt', 2, { gtKnob: 26 }, null], ['ba', 1, { baKnob: 27 }, 'lens:bell-1'], ['ba', 1, { baKnob: 28, baKnobColor: 1 }, 'lens:notch-0'], ['gt', 1, { gtGuard: 2 }, null],
+]) {
+  const lenses = make(pre, shape, more).geometry.userData.finishes.filter((name) => name.startsWith('lens'));
+  assert.ok(lens ? lenses.length === 1 && lenses[0].startsWith(lens) : !lenses.length, `${pre} ${shape} ${JSON.stringify(more)}: ${lenses}`);
+}
+
 // Off は2進数の桁ごとに別々に変わる。弦は、ペグかブリッジが無ければ張れない
 {
   const { OFF, isOff, withOff, missing } = await import('../assets/instrument_stage.js');
@@ -228,7 +237,7 @@ for (const pre of ['gt', 'ba']) for (let shape = 0; shape <= range(`${pre}Shape`
   for (const kind of [2, 3, 4, 5, 6, 7, 9, 11]) assert.ok(oily('gt', { gtPuR: kind, gtPuColor: 6 }) > 20, `ピックアップ ${kind}`);
   for (const kind of [2, 3, 4, 5, 6]) assert.ok(oily('ba', { baPuR: kind, baPuColor: 6 }) > 20, `ベースのピックアップ ${kind}`);
   // ノブは金属のものだけ。樹脂のノブでは標準の色のまま
-  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [17, 17]);
+  assert.deepEqual([range('gtKnobColor'), range('baKnobColor')], [18, 18]);
   for (const [knob, metal] of [[0, false], [2, false], [6, false], [12, false], [13, false], [9, true], [10, true], [11, true], [23, true], [24, true], [25, false], [26, false]]) assert.equal(oily('gt', { gtKnob: knob, gtKnobColor: 11 }) > 20, metal, `ノブ ${knob}`);
   assert.ok(make('gt', 1, { gtGuard: 1 }).userData.choices.metalKnob && make('ba', 7).userData.choices.metalKnob && !make('gt', 2).userData.choices.metalKnob);
   assert.ok(oily('gt', { gtPuR: 3, gtPuRing: 8 }) > 20, 'エスカッション');
