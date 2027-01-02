@@ -53,7 +53,7 @@ export const LP_SPECIAL = { curves: { // レスポール・スペシャル。平
     knobKind: { kind: 'hat', hex: '#15110e', textInk: '#c9c2ae', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
     knobColor: '#1b1a1e',
     knobLook: { top: '#1b1a1e', size: 0.5 },
-    toggle: { at: [-75.5, -139], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round' },
+    toggle: { at: [-75.5, -139], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round', words: ['RHYTHM', 'TREBLE'] },
     jackPlate: [152, 166],
     jackPlateColor: '#1b1a1e',
     lids: [
@@ -86,7 +86,7 @@ export const LP_DOUBLE_CUT = { curves: { // レスポール・スペシャルの
     knobKind: { kind: 'hat', hex: '#15110e', textInk: '#c9c2ae', text: ['TONE', 'VOLUME', 'TONE', 'VOLUME'] },
     knobColor: '#1b1a1e',
     knobLook: { top: '#1b1a1e', size: 0.5 },
-    toggle: { at: [78, 62], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round' },
+    toggle: { at: [78, 62], plate: 16.5, plateColor: '#1b1a1e', color: '#e08a2c', nut: 'round', words: ['RHYTHM', 'TREBLE'] },
     jackPlate: [145, 165],
     jackPlateColor: '#1b1a1e',
     lids: [

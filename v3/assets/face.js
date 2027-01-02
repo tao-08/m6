@@ -622,7 +622,7 @@ function instrumentGroups() {
     type: 'fine',
     groups: [
       { type: 'thumbs', key: `${pre}Grain`, title: '木目', frame: `thing:${pre}`, close: true, only: GRAIN_ORDER.filter((i) => i < 14), names: GRAIN_ORDER.filter((i) => i < 14).map((i) => GRAIN_NAMES[i]) },
-      edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [0, 1, 2], names: GRAIN_DEPTH_NAMES },
+      edit.parts[`${pre}Grain`] && { type: 'thumbs', key: `${pre}GrainDepth`, title: '木目の濃さ', frame: `thing:${pre}`, close: true, only: [3, 0, 1, 2], names: [3, 0, 1, 2].map((i) => GRAIN_DEPTH_NAMES[i]) },
       ...(edit.parts[`${pre}Grain`] && !noHead ? [toggle('GrainBody', 'ボディの木目'), toggle('GrainHead', 'ヘッドの木目')] : []),
       guard.order.length > 0 && { type: 'thumbs', key: `${pre}Guard`, title: 'ピックガード', frame: `thing:${pre}`, close: true, current: guard.modelOf(edit.parts[`${pre}Guard`]), only: guard.order, names: guard.order.map((i) => guard.names[i]) },
       guard.order.length > 0 && { ...colors(`${pre}GuardColor`, 'ピックガードの色', guardSwatches(edit.parts[`${pre}Metal`])), names: PICKGUARD_NAMES, order: PICKGUARD_ORDER, close: true },

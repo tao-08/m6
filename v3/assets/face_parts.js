@@ -24,16 +24,16 @@
     "top": [0, 27, 0], "topColor": [0, 11, 5], "bottom": [0, 12, 0], "bottomColor": [0, 11, 4], "shoe": [0, 7, 0], "shoeColor": [0, 11, 0], "hat": [0, 7, 0], "hatColor": [0, 12, 3],
     "like1": [0, 19, 0], "like2": [0, 19, 0], "like3": [0, 19, 0],
     "gtShape": [0, 24, 0], "gtColor": [0, 50, 3], "gtBack": [0, 51, 0], "gtGuard": [0, 5, 2], "gtGuardColor": [0, 23, 2], "gtNeck": [0, 16, 0], "gtHead": [0, 61, 0], "gtWood": [0, 77, 0],
-    "gtGrain": [0, 22, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtBodyFinish": [0, 3, 0], "gtGrainDepth": [0, 2, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtHotei": [0, 1, 0], "gtMetallic": [0, 2, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 4, 0], "gtTail": [0, 5, 0], "gtBind": [0, 59, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFret": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 11, 0], "gtPuC": [0, 11, 0], "gtPuR": [0, 11, 0], "gtPuColor": [0, 12, 0], "gtPuColorC": [0, 12, 0], "gtPuColorR": [0, 12, 0], "gtPuRing": [0, 8, 0], "gtPeg": [0, 8, 0], "gtPegButton": [0, 7, 0], "gtPegColor": [0, 9, 0], "gtKnob": [0, 26, 0], "gtKnobs": [0, 28901801, 0], "gtKnobColor": [0, 17, 0], "gtKnobColors": [0, 18400817, 0], "gtTip": [0, 9, 0], "gtTips": [0, 9513, 0], "gtScrewColor": [0, 16515072, 0], "gtFit": [0, 15650, 0], "gtOff": [0, 31, 0], "gtTone": [0, 221337237, 0],
+    "gtGrain": [0, 23, 0], "gtNeckGrain": [0, 3, 2], "gtBoardGrain": [0, 3, 2], "gtNeckFinish": [0, 3, 0], "gtBodyFinish": [0, 3, 0], "gtGrainDepth": [0, 3, 1], "gtGrainBody": [0, 1, 1], "gtGrainHead": [0, 1, 0], "gtHotei": [0, 1, 0], "gtMetallic": [0, 2, 0], "gtAge": [0, 5, 0], "gtArm": [0, 20, 0], "gtLine": [0, 1, 0], "gtMetal": [0, 4, 0], "gtTail": [0, 5, 0], "gtBind": [0, 59, 0], "gtBindBody": [0, 1, 1], "gtBindHead": [0, 1, 0], "gtInlay": [0, 7, 1], "gtInlayColor": [0, 5, 0], "gtFret": [0, 5, 0], "gtFHole": [0, 1, 0], "gtLid": [0, 1, 0], "gtPuF": [0, 11, 0], "gtPuC": [0, 11, 0], "gtPuR": [0, 11, 0], "gtPuColor": [0, 12, 0], "gtPuColorC": [0, 12, 0], "gtPuColorR": [0, 12, 0], "gtPuRing": [0, 8, 0], "gtPeg": [0, 8, 0], "gtPegButton": [0, 7, 0], "gtPegColor": [0, 9, 0], "gtKnob": [0, 26, 0], "gtKnobs": [0, 28901801, 0], "gtKnobColor": [0, 17, 0], "gtKnobColors": [0, 18400817, 0], "gtTip": [0, 9, 0], "gtTips": [0, 9513, 0], "gtScrewColor": [0, 16515072, 0], "gtFit": [0, 15650, 0], "gtOff": [0, 31, 0], "gtTone": [0, 221337237, 0],
     "baShape": [0, 13, 0], "baColor": [0, 50, 4], "baGuard": [0, 5, 2], "baGuardColor": [0, 23, 1], "baNeck": [0, 16, 1], "baHead": [0, 61, 0], "baWood": [0, 77, 0],
-    "baGrain": [0, 22, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baBodyFinish": [0, 3, 0], "baGrainDepth": [0, 2, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baHotei": [0, 1, 0], "baMetallic": [0, 2, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 4, 0], "baBind": [0, 59, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFret": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 6, 0], "baPuColorR": [0, 7, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0], "baPeg": [0, 4, 0], "baPegButton": [0, 4, 0], "baPegColor": [0, 9, 0], "baKnob": [0, 26, 0], "baKnobs": [0, 28901801, 0], "baKnobColor": [0, 17, 0], "baKnobColors": [0, 18400817, 0], "baTip": [0, 9, 0], "baScrewColor": [0, 16515072, 0], "baFit": [0, 5456, 0], "baOff": [0, 31, 0], "baTone": [0, 221337237, 0],
+    "baGrain": [0, 23, 0], "baNeckGrain": [0, 3, 2], "baBoardGrain": [0, 3, 2], "baNeckFinish": [0, 3, 0], "baBodyFinish": [0, 3, 0], "baGrainDepth": [0, 3, 1], "baGrainBody": [0, 1, 1], "baGrainHead": [0, 1, 0], "baHotei": [0, 1, 0], "baMetallic": [0, 2, 0], "baAge": [0, 5, 0], "baLine": [0, 1, 0], "baMetal": [0, 4, 0], "baBind": [0, 59, 0], "baBindBody": [0, 1, 1], "baBindHead": [0, 1, 0], "baInlay": [0, 7, 1], "baInlayColor": [0, 5, 0], "baFret": [0, 5, 0], "baFHole": [0, 1, 0], "baPuF": [0, 6, 0], "baPuR": [0, 6, 0], "baPuColor": [0, 6, 0], "baPuColorR": [0, 7, 0], "baFence": [0, 1, 0], "baWrap": [0, 1, 0], "baRest": [0, 1, 0], "baPeg": [0, 4, 0], "baPegButton": [0, 4, 0], "baPegColor": [0, 9, 0], "baKnob": [0, 26, 0], "baKnobs": [0, 28901801, 0], "baKnobColor": [0, 17, 0], "baKnobColors": [0, 18400817, 0], "baTip": [0, 9, 0], "baScrewColor": [0, 16515072, 0], "baFit": [0, 5456, 0], "baOff": [0, 31, 0], "baTone": [0, 221337237, 0],
     "kbShape": [0, 5, 0], "kbColor": [0, 11, 0], "kbPanel": [0, 11, 0], "kbStand": [0, 2, 0]
   };
 
   const LINE_W = 2.2;
   /** 楽器の色。最後の2つは木の色と、中央から外へ濃くなる色（サンバースト） */
   const INSTRUMENT_COLORS = ['#2b2b30', '#f4f2ee', '#f0dfb4', '#d13f3c', '#2f5fae', '#7fc4e3', '#4f9a63', '#f1c232', '#ea8fb2', '#8a62c0', '#b9783f', '#e0912f', '#96101f', '#2a7093', '#e0671f', '#ec7a14', '#6e1620', '#d7edf7', '#dfc27e', '#cbb08c', '#c99038', '#5a6a70', '#1f6288', '#cb6468', '#5a68b0',
-    '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#dfbd62', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
+    '#d9ae72', '#85381a', '#6b4a30', '#4a2a22', '#e6cd7a', '#a00212', // 25〜30 は NECK_COLORS と同じ色（メイプル、マホガニー、ウォルナット、ローズウッド、TVイエロー、チェリー）
     '#2c4a63', // 31 は藍と木の色が混ざる染め
     '#1a8f7b', // 32 ターコイズ
     '#50c878', // 33 エメラルドグリーン
@@ -51,7 +51,7 @@
     '#f3e1ce', // 45 イエローミスト
     '#ead9b2', '#e1c49e', '#d09a52', '#bd8a5e', // 46〜49 は工房の胴の木（白木、アルダーの淡色（パシフィカの実物の写真に合わせた）、飴色、アルダーの濃色）
     '#80a1bd']; // 50 アイスブルー。実物の写真に合わせた色で、メタリック薄と合わせるとフェンダーのアイスブルーメタリックになる
-  // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢, 14・15 アルダー, 16・17 アッシュ, 18・19 メイプル, 20 マホガニー板目, 21 ウォルナット板目, 22 ローズウッド板目（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ
+  // 木目（gtGrain・baGrain）: 0 なし, 1 虎杢, 2 ナチュラル（柾目）, 3 板目, 4 キルト, 5 バーズアイ, 6 波杢, 7 縮み杢, 8 斑杢, 9 さざ波杢, 10 白縞虎杢, 11 大虎杢, 12 布袋柄, 13 淡虎杢, 14・15 アルダー, 16・17 アッシュ, 18・19 メイプル, 20 マホガニー板目, 21 ウォルナット板目, 22 ローズウッド板目, 23 マホガニー柾目（6〜11 は染めて光る杢）。濃さ（GrainDepth）: 0 薄め, 1 標準, 2 濃いめ, 3 極薄
   // Hotei（布袋柄）は木目に重ねる白黒の線。前は木目の 12 番だったので、12 は Hotei へ移す
   // NeckGrain（ネックとヘッド）・BoardGrain（指板）は木目の濃さ: 0 なし, 1〜3 = GRAIN_DEPTHS の 0〜2。楽器シミュレーターだけで使う
   // NeckFinish（ネックと、塗ってある指板の塗装）: 0 形ごとの標準（guitar_rules.js の neckFinishOf）, 1 グロス, 2 サテン, 3 オイル。楽器シミュレーターだけで使う
@@ -79,9 +79,9 @@
   const BIND_COLORS = [null, '#ffffff', '#f1e3bd', '#1b1b20', '#e3b668', '#4a2412', '#a01c1e', '#c98a2c', '#8f9a86', '#dba45c'];
   const bindOf = (v) => ({ color: v % 10, type: Math.floor(v / 10) });
   const NATURAL_GRAIN = 2;
-  const WOOD_GRAINS = [2, 3, 14, 15, 16, 17, 18, 19, 20, 21, 22]; // 胴の表だけでなく、裏とネックにも出る木目
+  const WOOD_GRAINS = [2, 3, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]; // 胴の表だけでなく、裏とネックにも出る木目
   // 指板のインレイ（gtInlay・baInlay）: 0 なし, 1 ドット, 2 台形, 3 ブロック, 4 半円, 5 シャークフィン, 6 ダイヤ, 7 バード。色（InlayColor）: 0 白, 1 黒, 2 クリーム, 3 ホワイトパール, 4 オーロラパール, 5 金
-  const GRAIN_DEPTHS = [0.55, 1, 1.5];
+  const GRAIN_DEPTHS = [0.55, 1, 1.5, 0.28]; // 薄め、普通、濃いめ、極薄。保存は番号なので末尾に足す
   // ネックの色（gtWood・baWood）。0 は形ごとの標準、木の後ろに塗装が続く
   const NECK_WOODS = ['#d9ae72', '#bc7b44', '#85381a', '#6b4a30', '#4a2a22']; // メイプル、ナチュラル、マホガニー、ウォルナット、ローズウッド
   const NECK_NATURALS = ['#dca366', '#965a2e']; // 明るめと暗めのナチュラル。保存は番号なので末尾に置く
@@ -89,7 +89,7 @@
   const BOARD_COLORS = ['#d9ae72', '#4f332a', '#ebd2a7', '#5a4a42', '#a8703f', '#dca366', '#965a2e', '#7c5233', '#241d1b'];
   // ヘッドの色（gtHead・baHead）の 4 から後ろは木の色。NECK_COLORS の番号
   const HEAD_WOODS = [1, 2, 9, 10, 3, 4, 5];
-  const NECK_COLORS = [null, ...NECK_WOODS, '#dfbd62', '#a00212', '#1f1c22', ...NECK_NATURALS, null, '#f4f2ee', '#c8322f', '#2a579f', '#7ac0e0', '#4a925d', '#de661e', '#e88aae', '#855dbb', '#e1c49e']; // TVイエロー、チェリー、黒。11 はボディの色。12 からは白・赤・青・水色・緑・オレンジ・ピンク・紫。20 は木（INSTRUMENT_COLORS の 47 と同じ色）
+  const NECK_COLORS = [null, ...NECK_WOODS, '#e6cd7a', '#a00212', '#1f1c22', ...NECK_NATURALS, null, '#f4f2ee', '#c8322f', '#2a579f', '#7ac0e0', '#4a925d', '#de661e', '#e88aae', '#855dbb', '#e1c49e']; // TVイエロー、チェリー、黒。11 はボディの色。12 からは白・赤・青・水色・緑・オレンジ・ピンク・紫。20 は木（INSTRUMENT_COLORS の 47 と同じ色）
   // ネックとヘッドには、胴の色もそのまま塗れる。gtWood は NECK_PICK + 胴の色の番号、gtHead は HEAD_PICK + 胴の色の番号（保存する文字列を長くしないように2桁まで）
   const NECK_PICK = NECK_COLORS.length;
   const HEAD_PICK = 4 + HEAD_WOODS.length;

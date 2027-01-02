@@ -4,6 +4,7 @@ import { V, box, darker, PI, sameColor } from './face_shapes.js';
 import { flatMesh, roundPlate } from './guitar_geometry.js';
 import { METALS } from './guitar_paint.js';
 import { MM } from './guitar_rules.js';
+import { strokes, lettering } from './guitar_knob_print.js';
 
 /**
  * 切り替え（スイッチ）の部品。大きさはすべて mm。形は実物の写真から起こした。
@@ -58,10 +59,12 @@ function switchTools(b, at, metal, detail, sides = detail > 2 ? 28 : detail > 1 
 }
 const BLACK_NUT = '#141416';
 /** 棒を倒す切り替え。nut = 'round'（刻みのある丸いナット。レスポール・グレッチ）か 'hex'（六角。ジャズマスター）か 'smooth'（黒く滑らかな丸。PRS）、tip = 'metal' は刻みのある金属の先、plate = 下に敷く丸い板の半径。返すのは { from, axis } = 倒れる部分の始まりの頂点と、倒れている向き */
-export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail, lean = [-1, 0.1], head = null }) { // head = 選んだ先（guitar_choice.js の tipOf）
+export function toggleSwitch(b, at, { nut, tip, color, plate, plateColor, metal, detail, lean = [-1, 0.1], head = null, words }) { // head = 選んだ先（guitar_choice.js の tipOf）。words = 板の左右の文字
   const base = plate ? 1.1 : 0;
   const t = switchTools(b, [at[0], at[1], at[2] + base * MM], metal, detail);
   if (plate) t.turned([[[plate, -2.6], [plate, -0.25]], [[plate, -0.25], [plate - 0.3, 0]], [[plate - 0.3, 0], [0, 0]]], { hex: plateColor, finish: 'plastic' });
+  // 左右とも下から上へ読む
+  if (plate && detail > 2) words?.forEach((word, i) => b.add(strokes(lettering(word, 3.2, 0.5), 0.5, (u, v) => [at[0] + ((i ? 1 : -1) * plate * 0.7 - v + 1.6) * MM, at[1] + u * MM, at[2] + (base + 0.06) * MM]), '#f4f2ee', { finish: 'plastic' }));
   const high = nut === 'round' ? 3.8 : 3;
   if (nut === 'hex') {
     t.hex(8.3, high, 6.9);
