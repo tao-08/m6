@@ -13,8 +13,22 @@ declare(strict_types=1);
 function fail(int $status, string $message, array $extra = []): never
 {
     http_response_code($status);
-    echo json_encode(['error' => $message] + $extra, JSON_UNESCAPED_UNICODE);
+    echo json_encode(api_hide_detail(['error' => $message] + $extra), JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+/**
+ * エラーの理由（detail）を日本語にする。英文の元の理由は管理者にだけ足す（gemini_reason_text）
+ * 元の理由は作ったところ（gemini_why など）で error_log に残している
+ */
+function api_hide_detail(array $body): array
+{
+    if (isset($body['detail'])) {
+        require_once __DIR__ . '/gemini_chapters.php';
+        $body['detail'] = gemini_reason_text((string)$body['detail']);
+        if ($body['detail'] === '') unset($body['detail']);
+    }
+    return $body;
 }
 
 /** 成功の JSON を返して終わる */
