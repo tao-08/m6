@@ -5,7 +5,7 @@
  *  SNARES の出どころ: 販売店の掲載（公式ページは開けなかった）。
  *    carbonply = Pearl CMN1455S/B（14×5.5、メイプル6プライ5.4mm の内外にカーボンクロス、ダイキャスト、S-030N）
  *    lm402     = Ludwig LM402（14×6.5、継ぎ目のないアルミ1.7mm、10ラグ、2.3mm トリプルフランジ）
- *  推定: edge（ベアリングエッジの角度）、ダイキャストの厚み、LM402 の響き線の本数（販売店の記載）、カーボンプライのヘッドの品番
+ *  推定: edge（ベアリングエッジの角度）、ダイキャストの厚み、LM402 の響き線の本数（販売店の記載）、LM402 の打面の2プライ（実物の音に近いとユーザーが選んだ）、カーボンプライのヘッドの品番
  * ===================================================================== */
 export const SNARES = {
   carbonply: {
@@ -14,7 +14,7 @@ export const SNARES = {
   },
   lm402: {
     name: 'Ludwig LM402', diameter: 356, depth: 165, shell: { material: 'aluminum', thick: 1.7 }, edge: 45,
-    hoop: { type: 'triple', thick: 2.3 }, lugs: 10, batter: 'coated', reso: 'snare3', wires: 'steel18',
+    hoop: { type: 'triple', thick: 2.3 }, lugs: 10, batter: 'twoply', reso: 'snare3', wires: 'steel18',
   },
 };
 
@@ -83,27 +83,28 @@ const HOOPS = {
 const WIRE_MASS = { steel: 1, bronze: 1.12 };
 /*
  * ヘッド。mu = 1m² の重さ kg（PET 1390kg/m³ × 厚み。コーテッドは塗膜の分を足す）、h = フィルムの厚み m、
- * loss = 内部の損失、rub = 高い振動ほど速く減る分（1/s を 1kHz あたり）。loss と rub は推定
+ * loss = 曲げたときに材料が失う割合。PET は 0.005、塗膜や2枚の重なりでこすれる分は多めにした（どれも推定。スナッピーなしの実音2本の、6300Hz の減り方に近い値）
  */
 const HEADS = {
-  coated: { mu: 0.40, h: 0.254e-3, loss: 0.001, rub: 0.5 },
-  clear: { mu: 0.353, h: 0.254e-3, loss: 0.0008, rub: 0.3 },
-  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.0025, rub: 1.5 },
-  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.0008, rub: 0.3 },
-  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.0008, rub: 0.3 },
-  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.001, rub: 0.4 },
+  coated: { mu: 0.40, h: 0.254e-3, loss: 0.008 },
+  clear: { mu: 0.353, h: 0.254e-3, loss: 0.005 },
+  twoply: { mu: 0.55, h: 0.356e-3, loss: 0.02 },
+  snare2: { mu: 0.070, h: 0.051e-3, loss: 0.005 },
+  snare3: { mu: 0.106, h: 0.076e-3, loss: 0.005 },
+  snare5: { mu: 0.176, h: 0.127e-3, loss: 0.005 },
 };
 /** 標準の締め具合。ボルトが手で締まった所からの回転数 */
 export const TURNS = { batter: 1.5, reso: 2.6 };
-/** 標準の締め具合での張り（N/m）。打面は LM402 の動画の中くらいの調律（一番低い音 約220Hz）に合わせた。裏面は、裏だけを叩いたときの音が約400Hz（tune-bot の表の、普通から高めの調律） */
-export const TENSION = { batter: 7200, reso: 2430 };
+/** 標準の締め具合での張り（N/m）。片面だけを叩いたときの音が、打面は約356Hz、裏面は約400Hz（tune-bot の表の高めの調律）。両面では一番低い音が約212Hz */
+export const TENSION = { batter: 5880, reso: 2430 };
+const PLIES = { twoply: 1.15 }; // 同じ回転数でも、厚いヘッドは伸びにくい分だけ強く張れる（推定。両面の一番低い音が約200Hz）
 const SLACK = 250; // 手で締めただけの張り（N/m。推定）
 const HOOP_EVENS = { diecast: 0.5, triple: 0.8, triple16: 0.9, triplebrass: 0.85, wood: 0.5 }; // ボルトごとのむらが、ヘッドに残る割合。硬いフープほどならされる（推定）
 
 /** ボルトごとの回転数 → 張りの平均と、対の振動のずれ。まわりに 2m 個の波を持つむらが、直径の節が m 本の対を割る（1次の摂動: Δf/f = むら / 2） */
-function tuned(side, turns, hoop) {
+function tuned(side, turns, hoop, head) {
   const base = TURNS[side], list = Array.isArray(turns) && turns.length ? turns.map((t) => Math.min(4, Math.max(0, Number.isFinite(t) ? t : base))) : [base];
-  const pulls = list.map((t) => SLACK + (TENSION[side] - SLACK) * t / base), tension = pulls.reduce((a, b) => a + b, 0) / pulls.length;
+  const pulls = list.map((t) => SLACK + (TENSION[side] * (PLIES[head] ?? 1) - SLACK) * t / base), tension = pulls.reduce((a, b) => a + b, 0) / pulls.length;
   const uneven = Array.from({ length: 9 }, (_, m) => {
     if (!m || list.length < 2) return 0;
     let [x, y] = [0, 0];
@@ -116,7 +117,7 @@ function tuned(side, turns, hoop) {
 const pick = (kind, value, fallback) => (Object.hasOwn(PARTS[kind], value) ? value : fallback);
 
 /** kind = 'carbonply'・'lm402'、parts = { shell, hoop, batter, reso, wires }（PARTS の名前。省いた所は標準。wires は 'off' で外す）。
- * tune = { batter: [ボルトごとの回転数], reso: [同じ] }、strain = ストレイナーの張り 0〜1（標準 0.5）、hoops = { batter, reso }（false でフープを外す）。長さは m にして返す */
+ * tune = { batter: [ボルトごとの回転数], reso: [同じ] }、strain = ストレイナーの張り 0〜1（標準 0.5 = 170N。0 で 1/3、1 で 3倍。倍率は推定）、hoops = { batter, reso }（false でフープを外す）。長さは m にして返す */
 export function soundOf(kind, parts = {}) {
   const base = SNARES[Object.hasOwn(SNARES, kind) ? kind : 'carbonply'];
   const material = pick('shell', parts.shell, base.shell.material);
@@ -128,8 +129,8 @@ export function soundOf(kind, parts = {}) {
     radius: base.diameter / 2000, depth: base.depth / 1000, lugs: base.lugs,
     shell: { ...SHELLS[material], thick: thick / 1000 },
     hoop: { ...HOOPS[hoop] },
-    batter: parts.hoops?.batter === false ? null : { ...HEADS[batter], ...tuned('batter', parts.tune?.batter, hoop) },
-    reso: parts.hoops?.reso === false ? null : { ...HEADS[reso], ...tuned('reso', parts.tune?.reso, hoop) },
-    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire], pull: 2 * Math.min(1, Math.max(0.05, Number.isFinite(parts.strain) ? parts.strain : 0.5)) } : null,
+    batter: parts.hoops?.batter === false ? null : { ...HEADS[batter], ...tuned('batter', parts.tune?.batter, hoop, batter) },
+    reso: parts.hoops?.reso === false ? null : { ...HEADS[reso], ...tuned('reso', parts.tune?.reso, hoop, reso) },
+    wires: wires ? { strands: wires.strands, heavy: WIRE_MASS[wires.wire], pull: 3 ** (2 * Math.min(1, Math.max(0, Number.isFinite(parts.strain) ? parts.strain : 0.5)) - 1) } : null,
   };
 }

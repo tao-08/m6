@@ -73,6 +73,6 @@ render_header('スネアを叩く', 'tools');
         <?php endforeach; ?>
     </div>
 </div>
-<script type="importmap"><?= instrument_import_map(['amp_panel', 'amp_cloth', 'snare_model', 'snare_play', 'snare_sound']) ?></script>
+<script type="importmap"><?= instrument_import_map(['amp_panel', 'amp_cloth', 'snare_model', 'snare_air', 'snare_play', 'snare_room', 'snare_sound']) ?></script>
 <script type="module" src="<?= asset_url('assets/snare.js') ?>"></script>
 <?php render_footer();
